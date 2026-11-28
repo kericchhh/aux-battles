@@ -11,3 +11,6 @@ ports:
 kubeAPI:
   hostPort: "6550"
   hostIP: "127.0.0.1"
+files:
+  - source: traefik-config.yaml
+    destination: k3s-manifests-custom/traefik-config.yaml

@@ -10,7 +10,7 @@ db:
 
 api:
   replicas: 1
-  resources: 
+  resources:
     requests:
       cpu: 100m
       memory: 128Mi
@@ -35,9 +35,11 @@ web:
     limits:
       memory: 64Mi
 
-ingress:
+httpRoute:
   enabled: true
-  className: traefik
+  gateway:
+    name: traefik-gateway
+    namespace: kube-system
 
 media:
   size: 5Gi
