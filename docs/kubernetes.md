@@ -6,9 +6,10 @@ merged pull request is a deploy.
 
 | Path | Contents |
 | --- | --- |
-| [`deploy/k8s/k3d.yaml`](../deploy/k8s/k3d.yaml) | Cluster config: one node, ingress on `localhost:8088` |
+| [`deploy/k8s/k3d.yaml`](../deploy/k8s/k3d.yaml) | Cluster config: one node, Traefik's Gateway on `localhost:8088` |
+| [`deploy/k8s/traefik-config.yaml`](../deploy/k8s/traefik-config.yaml) | Switches on Traefik's Gateway API support; k3d copies it into new clusters |
 | [`deploy/k8s/manifests/`](../deploy/k8s/manifests) | Namespace and the CloudNativePG `Cluster`, applied by hand |
-| [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client and migrations |
+| [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations and the `HTTPRoute` |
 | [`deploy/k8s/argocd/root.yaml`](../deploy/k8s/argocd/root.yaml) | Root Application that deploys everything in `apps/` |
 | [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
 | [`deploy/k8s/secrets/`](../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login and the Telegram bot |
@@ -26,6 +27,14 @@ use bash.
 
    ```sh
    k3d cluster create --config deploy/k8s/k3d.yaml --wait
+   ```
+
+   k3s's Traefik then creates the `traefik-gateway` Gateway in `kube-system`,
+   and the chart's `HTTPRoute` attaches to it. A cluster created before
+   `traefik-config.yaml` existed needs it applied once:
+
+   ```sh
+   kubectl apply -f deploy/k8s/traefik-config.yaml
    ```
 
 2. Install the CloudNativePG operator, then create the database:
@@ -128,7 +137,8 @@ applies as there: migrations only add, so going back to an older
 
 Do not use `helm upgrade` or `kubectl edit` on the app: self-heal reverts any
 change that is not in Git. Only `root.yaml`, the `manifests/` files, the
-sealing key backup and the operator and Argo CD installs are applied by hand.
+sealing key backup and the operator and Argo CD installs are applied by hand,
+plus `traefik-config.yaml` on a cluster older than that file.
 
 ## Secrets
 

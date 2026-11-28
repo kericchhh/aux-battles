@@ -183,14 +183,17 @@ jobs:
         run: helm lint --strict deploy/k8s/chart/aux-battles
 
       - name: Validate rendered chart
-        run: helm template aux deploy/k8s/chart/aux-battles -n aux-battles | kubeconform -strict -summary
+        run: |
+          helm template aux deploy/k8s/chart/aux-battles -n aux-battles | kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
       - name: Validate cluster manifests
         run: |
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            deploy/k8s/manifests/namespace.yaml deploy/k8s/manifests/postgres.yaml
+            deploy/k8s/manifests/namespace.yaml deploy/k8s/manifests/postgres.yaml deploy/k8s/traefik-config.yaml
 
       - name: Validate rendered chart with ServiceMonitors
         run: |
@@ -232,13 +235,20 @@ jobs:
       - name: Install chart
         run: helm install aux deploy/k8s/chart/aux-battles -n aux-battles --wait --timeout 10m
 
-      - name: Check health through ingress
+      - name: Wait for gateway
+        run: |
+          kubectl wait gateway/traefik-gateway -n kube-system --for=create --timeout=2m
+          kubectl wait gateway/traefik-gateway -n kube-system --for=condition=Programmed --timeout=2m
+
+      - name: Check health through gateway
         run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8088/api/healthz
 
       - name: Show cluster state on failure
         if: failure()
         run: |
           kubectl get pods -A
+          kubectl get gateway,httproute -A -o wide
+          kubectl describe httproute -n aux-battles
           kubectl describe pods -n aux-battles
           kubectl logs -n aux-battles --all-containers --prefix -l app.kubernetes.io/part-of=aux-battles --tail=100
 
