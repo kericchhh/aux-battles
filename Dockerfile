@@ -13,6 +13,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api
 
 FROM debian:bookworm-slim
 
+ARG PACKAGES_DATE
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data/media/incoming \
