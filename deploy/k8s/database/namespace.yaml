@@ -4,3 +4,5 @@ metadata:
   name: aux-battles
   labels:
     app.kubernetes.io/part-of: aux-battles
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

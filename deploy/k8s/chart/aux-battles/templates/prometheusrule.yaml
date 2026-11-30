@@ -18,6 +18,15 @@ spec:
           annotations:
             summary: Song worker is down
             description: No worker in {{ .Release.Namespace }} has been reachable for 2 minutes, so uploaded songs are not being processed.
+        - alert: DatabaseDown
+          expr: cnpg_collector_up{namespace="{{ .Release.Namespace }}"} == 0 or absent(cnpg_collector_up{namespace="{{ .Release.Namespace }}"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Database is down
+            description: PostgreSQL in {{ .Release.Namespace }} has been down or unscrapeable for 2 minutes, so the API and worker cannot reach their data.
+            runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/database-unavailable.md#on-kubernetes
         - alert: SongProcessingFailing
           expr: sum by (namespace) (increase(aux_battles_worker_attempts_total{namespace="{{ .Release.Namespace }}", outcome="failed"}[30m])) > 3.5
           labels:

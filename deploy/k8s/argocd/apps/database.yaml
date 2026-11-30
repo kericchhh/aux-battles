@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: database
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kericchhh/aux-battles.git
+    targetRevision: main
+    path: deploy/k8s/database
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: aux-battles
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: -1
+      refresh: true

@@ -8,14 +8,27 @@ merged pull request is a deploy.
 | --- | --- |
 | [`deploy/k8s/k3d.yaml`](../deploy/k8s/k3d.yaml) | Cluster config: one node, Traefik's Gateway on `localhost:8088` |
 | [`deploy/k8s/traefik-config.yaml`](../deploy/k8s/traefik-config.yaml) | Switches on Traefik's Gateway API support; k3d copies it into new clusters |
-| [`deploy/k8s/manifests/`](../deploy/k8s/manifests) | Namespace and the CloudNativePG `Cluster`, applied by hand |
+| [`deploy/k8s/database/`](../deploy/k8s/database) | Namespace, the CloudNativePG `Cluster` and its `PodMonitor` |
 | [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations and the `HTTPRoute` |
 | [`deploy/k8s/argocd/root.yaml`](../deploy/k8s/argocd/root.yaml) | Root Application that deploys everything in `apps/` |
-| [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
+| [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, the CloudNativePG operator and database, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
 | [`deploy/k8s/secrets/`](../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login and the Telegram bot |
 
 PostgreSQL stays outside the chart because the migrate hook runs before any
-chart resource exists, so the database must already be there.
+chart resource exists, so the database must already be there. On a new
+cluster, the migrate Job waits for the database's `db-app` Secret and Argo CD
+retries until PostgreSQL is ready. Argo CD never prunes or deletes the
+namespace or the `Cluster`, so neither removing them from Git nor deleting the
+`database` Application deletes the data. Deleting the Application does remove
+the `PodMonitor`, so the database metrics stop and `DatabaseDown` fires.
+
+On a cluster where CloudNativePG was first installed with Helm, Argo CD adopts
+the operator but the old Helm release record stays. Once `cnpg` is `Synced`,
+delete the record so a later `helm uninstall cnpg` cannot remove the operator:
+
+```sh
+kubectl delete secret -n cnpg-system -l owner=helm,name=cnpg
+```
 
 ## Set up
 
@@ -37,25 +50,14 @@ use bash.
    kubectl apply -f deploy/k8s/traefik-config.yaml
    ```
 
-2. Install the CloudNativePG operator, then create the database:
-
-   ```sh
-   helm repo add cnpg https://cloudnative-pg.github.io/charts
-   helm install cnpg cnpg/cloudnative-pg --version 0.29.1 -n cnpg-system --create-namespace --wait
-   kubectl apply -f deploy/k8s/manifests/namespace.yaml -f deploy/k8s/manifests/postgres.yaml
-   kubectl wait cluster/db -n aux-battles --for=condition=Ready --timeout=5m
-   ```
-
-   The operator stores the app's connection string in the `db-app` Secret.
-
-3. Install Argo CD:
+2. Install Argo CD:
 
    ```sh
    helm repo add argo https://argoproj.github.io/argo-helm
    helm install argocd argo/argo-cd --version 10.11.7 -n argocd --create-namespace --wait
    ```
 
-4. If you are rebuilding this project's own cluster, restore the sealing key
+3. If you are rebuilding this project's own cluster, restore the sealing key
    from your backup (see [Secrets](#secrets)) so the controller can decrypt
    the files in `deploy/k8s/secrets/`:
 
@@ -67,19 +69,22 @@ use bash.
    repository at your fork (`grep -rn aux-battles.git deploy/k8s/argocd`),
    commit and push, so Argo CD follows your fork from the start.
 
-5. Hand over to Argo CD. This is the last manual apply:
+4. Hand over to Argo CD. This is the last manual apply:
 
    ```sh
    kubectl apply -f deploy/k8s/argocd/root.yaml
    kubectl get applications -n argocd
    ```
 
-   After a few minutes `root`, `aux-battles`, `monitoring`, `dashboards`,
-   `sealed-secrets` and `secrets` are all `Synced` and `Healthy`, and the game
-   is at <http://localhost:8088>. On a fork, `secrets` and `monitoring` only
-   get there after step 6.
+   Argo CD installs the CloudNativePG operator, creates the database, whose
+   connection string the operator stores in the `db-app` Secret, and then
+   deploys the app. After a few minutes `root`, `cnpg`, `database`,
+   `aux-battles`, `monitoring`, `dashboards`, `sealed-secrets` and `secrets`
+   are all `Synced` and `Healthy`, and the game is at
+   <http://localhost:8088>. On a fork, `secrets` and `monitoring` only get
+   there after step 5.
 
-6. On a fork, the committed `SealedSecret`s were encrypted for this project's
+5. On a fork, the committed `SealedSecret`s were encrypted for this project's
    cluster, so your controller cannot decrypt them and Grafana and
    Alertmanager wait for their Secrets. Once `sealed-secrets` is `Healthy`,
    seal your own values. Grafana's admin password is random; the Telegram
@@ -136,9 +141,9 @@ applies as there: migrations only add, so going back to an older
 `appVersion` still works.
 
 Do not use `helm upgrade` or `kubectl edit` on the app: self-heal reverts any
-change that is not in Git. Only `root.yaml`, the `manifests/` files, the
-sealing key backup and the operator and Argo CD installs are applied by hand,
-plus `traefik-config.yaml` on a cluster older than that file.
+change that is not in Git. Only `root.yaml`, the sealing key backup and the
+Argo CD install are applied by hand, plus `traefik-config.yaml` on a cluster
+older than that file.
 
 ## Secrets
 
@@ -162,18 +167,19 @@ Deleting a file from `deploy/k8s/secrets/` also deletes its Secret: Argo CD
 prunes the `SealedSecret` and Kubernetes removes the Secret it owns.
 
 To change a value, seal a new file over the old one with the commands from
-[step 6](#set-up) and merge it. The controller updates the Secret; restart the
+[step 5](#set-up) and merge it. The controller updates the Secret; restart the
 pod that reads it if it only reads it at startup, for example
 `kubectl rollout restart -n monitoring deploy/monitoring-grafana`.
 
 ## Alerts
 
-Prometheus evaluates the stack's community rules and two app rules from the
+Prometheus evaluates the stack's community rules and three app rules from the
 chart, and Alertmanager sends firing and resolved alerts to Telegram:
 
 | Alert | Fires when |
 | --- | --- |
 | `WorkerDown` | No worker has been scrapeable for 2 minutes, including when none exists |
+| `DatabaseDown` | PostgreSQL has been down or unscrapeable for 2 minutes; see the [runbook](runbooks/database-unavailable.md#on-kubernetes) |
 | `SongProcessingFailing` | More than 3 processing attempts failed in 30 minutes; one bad upload makes 3 |
 
 The always-firing `Watchdog` alert is routed to a `null` receiver.
