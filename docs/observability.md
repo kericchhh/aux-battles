@@ -47,6 +47,7 @@ and is read-only in the UI.
 | `aux_battles_worker_iteration_operational`, `aux_battles_worker_queue_sample_success` | Worker health, 0 or 1 |
 | `aux_battles_worker_ready_jobs`, `aux_battles_worker_oldest_ready_job_wait_seconds` | Queue length and age |
 | `pg_up` and other `pg_*` | PostgreSQL, through `postgres-exporter` with a `pg_monitor` role |
+| `cnpg_collector_up` and other `cnpg_*` | PostgreSQL on Kubernetes, exported by CloudNativePG |
 
 | Alert | Runbook |
 | --- | --- |

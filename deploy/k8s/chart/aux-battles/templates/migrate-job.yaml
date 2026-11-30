@@ -10,7 +10,7 @@ metadata:
     {{- include "aux-battles.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   template:
     metadata:
       labels:

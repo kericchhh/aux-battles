@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: aux-battles
   annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,SkipDryRunOnMissingResource=true
 spec:
   instances: 1
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie

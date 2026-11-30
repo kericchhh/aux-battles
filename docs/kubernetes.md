@@ -19,7 +19,8 @@ chart resource exists, so the database must already be there. On a new
 cluster, the migrate Job waits for the database's `db-app` Secret and Argo CD
 retries until PostgreSQL is ready. Argo CD never prunes or deletes the
 namespace or the `Cluster`, so neither removing them from Git nor deleting the
-`database` Application deletes the data.
+`database` Application deletes the data. Deleting the Application does remove
+the `PodMonitor`, so the database metrics stop and `DatabaseDown` fires.
 
 On a cluster where CloudNativePG was first installed with Helm, Argo CD adopts
 the operator but the old Helm release record stays. Once `cnpg` is `Synced`,

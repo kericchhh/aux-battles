@@ -41,7 +41,7 @@ Prometheus has not scraped it, for two minutes.
 ```sh
 kubectl get pods -n aux-battles -l cnpg.io/cluster=db
 kubectl get cluster db -n aux-battles
-kubectl logs -n aux-battles db-1 -c postgres --tail=100
+kubectl logs -n aux-battles -l cnpg.io/cluster=db -c postgres --tail=100
 kubectl get pods -n cnpg-system
 ```
 
@@ -55,7 +55,7 @@ The API and worker reconnect on their own once PostgreSQL is back.
 
 To drill, hibernate the database. CloudNativePG stops PostgreSQL but keeps
 its data, and the alert fires after about three minutes. Meanwhile Argo CD
-shows the `database` Application as `Suspended`, which is expected. The
+shows the `database` Application as `Degraded`, which is expected. The
 second command brings PostgreSQL back:
 
 ```sh

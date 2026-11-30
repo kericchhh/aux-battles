@@ -198,7 +198,7 @@ jobs:
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            deploy/k8s/database deploy/k8s/traefik-config.yaml
+            deploy/k8s/database deploy/k8s/argocd deploy/k8s/traefik-config.yaml
 
       - name: Validate rendered chart with ServiceMonitors
         run: |
@@ -230,7 +230,8 @@ jobs:
       - name: Install CloudNativePG
         run: |
           helm repo add cnpg https://cloudnative-pg.github.io/charts
-          version=$(awk '/targetRevision:/ {print $2}' deploy/k8s/argocd/apps/cnpg.yaml)
+          version=$(awk '/^ *targetRevision:/ {print $2; exit}' deploy/k8s/argocd/apps/cnpg.yaml)
+          test -n "$version"
           helm install cnpg cnpg/cloudnative-pg --version "$version" -n cnpg-system --create-namespace --wait
 
       - name: Create database
