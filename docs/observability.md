@@ -1,8 +1,9 @@
 # Observability
 
 The Compose `observability` profile adds Prometheus, Grafana, Loki, Alloy and
-`postgres-exporter`. On Kubernetes, kube-prometheus-stack does this instead;
-see the [Kubernetes guide](kubernetes.md).
+`postgres-exporter`. On Kubernetes, kube-prometheus-stack does this instead
+and CloudNativePG exports the database metrics; see the
+[Kubernetes guide](kubernetes.md).
 
 ```sh
 docker compose --profile observability up --build -d
