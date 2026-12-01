@@ -11,6 +11,8 @@ spec:
   bootstrap:
     recovery:
       source: backup
+      database: aux
+      owner: aux
   externalClusters:
     - name: backup
       plugin:

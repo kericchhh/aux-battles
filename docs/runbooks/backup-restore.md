@@ -95,15 +95,17 @@ step 2 again.
 CloudNativePG's [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/)
 archives the database's WAL continuously and takes a full backup every day at
 03:00 UTC, kept for 14 days, so the database can be restored to any moment
-in that window. The `media-backup` CronJob copies the song files at 03:30 UTC
+in that window. The `media-backup` CronJob copies new song files every hour
 and never deletes them from the backup. Both go to the `aux-backups` bucket
 in the [backup store](../kubernetes.md#set-up), which runs outside the
-cluster. It is still on the same machine, so keep a copy elsewhere if the
-data matters.
+cluster. It is still on the same machine, and the one access key can delete
+everything in the bucket, so keep a copy elsewhere if the data matters.
 
 The database and the songs are backed up at different times. A restored
-database can name a song uploaded after the last song copy; that song does
-not play until it is uploaded again.
+database can name a song uploaded in the last hour before the loss; that song
+does not play until it is uploaded again.
+
+The commands in this section use bash.
 
 ### Check
 
@@ -115,8 +117,10 @@ kubectl get cronjob media-backup -n aux-battles
 
 **DatabaseBackupTooOld** and **DatabaseWALArchivingFailing** usually mean the
 backup store is not running or not reachable; start it, then check the logs of
-the `plugin-barman-cloud` container in `db-1`. **MediaBackupTooOld** means the
-`media-backup` Jobs fail; check their logs.
+the `plugin-barman-cloud` container in `db-1`. WAL that cannot be archived
+stays on the database's 1 GiB volume, so a long outage of the store fills it
+and stops PostgreSQL. **MediaBackupTooOld** means the `media-backup` Jobs fail;
+check their logs.
 
 To take a backup now:
 
@@ -141,7 +145,9 @@ kubectl create job -n aux-battles --from=cronjob/media-backup "media-backup-$(da
 
 Restore the database into a second cluster, `db-restore`, next to the running
 one, and compare row counts. They match unless the data changed in the last
-five minutes, which may not be archived yet:
+five minutes, which may not be archived yet. The drill restores from the
+`serverName` in [`db-drill.yaml`](../../deploy/k8s/restore/db-drill.yaml),
+which must match the one in `postgres.yaml`:
 
 ```sh
 kubectl apply -f deploy/k8s/restore/db-drill.yaml
@@ -152,7 +158,7 @@ kubectl exec -n aux-battles db-restore-1 -c postgres -- psql -d aux -Atc "$COUNT
 ```
 
 Restore the songs into a scratch volume. The Job's log lists each file and
-ends with the number copied and `Errors: 0`:
+ends with `Transferred: N / N, 100%`; an `Errors:` line means some failed:
 
 ```sh
 kubectl apply -f - <<'YAML'
@@ -180,16 +186,30 @@ kubectl delete job media-restore -n aux-battles
 kubectl delete pvc media-drill -n aux-battles
 ```
 
+### Server names
+
+Each database writes its backups to its own folder in the bucket, named by
+`serverName` under `plugins` in `postgres.yaml`, and the plugin only starts
+archiving into an empty folder. So whenever `db` is created again, whether
+restored or empty, it needs the next name: `db`, then `db-2`, and so on.
+Otherwise WAL archiving never starts and **DatabaseWALArchivingFailing** fires.
+To start with an empty database instead of restoring, bump `serverName` and
+keep `initdb`, or remove the `aux-backup-store_garage` volume.
+
+Retention only applies to the current folder: an old one keeps its last
+backups until you delete it with an S3 client, for example rclone's `purge`
+on `aux-backups/db`. A restore to a moment before the first backup in the
+current folder must come from the previous one.
+
 ### Recover after losing the cluster
 
 This brings back the database and the songs when the cluster is gone but the
-backup store and its volume are not. A restored database must archive to a
-new folder in the bucket, so each recovery moves to the next server name:
-`db`, then `db-2`, and so on.
+backup store and its volume are not.
 
 1. In `deploy/k8s/database/postgres.yaml`, replace `bootstrap` with a recovery
    from the current server name, and set `serverName` under `plugins` to the
-   next one. For the first recovery:
+   next one. `database` and `owner` must stay `aux`, or the app connects to a
+   new, empty database. For the first recovery:
 
    ```yaml
      plugins:
@@ -201,6 +221,8 @@ new folder in the bucket, so each recovery moves to the next server name:
      bootstrap:
        recovery:
          source: backup
+         database: aux
+         owner: aux
      externalClusters:
        - name: backup
          plugin:
@@ -212,45 +234,51 @@ new folder in the bucket, so each recovery moves to the next server name:
 
    To restore to an earlier moment instead of the latest, for example before
    a bad change, add `recoveryTarget: {targetTime: "2026-11-30 12:00:00+00"}`
-   under `recovery`. Commit and merge.
+   under `recovery`. Set `serverName` in `restore/db-drill.yaml` to the new
+   name too. Commit and merge.
 
 2. Rebuild the cluster as in [Set up](../kubernetes.md#set-up), skipping the
    backup store's secrets. Argo CD creates `db` from the backup, then deploys
    the app.
 
-3. Once `aux-battles` is `Healthy`, restore the songs and check the counts as
-   in the drill:
+3. Check that the app uses the restored database, then restore the songs:
 
    ```sh
+   kubectl get secret db-app -n aux-battles -o jsonpath='{.data.dbname}' | base64 -d; echo
    kubectl apply -f deploy/k8s/restore/media.yaml
    kubectl wait job/media-restore -n aux-battles --for=condition=Complete --timeout=10m
    kubectl delete job media-restore -n aux-battles
    ```
 
+   The first command prints `aux`. Sign in with an existing account and play a
+   song.
+
 Leave the `recovery` bootstrap in Git: it only applies when the cluster is
 created, and the next recovery replaces it anyway.
 
-To roll back a running database, for example after a bad change:
+### Roll back the database
 
-1. Take a backup now, as above, so the current state is kept.
-2. Pause sync on `root` and `database` so Argo CD does not recreate the old
-   cluster, then delete it:
+To return a running database to an earlier moment, for example before a bad
+change:
+
+1. Pause sync on `root`, `database` and `aux-battles`, stop the app so nothing
+   writes after the target time, then delete the cluster:
 
    ```sh
-   kubectl patch app root -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
-   kubectl patch app database -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+   for app in root database aux-battles; do
+     kubectl patch app "$app" -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+   done
+   kubectl scale deploy/api deploy/worker -n aux-battles --replicas=0
    kubectl delete cluster db -n aux-battles
    ```
 
-3. Commit and merge the `postgres.yaml` change from step 1 of the recovery
-   above, with a `targetTime`.
-4. Resume with `kubectl apply -f deploy/k8s/argocd/root.yaml`. Argo CD creates
-   `db` from the backup with a new password, so restart the app once it is
-   ready:
+   Everything up to this point is already archived, so the current state can
+   still be restored later from the same folder.
 
-   ```sh
-   kubectl wait cluster/db -n aux-battles --for=condition=Ready --timeout=10m
-   kubectl rollout restart deploy/api deploy/worker -n aux-battles
-   ```
+2. Commit and merge the change from step 1 of the recovery above, with a
+   `targetTime`.
+3. Resume with `kubectl apply -f deploy/k8s/argocd/root.yaml`. Argo CD creates
+   `db` from the backup and starts the app again, which then uses the new
+   database password. Check it as in step 3 of the recovery.
 
 The songs stay as they are.

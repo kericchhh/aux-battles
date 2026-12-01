@@ -9,12 +9,14 @@ metadata:
     app.kubernetes.io/component: media-backup
 spec:
   schedule: {{ .Values.mediaBackup.schedule | quote }}
+  timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 2
+      activeDeadlineSeconds: 3600
       template:
         metadata:
           labels:
@@ -22,6 +24,7 @@ spec:
             app.kubernetes.io/component: media-backup
         spec:
           restartPolicy: Never
+          automountServiceAccountToken: false
           securityContext:
             runAsUser: 65532
             runAsGroup: 65532

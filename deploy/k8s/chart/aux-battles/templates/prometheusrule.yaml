@@ -36,13 +36,13 @@ spec:
             description: More than 3 song processing attempts failed in {{ .Release.Namespace }} in the last 30 minutes, which is more than one bad upload.
         {{- if .Values.mediaBackup.enabled }}
         - alert: MediaBackupTooOld
-          expr: time() - kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="media-backup"} > 26 * 3600 or (time() - kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="media-backup"} > 26 * 3600 unless on(namespace, cronjob) kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="media-backup"})
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="media-backup"} > 3 * 3600 or (time() - kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="media-backup"} > 3 * 3600 unless on(namespace, cronjob) kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="media-backup"})
           for: 10m
           labels:
             severity: warning
           annotations:
             summary: Song file backup is too old
-            description: The song files in {{ .Release.Namespace }} have not been backed up successfully for more than 26 hours.
+            description: The song files in {{ .Release.Namespace }} have not been backed up successfully for more than 3 hours, although the backup runs hourly.
             runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/backup-restore.md#on-kubernetes
         {{- end }}
 {{- end }}

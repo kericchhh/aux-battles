@@ -54,10 +54,11 @@ use bash.
 
 2. Start the backup store. Backups live outside the cluster, so they survive
    deleting it. The first time, generate its secrets; keep a copy of the file
-   with your sealing key backup:
+   with your sealing key backup. The command does nothing if the file
+   exists, because new secrets would no longer match the sealed `backup-s3`:
 
    ```sh
-   (umask 077; printf 'GARAGE_RPC_SECRET=%s\nGARAGE_DEFAULT_ACCESS_KEY=GK%s\nGARAGE_DEFAULT_SECRET_KEY=%s\n' \
+   [ -e deploy/backup-store/.env ] || (umask 077; printf 'GARAGE_RPC_SECRET=%s\nGARAGE_DEFAULT_ACCESS_KEY=GK%s\nGARAGE_DEFAULT_SECRET_KEY=%s\n' \
      "$(openssl rand -hex 32)" "$(openssl rand -hex 12)" "$(openssl rand -hex 32)" > deploy/backup-store/.env)
    docker compose -f deploy/backup-store/compose.yaml up -d --wait
    ```
@@ -196,19 +197,20 @@ pod that reads it if it only reads it at startup, for example
 
 ## Alerts
 
-Prometheus evaluates the stack's community rules and six app rules from the
-chart, and Alertmanager sends firing and resolved alerts to Telegram:
+Prometheus evaluates the stack's community rules, four app rules from the
+chart and two backup rules from `deploy/k8s/database/`, and Alertmanager
+sends firing and resolved alerts to Telegram:
 
 | Alert | Fires when |
 | --- | --- |
 | `WorkerDown` | No worker has been scrapeable for 2 minutes, including when none exists |
 | `DatabaseDown` | PostgreSQL has been down or unscrapeable for 2 minutes; see the [runbook](runbooks/database-unavailable.md#on-kubernetes) |
 | `DatabaseBackupTooOld` | The newest database backup is more than 26 hours old |
-| `DatabaseWALArchivingFailing` | PostgreSQL has failed to archive WAL to the backup store for 10 minutes |
-| `MediaBackupTooOld` | The song files have not been backed up for more than 26 hours |
+| `DatabaseWALArchivingFailing` | WAL has been waiting to be archived to the backup store for 10 minutes |
+| `MediaBackupTooOld` | The song files have not been backed up for more than 3 hours |
+| `SongProcessingFailing` | More than 3 processing attempts failed in 30 minutes; one bad upload makes 3 |
 
 The backup alerts link to the [backup runbook](runbooks/backup-restore.md#on-kubernetes).
-| `SongProcessingFailing` | More than 3 processing attempts failed in 30 minutes; one bad upload makes 3 |
 
 The always-firing `Watchdog` alert is routed to a `null` receiver.
 

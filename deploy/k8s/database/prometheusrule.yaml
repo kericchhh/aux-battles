@@ -21,11 +21,11 @@ spec:
             description: The newest database backup in aux-battles is more than 26 hours old, so the daily backup has failed or not run.
             runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/backup-restore.md#on-kubernetes
         - alert: DatabaseWALArchivingFailing
-          expr: cnpg_pg_stat_archiver_last_failed_time{namespace="aux-battles"} > cnpg_pg_stat_archiver_last_archived_time{namespace="aux-battles"}
+          expr: cnpg_collector_pg_wal_archive_status{namespace="aux-battles", value="ready"} > 0
           for: 10m
           labels:
             severity: critical
           annotations:
             summary: Database WAL archiving is failing
-            description: PostgreSQL in aux-battles has failed to archive WAL to the backup store for 10 minutes, so recent changes cannot be restored and WAL piles up on disk.
+            description: PostgreSQL in aux-battles has had WAL waiting to be archived for 10 minutes, so recent changes are not in the backup store and WAL piles up on disk.
             runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/backup-restore.md#on-kubernetes

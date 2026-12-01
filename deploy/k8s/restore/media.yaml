@@ -8,6 +8,7 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      automountServiceAccountToken: false
       securityContext:
         runAsUser: 65532
         runAsGroup: 65532
