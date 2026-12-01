@@ -1,10 +1,7 @@
 package server
 
 import (
-	"context"
-	"encoding/json/v2"
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -47,13 +44,9 @@ func (s *server) createBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.MarshalWrite(w, struct {
+	s.writeJSON(w, r, http.StatusCreated, struct {
 		ID string `json:"id"`
-	}{ID: id.String()}); err != nil {
-		s.loggerFor(r.Context()).Error("write created battle response", "error", err)
-	}
+	}{ID: id.String()})
 }
 
 func (s *server) joinBattle(w http.ResponseWriter, r *http.Request) {
@@ -72,12 +65,9 @@ func (s *server) joinBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, struct {
+	s.writeJSON(w, r, http.StatusOK, struct {
 		ID string `json:"id"`
-	}{ID: id.String()}); err != nil {
-		s.loggerFor(r.Context()).Error("write joined battle response", "error", err)
-	}
+	}{ID: id.String()})
 }
 
 func (s *server) listBattles(w http.ResponseWriter, r *http.Request) {
@@ -90,10 +80,7 @@ func (s *server) listBattles(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, battles); err != nil {
-		s.loggerFor(r.Context()).Error("write battle list", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, battles)
 }
 
 func (s *server) getBattle(w http.ResponseWriter, r *http.Request) {
@@ -101,9 +88,8 @@ func (s *server) getBattle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var id pgtype.UUID
-	if err := id.Scan(r.PathValue("battleId")); err != nil || !id.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid battle ID")
+	id, ok := pathUUID(w, r, "battleId", "battle")
+	if !ok {
 		return
 	}
 	view, err := s.battles.Get(r.Context(), userID, id)
@@ -111,10 +97,7 @@ func (s *server) getBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, view); err != nil {
-		s.loggerFor(r.Context()).Error("write battle view", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, view)
 }
 
 func (s *server) forfeitBattle(w http.ResponseWriter, r *http.Request) {
@@ -122,9 +105,8 @@ func (s *server) forfeitBattle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var id pgtype.UUID
-	if err := id.Scan(r.PathValue("battleId")); err != nil || !id.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid battle ID")
+	id, ok := pathUUID(w, r, "battleId", "battle")
+	if !ok {
 		return
 	}
 	view, err := s.battles.Forfeit(r.Context(), userID, id)
@@ -132,10 +114,7 @@ func (s *server) forfeitBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, view); err != nil {
-		s.loggerFor(r.Context()).Error("write forfeited battle view", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, view)
 }
 
 func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
@@ -148,33 +127,8 @@ func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if err := json.MarshalWrite(w, stats); err != nil {
-		s.loggerFor(r.Context()).Error("write player stats", "error", err)
-	}
-}
-
-func ExpireStages(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
-	expired, err := battles.ExpireStages(ctx)
-	switch {
-	case ctx.Err() != nil:
-	case err != nil:
-		logger.Error("expire timed out stages", "expired", expired, "error", err)
-	case expired > 0:
-		logger.Info("expired timed out stages", "count", expired)
-	}
-}
-
-func ExpireBattles(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
-	ended, err := battles.ExpireInactive(ctx)
-	switch {
-	case ctx.Err() != nil:
-	case err != nil:
-		logger.Error("expire inactive battles", "ended", ended, "error", err)
-	case ended > 0:
-		logger.Info("expired inactive battles", "count", ended)
-	}
+	s.writeJSON(w, r, http.StatusOK, stats)
 }
 
 var battleErrorStatuses = map[battle.ErrorKind]int{

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/battle"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestBattleLobbyHTTPWithPostgres(t *testing.T) {
@@ -55,8 +56,7 @@ func TestBattleLobbyHTTPWithPostgres(t *testing.T) {
 		cookies[i] = &http.Cookie{Name: "aux_session", Value: token}
 	}
 	root := t.TempDir()
-	t.Setenv("MEDIA_ROOT", root)
-	handler := New(dbgen.New(pool), pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(dbgen.New(pool), pool, media.New(root), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	for _, body := range []string{`{"rounds":0}`, `{"rounds":8}`, `{"rounds":-1}`, `{"rounds":1.5}`, `{"rounds":null}`, `{"rounds":"7"}`, `{"rounds":7,"hostId":"spoofed"}`} {
 		response := authTestRequest(handler, http.MethodPost, "/battles", body, cookies[0])
 		if response.Code != http.StatusBadRequest {

@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -31,7 +31,7 @@ var songFields = map[string]bool{"title": true, "artist": true, "genre": true, "
 
 var errInvalidMP3 = errors.New("upload a valid MP3 file")
 
-func receiveSongUpload(w http.ResponseWriter, r *http.Request) (validatedSongUpload, int, error) {
+func receiveSongUpload(store media.Store, w http.ResponseWriter, r *http.Request) (validatedSongUpload, int, error) {
 	var empty validatedSongUpload
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" {
@@ -43,7 +43,6 @@ func receiveSongUpload(w http.ResponseWriter, r *http.Request) (validatedSongUpl
 		return empty, http.StatusBadRequest, errors.New("invalid multipart body")
 	}
 
-	store := media.FromEnv()
 	var path string
 	keepFile := false
 	defer func() {

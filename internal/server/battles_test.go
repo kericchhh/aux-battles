@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestBattleRoutesRequireAuthentication(t *testing.T) {
@@ -72,7 +73,7 @@ func TestListBattlesResponseShape(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	db, cookie := catalogUser(t, pool)
-	handler := New(db, pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(db, pool, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 
 	response := authTestRequest(handler, http.MethodGet, "/battles", "", cookie)
 	if response.Code != http.StatusOK || response.Body.String() != "[]" {

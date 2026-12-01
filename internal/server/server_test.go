@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
@@ -22,7 +23,7 @@ import (
 func TestHealthHandler(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	New(nil, nil, nil, logger, false).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	New(nil, nil, media.New(""), nil, logger, false).ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if recorder.Code != http.StatusOK || recorder.Body.String() != "ok\n" {
 		t.Fatalf("health response = %d %q", recorder.Code, recorder.Body.String())
 	}
@@ -30,7 +31,7 @@ func TestHealthHandler(t *testing.T) {
 
 func TestRequestMetricsCountNormalRequestsButNotScrapes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := New(nil, nil, nil, logger, false)
+	handler := New(nil, nil, media.New(""), nil, logger, false)
 	beforeRequests := testutil.ToFloat64(apiRequests.WithLabelValues("GET /healthz", "200"))
 	beforeScrapes := testutil.ToFloat64(apiRequests.WithLabelValues("GET /metrics", "200"))
 	durationCount := func() uint64 {
@@ -64,7 +65,7 @@ func TestRequestMetricsCountNormalRequestsButNotScrapes(t *testing.T) {
 
 func TestSongUploadRequiresAuthentication(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := New(nil, nil, nil, logger, false)
+	handler := New(nil, nil, media.New(""), nil, logger, false)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/songs", nil))
 	if response.Code != http.StatusUnauthorized {
@@ -153,7 +154,7 @@ func TestAuthenticationErrorLogSharesRequestID(t *testing.T) {
 	db.getSessionErr = errors.New("database unavailable")
 	var output bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&output, nil))
-	handler := New(dbgen.New(db), nil, nil, logger, false)
+	handler := New(dbgen.New(db), nil, media.New(""), nil, logger, false)
 	request := httptest.NewRequest(http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001/status", nil)
 	request.AddCookie(&http.Cookie{Name: "aux_session", Value: "some-token"})
 	response := httptest.NewRecorder()
@@ -240,7 +241,7 @@ func TestRequestLoggingPreservesAudioByteRanges(t *testing.T) {
 
 func TestClientErrorsUseJSON(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := New(nil, nil, nil, logger, false)
+	handler := New(nil, nil, media.New(""), nil, logger, false)
 	tests := []struct {
 		name       string
 		method     string
@@ -250,7 +251,7 @@ func TestClientErrorsUseJSON(t *testing.T) {
 		wantText   string
 	}{
 		{"register content type", http.MethodPost, "/users", `{}`, http.StatusUnsupportedMediaType, "expected application/json"},
-		{"catalog without session", http.MethodGet, "/songs/not-a-uuid", "", http.StatusUnauthorized, "not authenticated"},
+		{"song audio without session", http.MethodGet, "/songs/not-a-uuid/audio/full", "", http.StatusUnauthorized, "not authenticated"},
 	}
 
 	for _, tt := range tests {
@@ -280,7 +281,7 @@ func TestClientErrorsUseJSON(t *testing.T) {
 
 func TestLoginRejectsMissingCredentials(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := New(nil, nil, nil, logger, false)
+	handler := New(nil, nil, media.New(""), nil, logger, false)
 	request := httptest.NewRequest(http.MethodPost, "/users/login", strings.NewReader(`{"identifier":"","password":""}`))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()

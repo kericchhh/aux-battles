@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/live"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestBattleEventsStreamChanges(t *testing.T) {
@@ -44,7 +45,7 @@ func TestBattleEventsStreamChanges(t *testing.T) {
 	}
 	db, host := catalogUser(t, pool)
 	_, stranger := catalogUser(t, pool)
-	api := httptest.NewUnstartedServer(New(db, pool, hub, logger, false))
+	api := httptest.NewUnstartedServer(New(db, pool, media.New(""), hub, logger, false))
 	api.Config.ReadTimeout = 500 * time.Millisecond
 	api.Config.WriteTimeout = 500 * time.Millisecond
 	api.Start()
@@ -148,7 +149,7 @@ func TestStatsResponseShape(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	db, cookie := catalogUser(t, pool)
-	handler := New(db, pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(db, pool, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	response := authTestRequest(handler, http.MethodGet, "/users/me/stats", "", cookie)
 	want := `{"played":0,"wins":0,"losses":0,"draws":0,"bestScore":0,"averageScore":0}`
 	if response.Code != http.StatusOK || response.Body.String() != want || response.Header().Get("Cache-Control") != "no-store" {

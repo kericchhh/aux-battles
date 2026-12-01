@@ -16,6 +16,7 @@ import (
 
 type server struct {
 	battles       *battle.Lobby
+	media         media.Store
 	events        *live.Hub
 	queries       *dbgen.Queries
 	pool          *pgxpool.Pool
@@ -23,10 +24,10 @@ type server struct {
 	secureCookies bool
 }
 
-func New(queries *dbgen.Queries, pool *pgxpool.Pool, events *live.Hub, logger *slog.Logger, secureCookies bool) http.Handler {
+func New(queries *dbgen.Queries, pool *pgxpool.Pool, store media.Store, events *live.Hub, logger *slog.Logger, secureCookies bool) http.Handler {
 	loginLimit := newIPLimiter(rate.Every(12*time.Second), 5)
 	registerLimit := newIPLimiter(rate.Every(time.Minute), 3)
-	app := &server{queries: queries, pool: pool, battles: battle.New(pool, media.FromEnv()), events: events, logger: logger, secureCookies: secureCookies}
+	app := &server{queries: queries, pool: pool, battles: battle.New(pool, store), media: store, events: events, logger: logger, secureCookies: secureCookies}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", app.health)
 	mux.HandleFunc("GET /battles", app.requireAuth(app.listBattles))
@@ -40,7 +41,6 @@ func New(queries *dbgen.Queries, pool *pgxpool.Pool, events *live.Hub, logger *s
 	mux.HandleFunc("POST /rounds/{roundId}/guess", app.requireAuth(app.submitGuess))
 	mux.HandleFunc("GET /songs", app.requireAuth(app.listSongs))
 	mux.HandleFunc("POST /songs", app.requireAdmin(app.uploadSong))
-	mux.HandleFunc("GET /songs/{id}", app.requireAuth(app.getSong))
 	mux.HandleFunc("GET /songs/{id}/status", app.requireAdmin(app.getSongStatus))
 	mux.HandleFunc("GET /songs/{id}/audio/{part}", app.requireAuth(app.getSongAudio))
 	mux.HandleFunc("POST /users", registerLimit.wrap(app.registerUser))

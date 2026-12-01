@@ -83,7 +83,6 @@ func TestRequireAdminChecksRole(t *testing.T) {
 func TestSongRoutesRequireAuthentication(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		{http.MethodGet, "/songs"},
-		{http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001"},
 		{http.MethodPost, "/songs"},
 		{http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001/status"},
 	} {
@@ -111,7 +110,7 @@ func TestSongRoutesWithUserSession(t *testing.T) {
 		path string
 		want int
 	}{
-		{"/songs/not-a-uuid", http.StatusBadRequest},
+		{"/songs/not-a-uuid/audio/full", http.StatusBadRequest},
 		{"/songs/00000000-0000-4000-8000-000000000001/status", http.StatusForbidden},
 		{"/songs?q=%FF", http.StatusBadRequest},
 		{"/songs?q=a%00b", http.StatusBadRequest},

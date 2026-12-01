@@ -1,10 +1,7 @@
 package server
 
 import (
-	"encoding/json/v2"
 	"net/http"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func (s *server) submitGuess(w http.ResponseWriter, r *http.Request) {
@@ -12,9 +9,8 @@ func (s *server) submitGuess(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var roundID pgtype.UUID
-	if err := roundID.Scan(r.PathValue("roundId")); err != nil || !roundID.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid round ID")
+	roundID, ok := pathUUID(w, r, "roundId", "round")
+	if !ok {
 		return
 	}
 	var input struct {
@@ -29,10 +25,7 @@ func (s *server) submitGuess(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, result); err != nil {
-		s.loggerFor(r.Context()).Error("write guess response", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, result)
 }
 
 func (s *server) getRoundAudio(w http.ResponseWriter, r *http.Request) {
@@ -40,9 +33,8 @@ func (s *server) getRoundAudio(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var roundID pgtype.UUID
-	if err := roundID.Scan(r.PathValue("roundId")); err != nil || !roundID.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid round ID")
+	roundID, ok := pathUUID(w, r, "roundId", "round")
+	if !ok {
 		return
 	}
 	file, info, err := s.battles.OpenRoundAudio(r.Context(), userID, roundID)

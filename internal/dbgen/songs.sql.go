@@ -68,25 +68,6 @@ func (q *Queries) GetReadySongAudio(ctx context.Context, dollar_1 pgtype.UUID) (
 	return i, err
 }
 
-const getSong = `-- name: GetSong :one
-SELECT id::text AS id, title, artist
-FROM songs
-WHERE id = $1::uuid AND status = 'READY'
-`
-
-type GetSongRow struct {
-	ID     string
-	Title  string
-	Artist string
-}
-
-func (q *Queries) GetSong(ctx context.Context, dollar_1 pgtype.UUID) (GetSongRow, error) {
-	row := q.db.QueryRow(ctx, getSong, dollar_1)
-	var i GetSongRow
-	err := row.Scan(&i.ID, &i.Title, &i.Artist)
-	return i, err
-}
-
 const getSongStatus = `-- name: GetSongStatus :one
 SELECT id::text AS id, title, artist, status, processing_error
 FROM songs

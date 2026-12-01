@@ -13,7 +13,7 @@ cookie.
 | `POST /users`, `POST /users/login`, `POST /users/logout` | Sign up, log in and log out |
 | `GET /users/me`, `GET /users/me/stats` | Current user, and wins, losses and scores from finished battles |
 | `GET /songs?q=&limit=&cursor=` | Ready songs, newest first, paged with `nextCursor` |
-| `GET /songs/{id}`, `GET /songs/{id}/audio/{part}` | A song, and its audio; `part` is `full`, `drums`, `bass`, `melody` or `vocals` |
+| `GET /songs/{id}/audio/{part}` | A song's audio; `part` is `full`, `drums`, `bass`, `melody` or `vocals` |
 | `POST /songs`, `GET /songs/{id}/status` | Upload an MP3 and follow its processing (admins only) |
 | `POST /battles`, `POST /battles/join`, `GET /battles`, `GET /battles/{battleId}` | Create a lobby, join with an invite code, list and view battles |
 | `PUT /battles/{battleId}/lineup` | Lock your ordered song choices, one per round |

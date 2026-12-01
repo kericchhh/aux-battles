@@ -20,10 +20,6 @@ func New(root string) Store {
 	return Store{root: root}
 }
 
-func FromEnv() Store {
-	return New(os.Getenv("MEDIA_ROOT"))
-}
-
 func (s Store) dir(name string) (string, error) {
 	return filepath.Abs(filepath.Join(s.root, name))
 }
