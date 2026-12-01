@@ -20,10 +20,10 @@ Docker Compose or on Kubernetes with GitOps.
 - **Monitoring and alerting:** kube-prometheus-stack finds the app through
   ServiceMonitors; community and app-specific alert rules reach Telegram
   through Alertmanager.
-- **CI:** Go and TypeScript checks, tests against PostgreSQL, Trivy image
-  scans, Helm lint, kubeconform and a smoke install on a throwaway k3d cluster
-  for every pull request; pushes to `main` and version tags publish images to
-  GHCR, and tags create releases.
+- **CI:** Go and TypeScript checks, tests against PostgreSQL and Trivy image
+  scans for every pull request; Helm lint, kubeconform and a smoke install on
+  a throwaway k3d cluster when `deploy/k8s` changes; pushes to `main` and
+  version tags publish images to GHCR, and tags create releases.
 - **Single-host deploys:** a systemd timer pulls new releases into a Compose
   stack, with a backup before each deploy and rollback on failed health
   checks.
