@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 type authTestUser struct {
@@ -110,7 +111,7 @@ func (row authTestRow) Scan(dest ...any) error {
 }
 
 func authTestHandler(db *authTestDB, secure bool) http.Handler {
-	return New(dbgen.New(db), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), secure)
+	return New(dbgen.New(db), nil, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), secure)
 }
 
 func authTestRequest(handler http.Handler, method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {

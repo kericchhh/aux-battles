@@ -7,13 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func (s *server) getSongAudio(w http.ResponseWriter, r *http.Request) {
-	id, err := checkValidID(r.PathValue("id"))
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+	id, ok := pathUUID(w, r, "id", "song")
+	if !ok {
 		return
 	}
 
@@ -51,7 +49,7 @@ func (s *server) getSongAudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, info, err := media.FromEnv().OpenAudio(path.String)
+	file, info, err := s.media.OpenAudio(path.String)
 	if err != nil {
 		s.loggerFor(r.Context()).Error("open song audio", "song_id", id.String(), "part", part, "error", err)
 		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")

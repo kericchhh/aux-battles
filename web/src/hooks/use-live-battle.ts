@@ -33,5 +33,5 @@ export function useLiveBattle(battleId: string) {
     }
   }, [active, battleId, queryClient])
 
-  return { battle }
+  return battle
 }

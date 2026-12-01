@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -88,15 +87,11 @@ func (s *server) registerUser(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "could not register user")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.MarshalWrite(w, registerResponse{
+	s.writeJSON(w, r, http.StatusCreated, registerResponse{
 		ID:       user.ID.String(),
 		Username: user.Username,
 		Email:    user.Email,
-	}); err != nil {
-		s.loggerFor(r.Context()).Error("write registration response", "error", err)
-	}
+	})
 }
 
 type loginRequest struct {
@@ -164,14 +159,11 @@ func (s *server) loginUser(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, registerResponse{
+	s.writeJSON(w, r, http.StatusOK, registerResponse{
 		ID:       user.ID.String(),
 		Username: user.Username,
 		Email:    user.Email,
-	}); err != nil {
-		s.loggerFor(r.Context()).Error("write login response", "error", err)
-	}
+	})
 }
 
 func (s *server) logoutUser(w http.ResponseWriter, r *http.Request) {
@@ -222,8 +214,7 @@ func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "could not get user")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, struct {
+	s.writeJSON(w, r, http.StatusOK, struct {
 		ID       string `json:"id"`
 		Username string `json:"username"`
 		Email    string `json:"email"`
@@ -233,9 +224,7 @@ func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
 		Username: user.Username,
 		Email:    user.Email,
 		Role:     user.Role,
-	}); err != nil {
-		s.loggerFor(r.Context()).Error("write current user response", "error", err)
-	}
+	})
 }
 
 func (s *server) sessionCookieName() string {

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestSongUploadQueuesJobWithPostgres(t *testing.T) {
@@ -25,7 +26,6 @@ func TestSongUploadQueuesJobWithPostgres(t *testing.T) {
 		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL upload test")
 	}
 	mediaRoot := t.TempDir()
-	t.Setenv("MEDIA_ROOT", mediaRoot)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	pool, err := pgxpool.New(ctx, url)
@@ -33,7 +33,7 @@ func TestSongUploadQueuesJobWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	handler := New(dbgen.New(pool), pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(dbgen.New(pool), pool, media.New(mediaRoot), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 
 	username := fmt.Sprintf("upload_%d", time.Now().UnixNano())
 	registerBody := fmt.Sprintf(`{"username":%q,"email":%q,"password":"correct horse battery staple"}`, username, username+"@example.com")
@@ -112,7 +112,6 @@ func TestPersistSongUploadRollsBackAndRemovesInputWhenEnqueueFails(t *testing.T)
 	defer pool.Close()
 
 	root := t.TempDir()
-	t.Setenv("MEDIA_ROOT", root)
 	input := filepath.Join(root, "incoming", "song-failed.mp3")
 	if err := os.MkdirAll(filepath.Dir(input), 0750); err != nil {
 		t.Fatal(err)
@@ -121,7 +120,7 @@ func TestPersistSongUploadRollsBackAndRemovesInputWhenEnqueueFails(t *testing.T)
 		t.Fatal(err)
 	}
 	title := fmt.Sprintf("failed upload %d", time.Now().UnixNano())
-	s := &server{queries: dbgen.New(pool), pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	s := &server{queries: dbgen.New(pool), pool: pool, media: media.New(root), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	_, err = s.persistSongUpload(ctx, validatedSongUpload{
 		Title: title, Artist: "Test", Genre: "Test", DurationSeconds: 13,
 		Path: input, ClipStartSeconds: -1,
@@ -170,8 +169,7 @@ func TestPersistSongUploadRetainsInputWhenCommitOutcomeIsUnknown(t *testing.T) {
 	defer pool.Close()
 
 	root := t.TempDir()
-	t.Setenv("MEDIA_ROOT", root)
-	s := &server{queries: dbgen.New(pool), pool: pool, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	s := &server{queries: dbgen.New(pool), pool: pool, media: media.New(root), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	for _, tc := range []struct {
 		name        string
 		commitErr   error

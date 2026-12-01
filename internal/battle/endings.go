@@ -17,42 +17,36 @@ const (
 )
 
 func (l *Lobby) Forfeit(ctx context.Context, userID, battleID pgtype.UUID) (View, error) {
-	tx, err := l.pool.Begin(ctx)
-	if err != nil {
-		return View{}, fmt.Errorf("begin forfeit: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := dbgen.New(tx)
-	b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return View{}, ErrNotFound
-	}
-	if err != nil {
-		return View{}, fmt.Errorf("lock battle for forfeit: %w", err)
-	}
-	end := dbgen.EndBattleParams{ID: b.ID, EndReason: "FORFEIT"}
-	switch b.Status {
-	case "PENDING":
-		end.Status = "CANCELLED"
-	case "SELECTING", "ONGOING":
-		end.Status, end.WinnerID = "FINISHED", b.GuestID
-		if userID == b.GuestID {
-			end.WinnerID = b.HostID
+	var view View
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
 		}
-	default:
-		return View{}, ErrBattleEnded
-	}
-	if err := endBattle(ctx, q, end); err != nil {
-		return View{}, err
-	}
-	view, err := loadView(ctx, q, userID, battleID)
-	if err != nil {
-		return View{}, fmt.Errorf("read forfeited battle: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return View{}, fmt.Errorf("commit forfeit: %w", err)
-	}
-	return view, nil
+		if err != nil {
+			return fmt.Errorf("lock battle for forfeit: %w", err)
+		}
+		end := dbgen.EndBattleParams{ID: b.ID, EndReason: "FORFEIT"}
+		switch b.Status {
+		case "PENDING":
+			end.Status = "CANCELLED"
+		case "SELECTING", "ONGOING":
+			_, opponent := sides(b.HostID == userID, b.HostID, b.GuestID)
+			end.Status, end.WinnerID = "FINISHED", opponent
+		default:
+			return ErrBattleEnded
+		}
+		if err := endBattle(ctx, q, end); err != nil {
+			return err
+		}
+		view, err = loadView(ctx, q, userID, battleID)
+		if err != nil {
+			return fmt.Errorf("read forfeited battle: %w", err)
+		}
+		return nil
+	})
+	return view, err
 }
 
 func (l *Lobby) ExpireInactive(ctx context.Context) (int, error) {
@@ -67,34 +61,27 @@ func (l *Lobby) ExpireInactive(ctx context.Context) (int, error) {
 }
 
 func (l *Lobby) expireNextInactive(ctx context.Context) (bool, error) {
-	tx, err := l.pool.Begin(ctx)
-	if err != nil {
-		return false, fmt.Errorf("begin battle expiry: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := dbgen.New(tx)
-	b, err := q.LockNextInactiveBattle(ctx, dbgen.LockNextInactiveBattleParams{
-		LobbyTimeoutSeconds: lobbyTimeout.Seconds(),
-		GameTimeoutSeconds:  gameTimeout.Seconds(),
+	done := false
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		b, err := q.LockNextInactiveBattle(ctx, dbgen.LockNextInactiveBattleParams{
+			LobbyTimeoutSeconds: lobbyTimeout.Seconds(),
+			GameTimeoutSeconds:  gameTimeout.Seconds(),
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			done = true
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("lock inactive battle: %w", err)
+		}
+		rounds, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: b.HostID})
+		if err != nil {
+			return fmt.Errorf("read inactive battle rounds: %w", err)
+		}
+		return endBattle(ctx, q, timeoutEnding(b, rounds))
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return true, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("lock inactive battle: %w", err)
-	}
-	rounds, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: b.HostID})
-	if err != nil {
-		return false, fmt.Errorf("read inactive battle rounds: %w", err)
-	}
-	end := timeoutEnding(b, rounds)
-	if err := endBattle(ctx, q, end); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit battle expiry: %w", err)
-	}
-	return false, nil
+	return done, err
 }
 
 func timeoutEnding(b dbgen.Battle, rounds []dbgen.ListBattleRoundsRow) dbgen.EndBattleParams {
@@ -124,12 +111,8 @@ func timeoutEnding(b dbgen.Battle, rounds []dbgen.ListBattleRoundsRow) dbgen.End
 }
 
 func endBattle(ctx context.Context, q *dbgen.Queries, end dbgen.EndBattleParams) error {
-	count, err := q.EndBattle(ctx, end)
-	if err != nil {
+	if err := one(q.EndBattle(ctx, end)); err != nil {
 		return fmt.Errorf("end battle: %w", err)
-	}
-	if count != 1 {
-		return errors.New("battle changed while ending")
 	}
 	return nil
 }

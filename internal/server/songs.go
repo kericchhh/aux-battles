@@ -2,7 +2,6 @@ package server
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -61,10 +60,7 @@ func (s *server) listSongs(w http.ResponseWriter, r *http.Request) {
 		page.Songs = append(page.Songs, songResponse{ID: row.ID.String(), Title: row.Title, Artist: row.Artist})
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(page); err != nil {
-		s.loggerFor(r.Context()).Error("write songs response failed", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, page)
 }
 
 func songListParams(values url.Values) (dbgen.ListSongsParams, error) {
@@ -120,42 +116,17 @@ func decodeSongCursor(raw string) (time.Time, pgtype.UUID, error) {
 	return createdAt, id, nil
 }
 
-func (s *server) getSong(w http.ResponseWriter, r *http.Request) {
-	id, err := checkValidID(r.PathValue("id"))
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	song, err := s.queries.GetSong(r.Context(), id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		writeJSONError(w, http.StatusNotFound, "song not found")
-		return
-	}
-	if err != nil {
-		s.loggerFor(r.Context()).Error("get songs failed", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(songResponse{
-		ID: song.ID, Title: song.Title, Artist: song.Artist,
-	})
-}
-
 type songStatusResponse struct {
 	ID              string      `json:"id"`
 	Title           string      `json:"title"`
 	Artist          string      `json:"artist"`
 	Status          string      `json:"status"`
 	ProcessingError pgtype.Text `json:"processingError"`
-	WorkerAvailable *bool       `json:"workerAvailable"`
 }
 
 func (s *server) getSongStatus(w http.ResponseWriter, r *http.Request) {
-	id, err := checkValidID(r.PathValue("id"))
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+	id, ok := pathUUID(w, r, "id", "song")
+	if !ok {
 		return
 	}
 	song, err := s.queries.GetSongStatus(r.Context(), id)
@@ -169,21 +140,9 @@ func (s *server) getSongStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(songStatusResponse{
+	s.writeJSON(w, r, http.StatusOK, songStatusResponse{
 		ID: song.ID, Title: song.Title, Artist: song.Artist, Status: song.Status, ProcessingError: song.ProcessingError,
 	})
-}
-
-func checkValidID(raw string) (pgtype.UUID, error) {
-	var id pgtype.UUID
-	if raw == "" {
-		return id, errors.New("song ID is required")
-	}
-	if err := id.Scan(raw); err != nil {
-		return id, errors.New("invalid song ID")
-	}
-	return id, nil
 }
 
 type validatedSongUpload struct {
@@ -213,7 +172,7 @@ func (s *server) uploadSong(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "could not upload song")
 		return
 	}
-	in, errorStatus, err := receiveSongUpload(w, r)
+	in, errorStatus, err := receiveSongUpload(s.media, w, r)
 	if err != nil {
 		if errorStatus == http.StatusInternalServerError {
 			s.loggerFor(r.Context()).Error("receive song upload failed", "error", err)
@@ -230,11 +189,7 @@ func (s *server) uploadSong(w http.ResponseWriter, r *http.Request) {
 	}
 	s.loggerFor(r.Context()).Info("song queued", "song_id", song.ID)
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	if err := json.NewEncoder(w).Encode(map[string]string{
+	s.writeJSON(w, r, http.StatusAccepted, map[string]string{
 		"id": song.ID, "status": song.Status,
-	}); err != nil {
-		s.loggerFor(r.Context()).Error("write song upload response", "error", err)
-	}
+	})
 }

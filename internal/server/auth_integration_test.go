@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestAuthFlowWithPostgres(t *testing.T) {
@@ -36,7 +37,7 @@ func TestAuthFlowWithPostgres(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 
-	handler := New(dbgen.New(tx), nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(dbgen.New(tx), nil, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	username := fmt.Sprintf("auth_%d", time.Now().UnixNano())
 	email := username + "@example.com"
 	password := "correct horse battery staple"

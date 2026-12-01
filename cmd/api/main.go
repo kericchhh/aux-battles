@@ -63,10 +63,12 @@ func run(logger *slog.Logger) error {
 	}
 
 	queries := dbgen.New(pool)
+	store := media.New(os.Getenv("MEDIA_ROOT"))
+	battles := battle.New(pool, store)
 	events := live.NewHub(pool, logger)
 	httpServer := &http.Server{
 		Addr:              ":8080",
-		Handler:           server.New(queries, pool, events, logger, os.Getenv("APP_ENV") == "production"),
+		Handler:           server.New(queries, pool, store, events, logger, os.Getenv("APP_ENV") == "production"),
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -86,10 +88,9 @@ func run(logger *slog.Logger) error {
 		events.Run(groupCtx)
 		return nil
 	})
-	battles := battle.New(pool, media.FromEnv())
 	group.Go(func() error {
 		every(groupCtx, stageSweepInterval, func(ctx context.Context) {
-			server.ExpireStages(ctx, battles, logger)
+			expireStages(ctx, battles, logger)
 		})
 		return nil
 	})
@@ -101,7 +102,7 @@ func run(logger *slog.Logger) error {
 	})
 	group.Go(func() error {
 		every(groupCtx, battleSweepInterval, func(ctx context.Context) {
-			server.ExpireBattles(ctx, battles, logger)
+			expireBattles(ctx, battles, logger)
 		})
 		return nil
 	})
@@ -134,5 +135,27 @@ func every(ctx context.Context, interval time.Duration, run func(context.Context
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+func expireStages(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
+	expired, err := battles.ExpireStages(ctx)
+	switch {
+	case ctx.Err() != nil:
+	case err != nil:
+		logger.Error("expire timed out stages", "expired", expired, "error", err)
+	case expired > 0:
+		logger.Info("expired timed out stages", "count", expired)
+	}
+}
+
+func expireBattles(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
+	ended, err := battles.ExpireInactive(ctx)
+	switch {
+	case ctx.Err() != nil:
+	case err != nil:
+		logger.Error("expire inactive battles", "ended", ended, "error", err)
+	case ended > 0:
+		logger.Info("expired inactive battles", "count", ended)
 	}
 }

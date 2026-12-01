@@ -1,6 +1,6 @@
 import type { GuessResult, RoundView } from '@/api/battles'
 
-import { stages } from '@/components/game/stages'
+import { stageOf } from '@/components/game/stages'
 
 export type Feedback = { attempts: number; tone: 'good' | 'bad'; text: string }
 
@@ -13,7 +13,7 @@ export function guessFeedback(result: GuessResult): Feedback {
       text: `Correct! +${result.pointsAwarded} points${bonus}.`,
     }
   }
-  const next = stages.find((s) => s.id === result.stage)
+  const next = stageOf(result.stage)
   const text = result.playerFinished
     ? 'Not it. No guesses left, so 0 points this round.'
     : next
@@ -23,7 +23,7 @@ export function guessFeedback(result: GuessResult): Feedback {
 }
 
 export function timeoutFeedback(round: RoundView): Feedback {
-  const stage = stages.find((s) => s.id === round.myStage)
+  const stage = stageOf(round.myStage)
   const text = round.myFinished
     ? 'Time ran out. No guesses left this round.'
     : stage

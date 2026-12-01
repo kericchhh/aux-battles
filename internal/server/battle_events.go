@@ -5,8 +5,6 @@ import (
 	"io"
 	"net/http"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -20,9 +18,8 @@ func (s *server) battleEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var id pgtype.UUID
-	if err := id.Scan(r.PathValue("battleId")); err != nil || !id.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid battle ID")
+	id, ok := pathUUID(w, r, "battleId", "battle")
+	if !ok {
 		return
 	}
 	if s.events == nil {

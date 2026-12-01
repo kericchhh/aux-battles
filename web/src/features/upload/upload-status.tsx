@@ -8,8 +8,6 @@ function describe(song: SongStatus | undefined, failed: boolean) {
   if (!song) return { label: failed ? 'Status unavailable' : 'Checking…', tone: 'live' } as const
   if (song.status === 'READY') return { label: 'Ready', tone: 'win' } as const
   if (song.status === 'FAILED') return { label: 'Failed', tone: 'alarm' } as const
-  if (song.workerAvailable === false)
-    return { label: 'Queued, no worker running', tone: 'live' } as const
   return { label: 'Processing', tone: 'live' } as const
 }
 

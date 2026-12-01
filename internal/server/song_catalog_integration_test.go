@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestCatalogOnlyShowsReadySongs(t *testing.T) {
@@ -68,9 +69,9 @@ func TestCatalogOnlyShowsReadySongs(t *testing.T) {
 	if err := id.Scan(pendingID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = queries.GetSong(ctx, id)
+	_, err = queries.GetReadySongAudio(ctx, id)
 	if !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("lookup of pending song = %v, want not found", err)
+		t.Fatalf("audio lookup of pending song = %v, want not found", err)
 	}
 }
 
@@ -100,7 +101,7 @@ func TestCatalogSearchAndPaging(t *testing.T) {
 	}
 
 	db, cookie := catalogUser(t, pool)
-	handler := New(db, pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(db, pool, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	var got []string
 	cursor := ""
 	for pages := 0; ; pages++ {

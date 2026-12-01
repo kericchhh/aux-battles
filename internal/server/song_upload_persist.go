@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
-	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func (s *server) persistSongUpload(ctx context.Context, in validatedSongUpload) (dbgen.CreateSongRow, error) {
@@ -19,7 +18,7 @@ func (s *server) persistSongUploadWithBegin(ctx context.Context, in validatedSon
 	keepFile := false
 	defer func() {
 		if !keepFile {
-			if err := media.FromEnv().RemoveInput(in.Path); err != nil {
+			if err := s.media.RemoveInput(in.Path); err != nil {
 				s.loggerFor(ctx).Error("remove failed song upload", "path", in.Path, "error", err)
 			}
 		}

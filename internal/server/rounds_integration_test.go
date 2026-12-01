@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/battle"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestRoundGameplayHTTP(t *testing.T) {
@@ -31,8 +32,7 @@ func TestRoundGameplayHTTP(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	root := t.TempDir()
-	t.Setenv("MEDIA_ROOT", root)
-	handler := New(dbgen.New(pool), pool, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
+	handler := New(dbgen.New(pool), pool, media.New(root), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	cookies := make([]*http.Cookie, 3)
 	for i := range cookies {
 		var id string

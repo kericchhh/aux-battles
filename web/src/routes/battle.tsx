@@ -29,7 +29,7 @@ export function BattlePage() {
 }
 
 function BattleScreen({ battleId }: { battleId: string }) {
-  const { battle } = useLiveBattle(battleId)
+  const battle = useLiveBattle(battleId)
   const queryClient = useQueryClient()
   const ended = battle.data ? !isActive(battle.data.status) : false
 

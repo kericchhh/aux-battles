@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json/v2"
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -12,9 +11,8 @@ func (s *server) submitLineup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var battleID pgtype.UUID
-	if err := battleID.Scan(r.PathValue("battleId")); err != nil || !battleID.Valid {
-		writeJSONError(w, http.StatusBadRequest, "invalid battle ID")
+	battleID, ok := pathUUID(w, r, "battleId", "battle")
+	if !ok {
 		return
 	}
 	var input struct {
@@ -35,8 +33,5 @@ func (s *server) submitLineup(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.MarshalWrite(w, result); err != nil {
-		s.loggerFor(r.Context()).Error("write lineup response", "error", err)
-	}
+	s.writeJSON(w, r, http.StatusOK, result)
 }

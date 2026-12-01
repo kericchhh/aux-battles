@@ -45,7 +45,7 @@ func lobbyFixture(t *testing.T) (*Lobby, context.Context, []pgtype.UUID) {
 			}
 		})
 	}
-	return New(pool, media.FromEnv()), ctx, users
+	return New(pool, media.New("")), ctx, users
 }
 
 func TestLobbyConcurrentJoinAndParticipantView(t *testing.T) {

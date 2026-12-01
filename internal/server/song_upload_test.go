@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func multipartSongRequest(t *testing.T, data []byte, clipStart string) *http.Request {
@@ -57,8 +59,8 @@ func TestReceiveSongUploadRejectsInvalidText(t *testing.T) {
 		{name: "invalid UTF-8", title: string([]byte{0xff})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("MEDIA_ROOT", t.TempDir())
-			_, status, err := receiveSongUpload(httptest.NewRecorder(), multipartSongRequestWithTitle(t, data, "0", tc.title))
+			store := media.New(t.TempDir())
+			_, status, err := receiveSongUpload(store, httptest.NewRecorder(), multipartSongRequestWithTitle(t, data, "0", tc.title))
 			if status != http.StatusBadRequest || err == nil {
 				t.Fatalf("invalid title = status %d, error %v; want 400", status, err)
 			}
@@ -68,8 +70,8 @@ func TestReceiveSongUploadRejectsInvalidText(t *testing.T) {
 
 func TestReceiveSongUploadRejectsInvalidAudioAndRemovesFile(t *testing.T) {
 	mediaRoot := t.TempDir()
-	t.Setenv("MEDIA_ROOT", mediaRoot)
-	_, status, err := receiveSongUpload(httptest.NewRecorder(), multipartSongRequest(t, []byte("not an mp3"), "0"))
+	store := media.New(mediaRoot)
+	_, status, err := receiveSongUpload(store, httptest.NewRecorder(), multipartSongRequest(t, []byte("not an mp3"), "0"))
 	if status != http.StatusBadRequest || err == nil {
 		t.Fatalf("invalid audio = status %d, error %v; want 400", status, err)
 	}
@@ -80,9 +82,9 @@ func TestReceiveSongUploadRejectsInvalidAudioAndRemovesFile(t *testing.T) {
 }
 
 func TestReceiveSongUploadRejectsOversizedFile(t *testing.T) {
-	t.Setenv("MEDIA_ROOT", t.TempDir())
+	store := media.New(t.TempDir())
 	largeFile := bytes.Repeat([]byte{'x'}, maxSongFileBytes+1)
-	_, status, err := receiveSongUpload(httptest.NewRecorder(), multipartSongRequest(t, largeFile, "0"))
+	_, status, err := receiveSongUpload(store, httptest.NewRecorder(), multipartSongRequest(t, largeFile, "0"))
 	if status != http.StatusRequestEntityTooLarge || err == nil {
 		t.Fatalf("oversized file = status %d, error %v; want 413", status, err)
 	}
@@ -90,8 +92,8 @@ func TestReceiveSongUploadRejectsOversizedFile(t *testing.T) {
 
 func TestReceiveSongUploadRejectsClipBeyondDuration(t *testing.T) {
 	mediaRoot := t.TempDir()
-	t.Setenv("MEDIA_ROOT", mediaRoot)
-	_, status, err := receiveSongUpload(httptest.NewRecorder(), multipartSongRequest(t, testMP3Bytes(t), "2"))
+	store := media.New(mediaRoot)
+	_, status, err := receiveSongUpload(store, httptest.NewRecorder(), multipartSongRequest(t, testMP3Bytes(t), "2"))
 	if status != http.StatusBadRequest || err == nil {
 		t.Fatalf("short remaining clip = status %d, error %v; want 400", status, err)
 	}
@@ -103,8 +105,8 @@ func TestReceiveSongUploadRejectsClipBeyondDuration(t *testing.T) {
 
 func TestReceiveSongUploadSavesValidMP3(t *testing.T) {
 	mediaRoot := t.TempDir()
-	t.Setenv("MEDIA_ROOT", mediaRoot)
-	upload, status, err := receiveSongUpload(httptest.NewRecorder(), multipartSongRequest(t, testMP3Bytes(t), "1"))
+	store := media.New(mediaRoot)
+	upload, status, err := receiveSongUpload(store, httptest.NewRecorder(), multipartSongRequest(t, testMP3Bytes(t), "1"))
 	if err != nil || status != 0 {
 		t.Fatalf("valid MP3 = status %d, error %v", status, err)
 	}
@@ -168,8 +170,8 @@ func orderedSongRequest(t *testing.T, parts []uploadPart) *http.Request {
 }
 
 func TestReceiveSongUploadParsesPartsInAnyOrder(t *testing.T) {
-	t.Setenv("MEDIA_ROOT", t.TempDir())
-	upload, status, err := receiveSongUpload(httptest.NewRecorder(), orderedSongRequest(t, []uploadPart{
+	store := media.New(t.TempDir())
+	upload, status, err := receiveSongUpload(store, httptest.NewRecorder(), orderedSongRequest(t, []uploadPart{
 		{name: "song", filename: "input.mp3", value: string(testMP3Bytes(t))},
 		{name: "title", value: " Test song "}, {name: "artist", value: "Test artist"},
 		{name: "genre", value: "Test genre"}, {name: "clipStartSeconds", value: "1"},
@@ -186,7 +188,7 @@ func TestReceiveSongUploadParsesPartsInAnyOrder(t *testing.T) {
 
 func TestReceiveSongUploadStreamsFileIntoMediaInput(t *testing.T) {
 	mediaRoot, tempDir := t.TempDir(), t.TempDir()
-	t.Setenv("MEDIA_ROOT", mediaRoot)
+	store := media.New(mediaRoot)
 	t.Setenv("TMPDIR", tempDir)
 	const sent = 2 << 20
 	body, writer := io.Pipe()
@@ -204,7 +206,7 @@ func TestReceiveSongUploadStreamsFileIntoMediaInput(t *testing.T) {
 	}()
 	done := make(chan int)
 	go func() {
-		_, status, _ := receiveSongUpload(httptest.NewRecorder(), request)
+		_, status, _ := receiveSongUpload(store, httptest.NewRecorder(), request)
 		done <- status
 	}()
 
@@ -259,8 +261,8 @@ func TestReceiveSongUploadRejectsMalformedParts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mediaRoot := t.TempDir()
-			t.Setenv("MEDIA_ROOT", mediaRoot)
-			_, status, err := receiveSongUpload(httptest.NewRecorder(), orderedSongRequest(t, tc.parts))
+			store := media.New(mediaRoot)
+			_, status, err := receiveSongUpload(store, httptest.NewRecorder(), orderedSongRequest(t, tc.parts))
 			if status != tc.status || err == nil {
 				t.Fatalf("status %d, error %v; want %d", status, err, tc.status)
 			}
@@ -272,9 +274,9 @@ func TestReceiveSongUploadRejectsMalformedParts(t *testing.T) {
 }
 
 func TestReceiveSongUploadRejectsOversizedBody(t *testing.T) {
-	t.Setenv("MEDIA_ROOT", t.TempDir())
+	store := media.New(t.TempDir())
 	request := orderedSongRequest(t, []uploadPart{{name: "padding", value: strings.Repeat("x", maxSongBodyBytes)}})
-	_, status, err := receiveSongUpload(httptest.NewRecorder(), request)
+	_, status, err := receiveSongUpload(store, httptest.NewRecorder(), request)
 	if status != http.StatusRequestEntityTooLarge || err == nil {
 		t.Fatalf("oversized body = status %d, error %v; want 413", status, err)
 	}
@@ -294,12 +296,12 @@ func TestReceiveSongUploadLimitsPartCount(t *testing.T) {
 		status int
 	}{{maxSongParts, 0}, {maxSongParts + 1, http.StatusBadRequest}} {
 		t.Run(strconv.Itoa(tc.parts), func(t *testing.T) {
-			t.Setenv("MEDIA_ROOT", t.TempDir())
+			store := media.New(t.TempDir())
 			parts := validSongParts(t)
 			for len(parts) < tc.parts {
 				parts = append(parts, uploadPart{name: "ignored", value: "x"})
 			}
-			upload, status, err := receiveSongUpload(httptest.NewRecorder(), orderedSongRequest(t, parts))
+			upload, status, err := receiveSongUpload(store, httptest.NewRecorder(), orderedSongRequest(t, parts))
 			if status != tc.status || (err == nil) != (tc.status == 0) {
 				t.Fatalf("status %d, error %v; want %d", status, err, tc.status)
 			}
@@ -311,7 +313,7 @@ func TestReceiveSongUploadLimitsPartCount(t *testing.T) {
 }
 
 func TestReceiveSongUploadSkipsNamelessParts(t *testing.T) {
-	t.Setenv("MEDIA_ROOT", t.TempDir())
+	store := media.New(t.TempDir())
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	for _, disposition := range []string{`form-data; filename="other.mp3"`, `form-data`} {
@@ -342,7 +344,7 @@ func TestReceiveSongUploadSkipsNamelessParts(t *testing.T) {
 	}
 	request := httptest.NewRequest(http.MethodPost, "/songs", &body)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
-	upload, status, err := receiveSongUpload(httptest.NewRecorder(), request)
+	upload, status, err := receiveSongUpload(store, httptest.NewRecorder(), request)
 	if err != nil || status != 0 {
 		t.Fatalf("nameless parts = status %d, error %v", status, err)
 	}

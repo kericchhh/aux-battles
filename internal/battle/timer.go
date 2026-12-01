@@ -26,10 +26,7 @@ func expireStages(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen
 		if !ok || now.Before(deadline.Add(guessGrace)) {
 			return expired, false, nil
 		}
-		userID := b.GuestID
-		if isHost {
-			userID = b.HostID
-		}
+		userID, _ := sides(isHost, b.HostID, b.GuestID)
 		attempts, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: r.ID, UserID: userID})
 		if err != nil {
 			return expired, false, fmt.Errorf("count round guesses: %w", err)
@@ -67,29 +64,23 @@ func (l *Lobby) ExpireStages(ctx context.Context) (int, error) {
 }
 
 func (l *Lobby) expireNextStage(ctx context.Context, skip []pgtype.UUID) (pgtype.UUID, int, error) {
-	tx, err := l.pool.Begin(ctx)
-	if err != nil {
-		return pgtype.UUID{}, 0, fmt.Errorf("begin stage expiry: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := dbgen.New(tx)
-	row, err := q.LockNextExpiredStage(ctx, dbgen.LockNextExpiredStageParams{SkipIds: skip, GraceSeconds: guessGrace.Seconds()})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return pgtype.UUID{}, 0, nil
-	}
-	if err != nil {
-		return pgtype.UUID{}, 0, fmt.Errorf("lock expired stage: %w", err)
-	}
-	id := row.Battle.ID
-	expired, err := expireLockedRound(ctx, q, row)
+	var id pgtype.UUID
+	expired := 0
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		row, err := q.LockNextExpiredStage(ctx, dbgen.LockNextExpiredStageParams{SkipIds: skip, GraceSeconds: guessGrace.Seconds()})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("lock expired stage: %w", err)
+		}
+		id = row.Battle.ID
+		expired, err = expireLockedRound(ctx, q, row)
+		return err
+	})
 	if err != nil {
 		return id, 0, err
-	}
-	if expired == 0 {
-		return id, 0, nil
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return id, 0, fmt.Errorf("commit stage expiry: %w", err)
 	}
 	return id, expired, nil
 }

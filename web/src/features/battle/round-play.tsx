@@ -11,7 +11,7 @@ import { Countdown } from './countdown'
 import { timeoutFeedback, type Feedback } from './feedback'
 import { GuessForm } from './guess-form'
 import { RoundReveal } from './round-reveal'
-import { stages } from '@/components/game/stages'
+import { stageOf } from '@/components/game/stages'
 import { StemMeter } from '@/components/game/stem-meter'
 
 type RoundPlayProps = { battle: Battle; receivedAt: number }
@@ -38,7 +38,7 @@ function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: Roun
     roundAudioUrl(round.id, round.myStage),
     round.myAttempts > 0 && !round.myFinished,
   )
-  const stage = stages.find((s) => s.id === round.myStage)!
+  const stage = stageOf(round.myStage)!
   const guessing = useIsMutating({ mutationKey: guessKey(round.id) }) > 0
   const timedOut =
     battle.guessSeconds &&

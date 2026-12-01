@@ -8,7 +8,6 @@ export type SongPage = { songs: Song[]; nextCursor: string | null }
 export type SongStatus = Song & {
   status: 'PROCESSING' | 'READY' | 'FAILED'
   processingError: string | null
-  workerAvailable: boolean | null
 }
 
 export const songPageSize = 20

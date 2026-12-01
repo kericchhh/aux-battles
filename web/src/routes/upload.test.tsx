@@ -33,7 +33,6 @@ describe('Upload', () => {
           artist: 'Ana',
           status: 'READY',
           processingError: null,
-          workerAvailable: true,
         }),
     })
     renderRoute(<Upload />)

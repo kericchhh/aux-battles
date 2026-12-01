@@ -6,3 +6,5 @@ export const stages: { id: Stage; label: string; points: number }[] = [
   { id: 'MELODY', label: 'Melody', points: 50 },
   { id: 'FULL', label: 'Full', points: 20 },
 ]
+
+export const stageOf = (id: Stage | undefined) => stages.find((s) => s.id === id)

@@ -73,35 +73,35 @@ func (l *Lobby) Join(ctx context.Context, userID pgtype.UUID, code string) (pgty
 	if len(code) != 6 || strings.IndexFunc(code, func(r rune) bool { return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') }) >= 0 {
 		return pgtype.UUID{}, invalidInput("invite code must contain six letters or digits")
 	}
-	tx, err := l.pool.Begin(ctx)
+	var id pgtype.UUID
+	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		var err error
+		id, err = q.GetBattleByInvite(ctx, code)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("find battle invite: %w", err)
+		}
+		joined, err := q.JoinBattle(ctx, dbgen.JoinBattleParams{ID: id, UserID: userID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrUnavailable
+		}
+		if err != nil {
+			return fmt.Errorf("claim battle guest slot: %w", err)
+		}
+		count, err := q.CreateBattleRounds(ctx, dbgen.CreateBattleRoundsParams{BattleID: id, RoundCount: joined.RoundCount})
+		if err != nil {
+			return fmt.Errorf("create battle rounds: %w", err)
+		}
+		if count != int64(joined.RoundCount) {
+			return fmt.Errorf("created %d battle rounds, expected %d", count, joined.RoundCount)
+		}
+		return nil
+	})
 	if err != nil {
-		return pgtype.UUID{}, fmt.Errorf("begin battle join: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := dbgen.New(tx)
-	id, err := q.GetBattleByInvite(ctx, code)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return pgtype.UUID{}, ErrNotFound
-	}
-	if err != nil {
-		return pgtype.UUID{}, fmt.Errorf("find battle invite: %w", err)
-	}
-	joined, err := q.JoinBattle(ctx, dbgen.JoinBattleParams{ID: id, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return pgtype.UUID{}, ErrUnavailable
-	}
-	if err != nil {
-		return pgtype.UUID{}, fmt.Errorf("claim battle guest slot: %w", err)
-	}
-	count, err := q.CreateBattleRounds(ctx, dbgen.CreateBattleRoundsParams{BattleID: id, RoundCount: joined.RoundCount})
-	if err != nil {
-		return pgtype.UUID{}, fmt.Errorf("create battle rounds: %w", err)
-	}
-	if count != int64(joined.RoundCount) {
-		return pgtype.UUID{}, fmt.Errorf("created %d battle rounds, expected %d", count, joined.RoundCount)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return pgtype.UUID{}, fmt.Errorf("commit battle join: %w", err)
+		return pgtype.UUID{}, err
 	}
 	return id, nil
 }
@@ -157,19 +157,13 @@ type Song struct {
 }
 
 func (l *Lobby) Get(ctx context.Context, userID, id pgtype.UUID) (View, error) {
-	tx, err := l.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return View{}, fmt.Errorf("begin battle view: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	view, err := loadView(ctx, dbgen.New(tx), userID, id)
-	if err != nil {
-		return View{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return View{}, fmt.Errorf("finish battle view: %w", err)
-	}
-	return view, nil
+	var view View
+	err := pgx.BeginTxFunc(ctx, l.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		view, err = loadView(ctx, dbgen.New(tx), userID, id)
+		return err
+	})
+	return view, err
 }
 
 func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (View, error) {
@@ -222,14 +216,11 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 		revealed[s.RoundNumber] = s
 	}
 	for _, r := range rounds {
-		mySong, opponentSong := r.HostSongID, r.GuestSongID
-		myPoints, opponentPoints := r.HostPoints, r.GuestPoints
-		myStage, myFinished, opponentFinished, myStart := r.HostStage, r.HostFinished, r.GuestFinished, r.HostStageStartedAt
-		if !isHost {
-			mySong, opponentSong = opponentSong, mySong
-			myPoints, opponentPoints = opponentPoints, myPoints
-			myStage, myFinished, opponentFinished, myStart = r.GuestStage, r.GuestFinished, r.HostFinished, r.GuestStageStartedAt
-		}
+		mySong, opponentSong := sides(isHost, r.HostSongID, r.GuestSongID)
+		myPoints, opponentPoints := sides(isHost, r.HostPoints, r.GuestPoints)
+		myFinished, opponentFinished := sides(isHost, r.HostFinished, r.GuestFinished)
+		myStage, _ := sides(isHost, r.HostStage, r.GuestStage)
+		myStart, _ := sides(isHost, r.HostStageStartedAt, r.GuestStageStartedAt)
 		v.MyLineupLocked = v.MyLineupLocked && mySong.Valid
 		v.OpponentLineupLocked = v.OpponentLineupLocked && opponentSong.Valid
 		if r.Status == "FINISHED" || b.Status != "ONGOING" {
@@ -243,13 +234,8 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 			}
 		}
 		if s, ok := revealed[r.RoundNumber]; ok && r.Status == "FINISHED" {
-			result := RoundResult{Number: r.RoundNumber, MyPoints: myPoints, OpponentPoints: opponentPoints,
-				MySong:       Song{Title: s.HostSongTitle, Artist: s.HostSongArtist},
-				OpponentSong: Song{Title: s.GuestSongTitle, Artist: s.GuestSongArtist}}
-			if !isHost {
-				result.MySong, result.OpponentSong = result.OpponentSong, result.MySong
-			}
-			v.CompletedRounds = append(v.CompletedRounds, result)
+			mine, theirs := sides(isHost, Song{Title: s.HostSongTitle, Artist: s.HostSongArtist}, Song{Title: s.GuestSongTitle, Artist: s.GuestSongArtist})
+			v.CompletedRounds = append(v.CompletedRounds, RoundResult{Number: r.RoundNumber, MyPoints: myPoints, OpponentPoints: opponentPoints, MySong: mine, OpponentSong: theirs})
 		}
 	}
 	v.Outcome = outcome(b.Status, b.WinnerID, userID)
