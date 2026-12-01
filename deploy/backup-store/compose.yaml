@@ -1,0 +1,18 @@
+name: aux-backup-store
+
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GARAGE_DEFAULT_BUCKET: aux-backups
+    ports:
+      - "172.17.0.1:3900:3900"
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage:/var/lib/garage
+
+volumes:
+  garage:

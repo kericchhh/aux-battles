@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: db-backups
+  namespace: aux-battles
+  labels:
+    app.kubernetes.io/part-of: aux-battles
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: db-backups
+      rules:
+        - alert: DatabaseBackupTooOld
+          expr: time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="aux-battles"} > 26 * 3600
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Database backup is too old
+            description: The newest database backup in aux-battles is more than 26 hours old, so the daily backup has failed or not run.
+            runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/backup-restore.md#on-kubernetes
+        - alert: DatabaseWALArchivingFailing
+          expr: cnpg_pg_stat_archiver_last_failed_time{namespace="aux-battles"} > cnpg_pg_stat_archiver_last_archived_time{namespace="aux-battles"}
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Database WAL archiving is failing
+            description: PostgreSQL in aux-battles has failed to archive WAL to the backup store for 10 minutes, so recent changes cannot be restored and WAL piles up on disk.
+            runbook_url: https://github.com/kericchhh/aux-battles/blob/main/docs/runbooks/backup-restore.md#on-kubernetes

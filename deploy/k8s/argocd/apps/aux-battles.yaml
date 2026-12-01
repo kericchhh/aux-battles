@@ -16,6 +16,8 @@ spec:
           enabled: true
         prometheusRule:
           enabled: true
+        mediaBackup:
+          enabled: true
   destination:
     server: https://kubernetes.default.svc
     namespace: aux-battles

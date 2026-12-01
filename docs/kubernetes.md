@@ -8,11 +8,13 @@ merged pull request is a deploy.
 | --- | --- |
 | [`deploy/k8s/k3d.yaml`](../deploy/k8s/k3d.yaml) | Cluster config: one node, Traefik's Gateway on `localhost:8088` |
 | [`deploy/k8s/traefik-config.yaml`](../deploy/k8s/traefik-config.yaml) | Switches on Traefik's Gateway API support; k3d copies it into new clusters |
-| [`deploy/k8s/database/`](../deploy/k8s/database) | Namespace, the CloudNativePG `Cluster` and its `PodMonitor` |
-| [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations and the `HTTPRoute` |
+| [`deploy/k8s/database/`](../deploy/k8s/database) | Namespace, the CloudNativePG `Cluster`, its `PodMonitor`, backup store, daily backup and backup alerts |
+| [`deploy/k8s/restore/`](../deploy/k8s/restore) | Manifests for the [restore drill and recovery](runbooks/backup-restore.md#on-kubernetes), applied by hand |
+| [`deploy/backup-store/`](../deploy/backup-store) | [Garage](https://garagehq.deuxfleurs.fr), the S3 backup store, run with Docker Compose outside the cluster |
+| [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations, the `HTTPRoute` and the song backup |
 | [`deploy/k8s/argocd/root.yaml`](../deploy/k8s/argocd/root.yaml) | Root Application that deploys everything in `apps/` |
-| [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, the CloudNativePG operator and database, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
-| [`deploy/k8s/secrets/`](../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login and the Telegram bot |
+| [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, the CloudNativePG operator, backup plugin and database, cert-manager, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
+| [`deploy/k8s/secrets/`](../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login, the Telegram bot and the backup store's access key |
 
 PostgreSQL stays outside the chart because the migrate hook runs before any
 chart resource exists, so the database must already be there. On a new
@@ -50,14 +52,31 @@ use bash.
    kubectl apply -f deploy/k8s/traefik-config.yaml
    ```
 
-2. Install Argo CD:
+2. Start the backup store. Backups live outside the cluster, so they survive
+   deleting it. The first time, generate its secrets; keep a copy of the file
+   with your sealing key backup:
+
+   ```sh
+   (umask 077; printf 'GARAGE_RPC_SECRET=%s\nGARAGE_DEFAULT_ACCESS_KEY=GK%s\nGARAGE_DEFAULT_SECRET_KEY=%s\n' \
+     "$(openssl rand -hex 32)" "$(openssl rand -hex 12)" "$(openssl rand -hex 32)" > deploy/backup-store/.env)
+   docker compose -f deploy/backup-store/compose.yaml up -d --wait
+   ```
+
+   Garage creates the `aux-backups` bucket and the access key on start and
+   keeps its data in the `aux-backup-store_garage` volume. It listens only on
+   Docker's bridge address `172.17.0.1:3900`, which pods can reach but other
+   machines cannot. If `ip -4 addr show docker0` shows another address, change
+   it in `compose.yaml`, `database/objectstore.yaml`, the chart's
+   `mediaBackup.endpoint` and `restore/media.yaml`.
+
+3. Install Argo CD:
 
    ```sh
    helm repo add argo https://argoproj.github.io/argo-helm
    helm install argocd argo/argo-cd --version 10.11.7 -n argocd --create-namespace --wait
    ```
 
-3. If you are rebuilding this project's own cluster, restore the sealing key
+4. If you are rebuilding this project's own cluster, restore the sealing key
    from your backup (see [Secrets](#secrets)) so the controller can decrypt
    the files in `deploy/k8s/secrets/`:
 
@@ -69,24 +88,25 @@ use bash.
    repository at your fork (`grep -rn aux-battles.git deploy/k8s/argocd`),
    commit and push, so Argo CD follows your fork from the start.
 
-4. Hand over to Argo CD. This is the last manual apply:
+5. Hand over to Argo CD. This is the last manual apply:
 
    ```sh
    kubectl apply -f deploy/k8s/argocd/root.yaml
    kubectl get applications -n argocd
    ```
 
-   Argo CD installs the CloudNativePG operator, creates the database, whose
-   connection string the operator stores in the `db-app` Secret, and then
-   deploys the app. After a few minutes `root`, `cnpg`, `database`,
-   `aux-battles`, `monitoring`, `dashboards`, `sealed-secrets` and `secrets`
-   are all `Synced` and `Healthy`, and the game is at
-   <http://localhost:8088>. On a fork, `secrets` and `monitoring` only get
-   there after step 5.
+   Argo CD installs the CloudNativePG operator and its backup plugin, creates
+   the database, whose connection string the operator stores in the `db-app`
+   Secret, and then deploys the app. After a few minutes `root`, `cnpg`,
+   `cert-manager`, `barman-cloud`, `database`, `aux-battles`, `monitoring`,
+   `dashboards`, `sealed-secrets` and `secrets` are all `Synced` and
+   `Healthy`, and the game is at <http://localhost:8088>. On a fork,
+   `secrets` and `monitoring` only get there, and backups only start, after
+   step 6.
 
-5. On a fork, the committed `SealedSecret`s were encrypted for this project's
-   cluster, so your controller cannot decrypt them and Grafana and
-   Alertmanager wait for their Secrets. Once `sealed-secrets` is `Healthy`,
+6. On a fork, the committed `SealedSecret`s were encrypted for this project's
+   cluster, so your controller cannot decrypt them: Grafana and Alertmanager
+   wait for their Secrets and backups fail. Once `sealed-secrets` is `Healthy`,
    seal your own values. Grafana's admin password is random; the Telegram
    values are the same as `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in
    `.env` (see [Telegram setup](observability.md#telegram-notifications)):
@@ -100,10 +120,13 @@ use bash.
      --from-file=bot-token=<(printf %s "$TG_TOKEN") --from-file=chat-id=<(printf %s "$TG_CHAT") \
      | kubeseal -o yaml > deploy/k8s/secrets/alertmanager-telegram.yaml
    unset TG_TOKEN TG_CHAT
+   kubectl create secret generic backup-s3 -n aux-battles --dry-run=client -o yaml \
+     --from-env-file=<(sed -n 's/^GARAGE_DEFAULT_ACCESS_KEY=/ACCESS_KEY_ID=/p; s/^GARAGE_DEFAULT_SECRET_KEY=/ACCESS_SECRET_KEY=/p' deploy/backup-store/.env) \
+     | kubeseal -o yaml > deploy/k8s/secrets/backup-s3.yaml
    ```
 
    `--dry-run=client` only prints the plain Secret into the pipe; it never
-   reaches the cluster. Commit the two files and push. Argo CD applies them
+   reaches the cluster. Commit the three files and push. Argo CD applies them
    and the controller creates the Secrets. Then back up your key as described
    in [Secrets](#secrets).
 
@@ -167,19 +190,24 @@ Deleting a file from `deploy/k8s/secrets/` also deletes its Secret: Argo CD
 prunes the `SealedSecret` and Kubernetes removes the Secret it owns.
 
 To change a value, seal a new file over the old one with the commands from
-[step 5](#set-up) and merge it. The controller updates the Secret; restart the
+[step 6](#set-up) and merge it. The controller updates the Secret; restart the
 pod that reads it if it only reads it at startup, for example
 `kubectl rollout restart -n monitoring deploy/monitoring-grafana`.
 
 ## Alerts
 
-Prometheus evaluates the stack's community rules and three app rules from the
+Prometheus evaluates the stack's community rules and six app rules from the
 chart, and Alertmanager sends firing and resolved alerts to Telegram:
 
 | Alert | Fires when |
 | --- | --- |
 | `WorkerDown` | No worker has been scrapeable for 2 minutes, including when none exists |
 | `DatabaseDown` | PostgreSQL has been down or unscrapeable for 2 minutes; see the [runbook](runbooks/database-unavailable.md#on-kubernetes) |
+| `DatabaseBackupTooOld` | The newest database backup is more than 26 hours old |
+| `DatabaseWALArchivingFailing` | PostgreSQL has failed to archive WAL to the backup store for 10 minutes |
+| `MediaBackupTooOld` | The song files have not been backed up for more than 26 hours |
+
+The backup alerts link to the [backup runbook](runbooks/backup-restore.md#on-kubernetes).
 | `SongProcessingFailing` | More than 3 processing attempts failed in 30 minutes; one bad upload makes 3 |
 
 The always-firing `Watchdog` alert is routed to a `null` receiver.
@@ -210,5 +238,13 @@ Data survives a stop. After a start, the API and worker restart a few times
 until PostgreSQL is ready. Prometheus and Alertmanager keep no history across
 restarts.
 
-Deleting the cluster deletes the database, songs and the sealing key. Restore
-the key from your backup before handing over to Argo CD.
+The backup store restarts with Docker. If you stopped it, start it before
+the cluster, or WAL archiving fails until it is back:
+
+```sh
+docker compose -f deploy/backup-store/compose.yaml up -d --wait
+```
+
+Deleting the cluster deletes the database, songs and the sealing key, but not
+the backups. Restore the key from your backup before handing over to Argo CD,
+and the data as in [recover after losing the cluster](runbooks/backup-restore.md#recover-after-losing-the-cluster).

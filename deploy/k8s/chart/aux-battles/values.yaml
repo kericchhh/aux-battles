@@ -49,3 +49,12 @@ serviceMonitor:
 
 prometheusRule:
   enabled: false
+
+mediaBackup:
+  enabled: false
+  schedule: "30 3 * * *"
+  image: rclone/rclone:1.76.0
+  endpoint: http://172.17.0.1:3900
+  region: garage
+  destination: aux-backups/media
+  secretName: backup-s3

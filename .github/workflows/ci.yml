@@ -198,7 +198,7 @@ jobs:
           kubeconform -strict -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            deploy/k8s/database deploy/k8s/argocd deploy/k8s/traefik-config.yaml
+            deploy/k8s/database deploy/k8s/argocd deploy/k8s/restore deploy/k8s/traefik-config.yaml
 
       - name: Validate rendered chart with ServiceMonitors
         run: |
@@ -236,7 +236,8 @@ jobs:
 
       - name: Create database
         run: |
-          kubectl apply -f deploy/k8s/database/namespace.yaml -f deploy/k8s/database/postgres.yaml
+          kubectl apply -f deploy/k8s/database/namespace.yaml
+          yq 'del(.spec.plugins)' deploy/k8s/database/postgres.yaml | kubectl apply -f -
           kubectl wait cluster/db -n aux-battles --for=condition=Ready --timeout=5m
 
       - name: Install chart
