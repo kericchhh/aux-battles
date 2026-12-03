@@ -2,7 +2,7 @@ x-database-url: &database-url postgres://${POSTGRES_USER:?set POSTGRES_USER in .
 
 services:
   db:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -32,7 +32,7 @@ services:
         condition: service_healthy
 
   backup:
-    image: postgres:18
+    image: postgres:19
     profiles: [backup]
     environment:
       PGHOST: db
@@ -121,7 +121,7 @@ services:
         condition: service_completed_successfully
 
   db-roles:
-    image: postgres:18
+    image: postgres:19
     profiles: [observability]
     environment:
       PGHOST: db
