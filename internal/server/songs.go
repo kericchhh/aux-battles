@@ -50,13 +50,9 @@ func (s *server) listSongs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page := songPage{Songs: make([]songResponse, 0, min(len(rows), int(limit)))}
-	for i, row := range rows {
-		if i == int(limit) {
-			cursor := encodeSongCursor(rows[i-1].CreatedAt.Time, rows[i-1].ID)
-			page.NextCursor = &cursor
-			break
-		}
+	rows, next := songPageRows(rows, limit, func(row dbgen.ListSongsRow) (time.Time, pgtype.UUID) { return row.CreatedAt.Time, row.ID })
+	page := songPage{Songs: make([]songResponse, 0, len(rows)), NextCursor: next}
+	for _, row := range rows {
 		page.Songs = append(page.Songs, songResponse{ID: row.ID.String(), Title: row.Title, Artist: row.Artist})
 	}
 
@@ -90,6 +86,15 @@ func songListParams(values url.Values) (dbgen.ListSongsParams, error) {
 		params.BeforeID = id
 	}
 	return params, nil
+}
+
+func songPageRows[R any](rows []R, limit int32, key func(R) (time.Time, pgtype.UUID)) ([]R, *string) {
+	if len(rows) <= int(limit) {
+		return rows, nil
+	}
+	rows = rows[:limit]
+	cursor := encodeSongCursor(key(rows[limit-1]))
+	return rows, &cursor
 }
 
 func encodeSongCursor(createdAt time.Time, id pgtype.UUID) string {

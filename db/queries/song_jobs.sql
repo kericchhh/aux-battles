@@ -98,7 +98,9 @@ WHERE song.id = expired.song_id
 RETURNING expired.song_id::text AS song_id, expired.input_path;
 
 -- name: ListSongJobMedia :many
-SELECT song_id::text AS song_id, input_path, state, attempt_count, lease_expires_at
+SELECT song_id::text AS song_id, input_path, state, attempt_count, lease_expires_at,
+    (state IN ('QUEUED', 'RUNNING') OR (state = 'FAILED'
+        AND finished_at > now() - make_interval(secs => sqlc.arg(failed_retention_seconds)::double precision)))::boolean AS input_needed
 FROM song_jobs;
 
 -- name: ListSongOutputPaths :many

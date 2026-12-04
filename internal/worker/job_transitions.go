@@ -34,7 +34,7 @@ func (j jobTransitions) failExpired(ctx context.Context) ([]dbgen.FailExpiredSon
 
 func (j jobTransitions) mediaSnapshot(ctx context.Context) (media.References, []string, error) {
 	var refs media.References
-	jobs, err := j.queries.ListSongJobMedia(ctx)
+	jobs, err := j.queries.ListSongJobMedia(ctx, media.FailedInputRetention.Seconds())
 	if err != nil {
 		return refs, nil, fmt.Errorf("list song jobs for media cleanup: %w", err)
 	}
@@ -47,7 +47,7 @@ func (j jobTransitions) mediaSnapshot(ctx context.Context) (media.References, []
 	refs.ActiveAttempts = make(map[string]int32)
 	var terminalInputs []string
 	for _, job := range jobs {
-		if job.State == "QUEUED" || job.State == "RUNNING" {
+		if job.InputNeeded {
 			refs.Inputs = append(refs.Inputs, job.InputPath)
 		} else {
 			terminalInputs = append(terminalInputs, job.InputPath)

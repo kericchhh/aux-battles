@@ -115,3 +115,29 @@ func TestCleanupMediaReapsCrashArtifactsAndPreservesLiveFiles(t *testing.T) {
 		requirePath(t, path, false)
 	}
 }
+
+func TestCleanupMediaKeepsFailedInputsForRetryWindow(t *testing.T) {
+	pool := testPool(t)
+	root := t.TempDir()
+
+	failedJob := func(name, finishedAgo string) string {
+		input := filepath.Join(root, "incoming", name)
+		writeOldMedia(t, input, false)
+		id := insertQueuedJob(t, pool, input)
+		_, err := pool.Exec(context.Background(), `UPDATE song_jobs SET state = 'FAILED', attempt_count = 3,
+			finished_at = now() - $2::interval WHERE song_id = $1::uuid`, id, finishedAgo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return input
+	}
+	recentInput := failedJob("song-recent.mp3", "47 hours")
+	staleInput := failedJob("song-stale.mp3", "49 hours")
+
+	runner := New(pool, nil, root, slog.New(slog.NewTextHandler(io.Discard, nil)), 30*time.Minute)
+	if err := runner.CleanupMedia(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	requirePath(t, recentInput, true)
+	requirePath(t, staleInput, false)
+}

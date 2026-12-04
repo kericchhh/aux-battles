@@ -52,6 +52,15 @@ func TestTitleMatching(t *testing.T) {
 		{"", "", false},
 		{"!!!", "(Live)", false},
 		{"different", "Hello", false},
+		{"bohemian rapsody", "Bohemian Rhapsody - Remastered 2011", true},
+		{"remastered 2011", "Bohemian Rhapsody - Remastered 2011", false},
+		{"star wars", "Star Wars: Main Title", true},
+		{"lucky", "Paranoid Android / Lucky", true},
+		{"android lucky", "Paranoid Android / Lucky", false},
+		{"rock & roll", "Rock and Roll", true},
+		{"weekend", "The Weekend", true},
+		{"the", "The Less I Know the Better", false},
+		{"the", "The", true},
 	} {
 		if got := matchesTitle(tc.guess, tc.title); got != tc.want {
 			t.Errorf("match(%q,%q)=%t, want %t", tc.guess, tc.title, got, tc.want)

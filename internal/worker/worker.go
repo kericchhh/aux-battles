@@ -197,9 +197,7 @@ func (r *Runner) ProcessOne(ctx context.Context) (Outcome, error) {
 		return PollFailed, fmt.Errorf("fail expired jobs: %w", err)
 	}
 	for _, job := range expired {
-		logger := r.logger.With("song_id", job.SongID)
-		logger.Error("song job exhausted after lease expiry")
-		r.removeInputWithLogger(logger, job.InputPath)
+		r.logger.Error("song job exhausted after lease expiry", "song_id", job.SongID)
 	}
 	job, err := r.jobs.claim(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -318,9 +316,7 @@ func (r *Runner) recordFailure(parent context.Context, job Job, id pgtype.UUID, 
 		r.jobLogger(job).Info("song processing will retry", "error", cause)
 		return result, nil
 	}
-	logger := r.jobLogger(job)
-	r.removeInputWithLogger(logger, job.InputPath)
-	logger.Error("song processing failed", "error", cause)
+	r.jobLogger(job).Error("song processing failed", "error", cause)
 	return result, nil
 }
 

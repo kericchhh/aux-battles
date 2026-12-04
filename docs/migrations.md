@@ -58,3 +58,16 @@ that send a `battle_events` notification when a battle or round changes.
 Existing battles have no timer, and rounds in progress get no deadline. Rollback
 drops the triggers and columns, including the timer settings and timeout flags;
 timed-out attempts remain as wrong guesses with an empty guess.
+
+## 00008_deleted_song_titles
+
+Migration `00008_deleted_song_titles.sql` adds columns that keep the title and
+artist of a deleted song on the rounds that used it, and lets a round refer to
+a deleted song through them. Rollback refuses, without changing data, while a
+started or finished round refers to a deleted song; rounds still waiting for
+lineups lose the kept titles. Inspect those rounds before rolling back:
+
+```sql
+SELECT id, battle_id, status FROM rounds
+WHERE deleted_host_title IS NOT NULL OR deleted_guest_title IS NOT NULL;
+```

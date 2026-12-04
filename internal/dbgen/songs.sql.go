@@ -41,6 +41,50 @@ func (q *Queries) CreateSong(ctx context.Context, arg CreateSongParams) (CreateS
 	return i, err
 }
 
+const deleteSong = `-- name: DeleteSong :exec
+DELETE FROM songs WHERE id = $1::uuid
+`
+
+func (q *Queries) DeleteSong(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSong, dollar_1)
+	return err
+}
+
+const getAdminSong = `-- name: GetAdminSong :one
+SELECT s.id, s.title, s.artist, s.genre, s.status, s.processing_error,
+    coalesce(j.attempt_count, 0)::integer AS attempts, s.created_at
+FROM songs s
+LEFT JOIN song_jobs j ON j.song_id = s.id
+WHERE s.id = $1::uuid
+`
+
+type GetAdminSongRow struct {
+	ID              pgtype.UUID
+	Title           string
+	Artist          string
+	Genre           string
+	Status          string
+	ProcessingError pgtype.Text
+	Attempts        int32
+	CreatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) GetAdminSong(ctx context.Context, dollar_1 pgtype.UUID) (GetAdminSongRow, error) {
+	row := q.db.QueryRow(ctx, getAdminSong, dollar_1)
+	var i GetAdminSongRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Artist,
+		&i.Genre,
+		&i.Status,
+		&i.ProcessingError,
+		&i.Attempts,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getReadySongAudio = `-- name: GetReadySongAudio :one
 SELECT full_song_path, drums_path, bass_path, melody_path, vocals_path
 FROM songs
@@ -93,6 +137,98 @@ func (q *Queries) GetSongStatus(ctx context.Context, dollar_1 pgtype.UUID) (GetS
 		&i.ProcessingError,
 	)
 	return i, err
+}
+
+const keepDeletedGuestSong = `-- name: KeepDeletedGuestSong :exec
+UPDATE rounds AS r
+SET deleted_guest_title = s.title, deleted_guest_artist = s.artist, guest_song_id = NULL
+FROM songs AS s
+WHERE s.id = $1::uuid AND r.guest_song_id = s.id
+`
+
+func (q *Queries) KeepDeletedGuestSong(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, keepDeletedGuestSong, dollar_1)
+	return err
+}
+
+const keepDeletedHostSong = `-- name: KeepDeletedHostSong :exec
+UPDATE rounds AS r
+SET deleted_host_title = s.title, deleted_host_artist = s.artist, host_song_id = NULL
+FROM songs AS s
+WHERE s.id = $1::uuid AND r.host_song_id = s.id
+`
+
+func (q *Queries) KeepDeletedHostSong(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, keepDeletedHostSong, dollar_1)
+	return err
+}
+
+const listAdminSongs = `-- name: ListAdminSongs :many
+SELECT s.id, s.title, s.artist, s.genre, s.status, s.processing_error,
+    coalesce(j.attempt_count, 0)::integer AS attempts, s.created_at
+FROM songs s
+LEFT JOIN song_jobs j ON j.song_id = s.id
+WHERE ($1::text IS NULL OR s.status = $1::text)
+  AND ($2::text IS NULL
+    OR s.title ILIKE $2::text OR s.artist ILIKE $2::text)
+  AND (s.created_at, s.id) < (coalesce($3::timestamptz, 'infinity'),
+    coalesce($4::uuid, '00000000-0000-0000-0000-000000000000'))
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT $5::integer
+`
+
+type ListAdminSongsParams struct {
+	Status          pgtype.Text
+	Pattern         pgtype.Text
+	BeforeCreatedAt pgtype.Timestamptz
+	BeforeID        pgtype.UUID
+	MaxSongs        int32
+}
+
+type ListAdminSongsRow struct {
+	ID              pgtype.UUID
+	Title           string
+	Artist          string
+	Genre           string
+	Status          string
+	ProcessingError pgtype.Text
+	Attempts        int32
+	CreatedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminSongs,
+		arg.Status,
+		arg.Pattern,
+		arg.BeforeCreatedAt,
+		arg.BeforeID,
+		arg.MaxSongs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminSongsRow
+	for rows.Next() {
+		var i ListAdminSongsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Artist,
+			&i.Genre,
+			&i.Status,
+			&i.ProcessingError,
+			&i.Attempts,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSongs = `-- name: ListSongs :many
@@ -149,4 +285,105 @@ func (q *Queries) ListSongs(ctx context.Context, arg ListSongsParams) ([]ListSon
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSongForRetry = `-- name: LockSongForRetry :one
+SELECT s.status, j.input_path,
+    coalesce(j.finished_at > now() - make_interval(secs => $1::double precision), false)::boolean AS retryable
+FROM songs s
+LEFT JOIN song_jobs j ON j.song_id = s.id
+WHERE s.id = $2::uuid
+FOR UPDATE OF s
+`
+
+type LockSongForRetryParams struct {
+	RetentionSeconds float64
+	ID               pgtype.UUID
+}
+
+type LockSongForRetryRow struct {
+	Status    string
+	InputPath pgtype.Text
+	Retryable bool
+}
+
+func (q *Queries) LockSongForRetry(ctx context.Context, arg LockSongForRetryParams) (LockSongForRetryRow, error) {
+	row := q.db.QueryRow(ctx, lockSongForRetry, arg.RetentionSeconds, arg.ID)
+	var i LockSongForRetryRow
+	err := row.Scan(&i.Status, &i.InputPath, &i.Retryable)
+	return i, err
+}
+
+const lockSongStatus = `-- name: LockSongStatus :one
+SELECT status FROM songs WHERE id = $1::uuid FOR UPDATE
+`
+
+func (q *Queries) LockSongStatus(ctx context.Context, dollar_1 pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockSongStatus, dollar_1)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const markSongProcessing = `-- name: MarkSongProcessing :exec
+UPDATE songs SET status = 'PROCESSING', processing_error = NULL WHERE id = $1::uuid
+`
+
+func (q *Queries) MarkSongProcessing(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markSongProcessing, dollar_1)
+	return err
+}
+
+const requeueSongJob = `-- name: RequeueSongJob :exec
+UPDATE song_jobs
+SET state = 'QUEUED', attempt_count = 0, available_at = now(), lease_expires_at = NULL,
+    started_at = NULL, finished_at = NULL, updated_at = now()
+WHERE song_id = $1::uuid
+`
+
+func (q *Queries) RequeueSongJob(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, requeueSongJob, dollar_1)
+	return err
+}
+
+const songInActiveBattle = `-- name: SongInActiveBattle :one
+SELECT EXISTS (
+    SELECT 1 FROM rounds r
+    JOIN battles b ON b.id = r.battle_id
+    WHERE (r.host_song_id = $1::uuid OR r.guest_song_id = $1::uuid)
+      AND b.status IN ('PENDING', 'SELECTING', 'ONGOING')
+)::boolean
+`
+
+func (q *Queries) SongInActiveBattle(ctx context.Context, dollar_1 pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, songInActiveBattle, dollar_1)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const updateSong = `-- name: UpdateSong :execrows
+UPDATE songs
+SET title = $1, artist = $2, genre = $3
+WHERE id = $4::uuid
+`
+
+type UpdateSongParams struct {
+	Title  string
+	Artist string
+	Genre  string
+	ID     pgtype.UUID
+}
+
+func (q *Queries) UpdateSong(ctx context.Context, arg UpdateSongParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateSong,
+		arg.Title,
+		arg.Artist,
+		arg.Genre,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

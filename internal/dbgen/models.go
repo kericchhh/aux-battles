@@ -50,6 +50,10 @@ type Round struct {
 	Status              string
 	HostStageStartedAt  pgtype.Timestamptz
 	GuestStageStartedAt pgtype.Timestamptz
+	DeletedHostTitle    pgtype.Text
+	DeletedHostArtist   pgtype.Text
+	DeletedGuestTitle   pgtype.Text
+	DeletedGuestArtist  pgtype.Text
 }
 
 type Session struct {

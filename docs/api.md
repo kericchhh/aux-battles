@@ -15,6 +15,9 @@ cookie.
 | `GET /songs?q=&limit=&cursor=` | Ready songs, newest first, paged with `nextCursor` |
 | `GET /songs/{id}/audio/{part}` | A song's audio; `part` is `full`, `drums`, `bass`, `melody` or `vocals` |
 | `POST /songs`, `GET /songs/{id}/status` | Upload an MP3 and follow its processing (admins only) |
+| `GET /admin/songs?q=&status=&limit=&cursor=` | Every song with its status, error and attempts, newest first (admins only) |
+| `PATCH /admin/songs/{id}`, `DELETE /admin/songs/{id}` | Replace a song's title, artist and genre, or delete it (admins only) |
+| `POST /admin/songs/{id}/retry` | Queue a failed song again within two days of the failure (admins only) |
 | `POST /battles`, `POST /battles/join`, `GET /battles`, `GET /battles/{battleId}` | Create a lobby, join with an invite code, list and view battles |
 | `PUT /battles/{battleId}/lineup` | Lock your ordered song choices, one per round |
 | `GET /rounds/{roundId}/audio`, `POST /rounds/{roundId}/guess` | Hear your current stem and guess the title |
@@ -85,3 +88,14 @@ with `{"guess":"Song title","expectedAttempt":1}`, where `expectedAttempt` is
 - Inactive battles end after 15 minutes in the lobby, or 5 minutes in lineup
   selection or a round. A player the battle was waiting on loses; otherwise it
   is cancelled.
+
+## Song management
+
+Admins manage songs on the Songs page or through `/admin/songs`. A title edit
+applies immediately, including to rounds in progress. Deleting a song is refused
+with `409` while it is processing or picked in a running battle; finished
+battles keep its title and artist. A failed upload keeps its MP3 for two days,
+so retry returns `409` after that and the song has to be uploaded again.
+
+Guesses also match parts of a title: the part before ` - ` or `: `, either side
+of ` / `, the title without a leading "The", and `&` read as "and".

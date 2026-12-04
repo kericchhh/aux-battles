@@ -218,7 +218,9 @@ func (q *Queries) GetReadyQueueStats(ctx context.Context, maxAttempts int32) (Ge
 }
 
 const listSongJobMedia = `-- name: ListSongJobMedia :many
-SELECT song_id::text AS song_id, input_path, state, attempt_count, lease_expires_at
+SELECT song_id::text AS song_id, input_path, state, attempt_count, lease_expires_at,
+    (state IN ('QUEUED', 'RUNNING') OR (state = 'FAILED'
+        AND finished_at > now() - make_interval(secs => $1::double precision)))::boolean AS input_needed
 FROM song_jobs
 `
 
@@ -228,10 +230,11 @@ type ListSongJobMediaRow struct {
 	State          string
 	AttemptCount   int32
 	LeaseExpiresAt pgtype.Timestamptz
+	InputNeeded    bool
 }
 
-func (q *Queries) ListSongJobMedia(ctx context.Context) ([]ListSongJobMediaRow, error) {
-	rows, err := q.db.Query(ctx, listSongJobMedia)
+func (q *Queries) ListSongJobMedia(ctx context.Context, failedRetentionSeconds float64) ([]ListSongJobMediaRow, error) {
+	rows, err := q.db.Query(ctx, listSongJobMedia, failedRetentionSeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +248,7 @@ func (q *Queries) ListSongJobMedia(ctx context.Context) ([]ListSongJobMediaRow, 
 			&i.State,
 			&i.AttemptCount,
 			&i.LeaseExpiresAt,
+			&i.InputNeeded,
 		); err != nil {
 			return nil, err
 		}

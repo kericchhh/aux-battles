@@ -11,7 +11,10 @@ import (
 	"time"
 )
 
-const CleanupInterval = time.Hour
+const (
+	CleanupInterval      = time.Hour
+	FailedInputRetention = 48 * time.Hour
+)
 
 type References struct {
 	Inputs         []string

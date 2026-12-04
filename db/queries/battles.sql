@@ -26,8 +26,15 @@ WHERE id = sqlc.arg(id)::uuid
 
 -- name: ListBattleRounds :many
 SELECT r.*, (SELECT count(*) FROM guesses g
-    WHERE g.round_id = r.id AND g.user_id = sqlc.arg(user_id)::uuid)::integer AS my_attempts
-FROM rounds r WHERE r.battle_id = sqlc.arg(battle_id)::uuid
+    WHERE g.round_id = r.id AND g.user_id = sqlc.arg(user_id)::uuid)::integer AS my_attempts,
+    coalesce(hs.title, r.deleted_host_title, '') AS host_title,
+    coalesce(hs.artist, r.deleted_host_artist, '') AS host_artist,
+    coalesce(gs.title, r.deleted_guest_title, '') AS guest_title,
+    coalesce(gs.artist, r.deleted_guest_artist, '') AS guest_artist
+FROM rounds r
+LEFT JOIN songs hs ON hs.id = r.host_song_id
+LEFT JOIN songs gs ON gs.id = r.guest_song_id
+WHERE r.battle_id = sqlc.arg(battle_id)::uuid
 ORDER BY r.round_number;
 
 -- name: LockBattleForParticipant :one
@@ -91,16 +98,6 @@ FROM battles b
 JOIN users h ON h.id = b.host_id
 LEFT JOIN users g ON g.id = b.guest_id
 WHERE b.id = $1;
-
--- name: ListFinishedRoundSongs :many
-SELECT r.round_number,
-    hs.title AS host_song_title, hs.artist AS host_song_artist,
-    gs.title AS guest_song_title, gs.artist AS guest_song_artist
-FROM rounds r
-JOIN songs hs ON hs.id = r.host_song_id
-JOIN songs gs ON gs.id = r.guest_song_id
-WHERE r.battle_id = $1 AND r.status = 'FINISHED'
-ORDER BY r.round_number;
 
 -- name: ListBattlesForUser :many
 SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,

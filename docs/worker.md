@@ -9,7 +9,9 @@ The API and worker share the media directory set by `MEDIA_ROOT` (see the
 [development guide](development.md)). Uploads create queued jobs. The worker
 extracts the selected 12-second clip, creates four stems, and changes the song
 status to `READY` after all files are present. A failed job makes up to three
-attempts; expired leases let another worker resume after a crash. Only `READY`
+attempts; expired leases let another worker resume after a crash. After the
+last failed attempt the uploaded MP3 is kept for two days so an admin can retry
+the song, then the hourly cleanup removes it. Only `READY`
 songs appear in the catalog. Each processing attempt is limited to 30 minutes by
 default; set `WORKER_ATTEMPT_TIMEOUT` to a positive Go duration such as `45m` to
 change it. The worker also checks the media volume at startup and hourly,

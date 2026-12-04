@@ -6,12 +6,11 @@ import { z } from 'zod'
 import { uploadSong } from '@/api/songs'
 import { Field } from '@/components/field'
 import { FormError } from '@/components/form-error'
+import { songDetailsSchema } from '@/lib/song-details'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
-const textField = (max: number) =>
-  z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`)
-const schema = z.object({
+const schema = songDetailsSchema.extend({
   song: z
     .custom<FileList>()
     .refine((files) => Boolean(files?.[0]?.size), 'Choose an MP3 file')
@@ -19,9 +18,6 @@ const schema = z.object({
       (files) => !files?.[0] || files[0].size <= 30 * 1024 * 1024,
       'The file must be 30 MB or smaller',
     ),
-  title: textField(255),
-  artist: textField(255),
-  genre: textField(50),
   clipStartSeconds: z
     .string()
     .trim()
