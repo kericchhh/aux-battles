@@ -25,6 +25,9 @@ const (
 
 	maxSongFieldBytes = 4 << 10
 	maxSongParts      = 100
+
+	maxSongTextRunes  = 255
+	maxSongGenreRunes = 50
 )
 
 var songFields = map[string]bool{"title": true, "artist": true, "genre": true, "clipStartSeconds": true}
@@ -96,7 +99,7 @@ func receiveSongUpload(store media.Store, w http.ResponseWriter, r *http.Request
 
 	title, artist, genre := fields["title"], fields["artist"], fields["genre"]
 	clipText, clipOK := fields["clipStartSeconds"]
-	if !clipOK || !validSongField(title, 255) || !validSongField(artist, 255) || !validSongField(genre, 50) {
+	if !clipOK || !validSongDetails(title, artist, genre) {
 		return empty, http.StatusBadRequest, errors.New("invalid song fields")
 	}
 	clipStart, err := strconv.ParseFloat(clipText, 64)
@@ -173,6 +176,10 @@ func uploadReadError(err error) (int, error) {
 		return http.StatusRequestEntityTooLarge, errors.New("request body too large")
 	}
 	return http.StatusBadRequest, errors.New("invalid multipart body")
+}
+
+func validSongDetails(title, artist, genre string) bool {
+	return validSongField(title, maxSongTextRunes) && validSongField(artist, maxSongTextRunes) && validSongField(genre, maxSongGenreRunes)
 }
 
 func validSongField(value string, maxRunes int) bool {

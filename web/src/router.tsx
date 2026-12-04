@@ -42,6 +42,12 @@ export const router = createBrowserRouter([
             ),
             children: [
               {
+                path: 'admin/songs',
+                lazy: async () => ({
+                  Component: (await import('@/routes/admin-songs')).AdminSongs,
+                }),
+              },
+              {
                 path: 'upload',
                 lazy: async () => ({ Component: (await import('@/routes/upload')).Upload }),
               },

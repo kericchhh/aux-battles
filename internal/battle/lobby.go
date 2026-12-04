@@ -182,25 +182,21 @@ func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (Vi
 	if err != nil {
 		return View{}, fmt.Errorf("read battle rounds: %w", err)
 	}
-	songs, err := q.ListFinishedRoundSongs(ctx, id)
-	if err != nil {
-		return View{}, fmt.Errorf("read finished round songs: %w", err)
-	}
 	now, err := q.CurrentTime(ctx)
 	if err != nil {
 		return View{}, fmt.Errorf("read database time: %w", err)
 	}
-	view := participantView(b, players, rounds, songs, userID)
+	view := participantView(b, players, rounds, userID)
 	view.ServerTime = now.Time
 	return view, nil
 }
 
-func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds []dbgen.ListBattleRoundsRow, songs []dbgen.ListFinishedRoundSongsRow, userID pgtype.UUID) View {
+func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
 	isHost := b.HostID == userID
 	v := View{ID: b.ID.String(), Status: b.Status, InviteCode: b.InviteCode, CurrentRound: b.CurrentRound, Rounds: b.RoundCount,
 		Me: Player{Username: players.HostUsername}, OpponentJoined: b.GuestID.Valid,
 		MyLineupLocked: len(rounds) == int(b.RoundCount), OpponentLineupLocked: len(rounds) == int(b.RoundCount),
-		CompletedRounds: make([]RoundResult, 0, len(songs))}
+		CompletedRounds: make([]RoundResult, 0, len(rounds))}
 	if b.GuessSeconds.Valid {
 		v.GuessSeconds = &b.GuessSeconds.Int32
 	}
@@ -211,31 +207,22 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 		v.Me = Player{Username: players.GuestUsername.String}
 		v.Opponent = &Player{Username: players.HostUsername}
 	}
-	revealed := make(map[int32]dbgen.ListFinishedRoundSongsRow, len(songs))
-	for _, s := range songs {
-		revealed[s.RoundNumber] = s
-	}
 	for _, r := range rounds {
-		mySong, opponentSong := sides(isHost, r.HostSongID, r.GuestSongID)
-		myPoints, opponentPoints := sides(isHost, r.HostPoints, r.GuestPoints)
-		myFinished, opponentFinished := sides(isHost, r.HostFinished, r.GuestFinished)
-		myStage, _ := sides(isHost, r.HostStage, r.GuestStage)
-		myStart, _ := sides(isHost, r.HostStageStartedAt, r.GuestStageStartedAt)
-		v.MyLineupLocked = v.MyLineupLocked && mySong.Valid
-		v.OpponentLineupLocked = v.OpponentLineupLocked && opponentSong.Valid
+		mine, theirs := playerRounds(r, isHost)
+		v.MyLineupLocked = v.MyLineupLocked && mine.song.Title != ""
+		v.OpponentLineupLocked = v.OpponentLineupLocked && theirs.song.Title != ""
 		if r.Status == "FINISHED" || b.Status != "ONGOING" {
-			v.MyScore += myPoints
-			v.OpponentScore += opponentPoints
+			v.MyScore += mine.points
+			v.OpponentScore += theirs.points
 		}
 		if b.Status == "ONGOING" && r.RoundNumber == b.CurrentRound {
-			v.Round = &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: r.Status, MyStage: myStage, MyPoints: myPoints, MyFinished: myFinished, OpponentFinished: opponentFinished, MyAttempts: r.MyAttempts}
-			if deadline, ok := stageDeadline(b, side{finished: myFinished, startedAt: myStart}); ok {
+			v.Round = &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: r.Status, MyStage: mine.stage, MyPoints: mine.points, MyFinished: mine.finished, OpponentFinished: theirs.finished, MyAttempts: r.MyAttempts}
+			if deadline, ok := stageDeadline(b, mine.side); ok {
 				v.Round.StageEndsAt = &deadline
 			}
 		}
-		if s, ok := revealed[r.RoundNumber]; ok && r.Status == "FINISHED" {
-			mine, theirs := sides(isHost, Song{Title: s.HostSongTitle, Artist: s.HostSongArtist}, Song{Title: s.GuestSongTitle, Artist: s.GuestSongArtist})
-			v.CompletedRounds = append(v.CompletedRounds, RoundResult{Number: r.RoundNumber, MyPoints: myPoints, OpponentPoints: opponentPoints, MySong: mine, OpponentSong: theirs})
+		if r.Status == "FINISHED" {
+			v.CompletedRounds = append(v.CompletedRounds, RoundResult{Number: r.RoundNumber, MyPoints: mine.points, OpponentPoints: theirs.points, MySong: mine.song, OpponentSong: theirs.song})
 		}
 	}
 	v.Outcome = outcome(b.Status, b.WinnerID, userID)
@@ -243,6 +230,18 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 		v.EndReason = &b.EndReason.String
 	}
 	return v
+}
+
+type playerRound struct {
+	side
+	song   Song
+	points int32
+}
+
+func playerRounds(r dbgen.ListBattleRoundsRow, isHost bool) (mine, theirs playerRound) {
+	host := playerRound{side{r.HostStage, r.HostFinished, r.GuestSongID, r.HostStageStartedAt}, Song{r.HostTitle, r.HostArtist}, r.HostPoints}
+	guest := playerRound{side{r.GuestStage, r.GuestFinished, r.HostSongID, r.GuestStageStartedAt}, Song{r.GuestTitle, r.GuestArtist}, r.GuestPoints}
+	return sides(isHost, host, guest)
 }
 
 func outcome(status string, winnerID, userID pgtype.UUID) *string {

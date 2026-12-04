@@ -206,8 +206,8 @@ func TestRunnerRetriesThenMarksSongFailed(t *testing.T) {
 	if status != "FAILED" || state != "FAILED" || publicError == "" || publicError == "private demucs details" {
 		t.Fatalf("final state = %s/%s %q, want FAILED/FAILED and safe error", status, state, publicError)
 	}
-	if _, err := os.Stat(input); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("input remains after final failure: %v", err)
+	if _, err := os.Stat(input); err != nil {
+		t.Fatalf("input removed after final failure, retry needs it: %v", err)
 	}
 }
 

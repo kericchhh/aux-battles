@@ -309,9 +309,16 @@ func (q *Queries) JoinBattle(ctx context.Context, arg JoinBattleParams) (JoinBat
 }
 
 const listBattleRounds = `-- name: ListBattleRounds :many
-SELECT r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, (SELECT count(*) FROM guesses g
-    WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS my_attempts
-FROM rounds r WHERE r.battle_id = $2::uuid
+SELECT r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, r.deleted_host_title, r.deleted_host_artist, r.deleted_guest_title, r.deleted_guest_artist, (SELECT count(*) FROM guesses g
+    WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS my_attempts,
+    coalesce(hs.title, r.deleted_host_title, '') AS host_title,
+    coalesce(hs.artist, r.deleted_host_artist, '') AS host_artist,
+    coalesce(gs.title, r.deleted_guest_title, '') AS guest_title,
+    coalesce(gs.artist, r.deleted_guest_artist, '') AS guest_artist
+FROM rounds r
+LEFT JOIN songs hs ON hs.id = r.host_song_id
+LEFT JOIN songs gs ON gs.id = r.guest_song_id
+WHERE r.battle_id = $2::uuid
 ORDER BY r.round_number
 `
 
@@ -335,7 +342,15 @@ type ListBattleRoundsRow struct {
 	Status              string
 	HostStageStartedAt  pgtype.Timestamptz
 	GuestStageStartedAt pgtype.Timestamptz
+	DeletedHostTitle    pgtype.Text
+	DeletedHostArtist   pgtype.Text
+	DeletedGuestTitle   pgtype.Text
+	DeletedGuestArtist  pgtype.Text
 	MyAttempts          int32
+	HostTitle           string
+	HostArtist          string
+	GuestTitle          string
+	GuestArtist         string
 }
 
 func (q *Queries) ListBattleRounds(ctx context.Context, arg ListBattleRoundsParams) ([]ListBattleRoundsRow, error) {
@@ -362,7 +377,15 @@ func (q *Queries) ListBattleRounds(ctx context.Context, arg ListBattleRoundsPara
 			&i.Status,
 			&i.HostStageStartedAt,
 			&i.GuestStageStartedAt,
+			&i.DeletedHostTitle,
+			&i.DeletedHostArtist,
+			&i.DeletedGuestTitle,
+			&i.DeletedGuestArtist,
 			&i.MyAttempts,
+			&i.HostTitle,
+			&i.HostArtist,
+			&i.GuestTitle,
+			&i.GuestArtist,
 		); err != nil {
 			return nil, err
 		}
@@ -433,51 +456,6 @@ func (q *Queries) ListBattlesForUser(ctx context.Context, arg ListBattlesForUser
 			&i.OpponentUsername,
 			&i.MyScore,
 			&i.OpponentScore,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listFinishedRoundSongs = `-- name: ListFinishedRoundSongs :many
-SELECT r.round_number,
-    hs.title AS host_song_title, hs.artist AS host_song_artist,
-    gs.title AS guest_song_title, gs.artist AS guest_song_artist
-FROM rounds r
-JOIN songs hs ON hs.id = r.host_song_id
-JOIN songs gs ON gs.id = r.guest_song_id
-WHERE r.battle_id = $1 AND r.status = 'FINISHED'
-ORDER BY r.round_number
-`
-
-type ListFinishedRoundSongsRow struct {
-	RoundNumber     int32
-	HostSongTitle   string
-	HostSongArtist  string
-	GuestSongTitle  string
-	GuestSongArtist string
-}
-
-func (q *Queries) ListFinishedRoundSongs(ctx context.Context, battleID pgtype.UUID) ([]ListFinishedRoundSongsRow, error) {
-	rows, err := q.db.Query(ctx, listFinishedRoundSongs, battleID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListFinishedRoundSongsRow
-	for rows.Next() {
-		var i ListFinishedRoundSongsRow
-		if err := rows.Scan(
-			&i.RoundNumber,
-			&i.HostSongTitle,
-			&i.HostSongArtist,
-			&i.GuestSongTitle,
-			&i.GuestSongArtist,
 		); err != nil {
 			return nil, err
 		}

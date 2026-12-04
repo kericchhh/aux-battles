@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Upload } from 'lucide-react'
+import { ListMusic, LogOut } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -31,10 +31,10 @@ export function AppShell({ user }: { user: User }) {
           <div className="ml-auto flex items-center gap-2">
             {user.role === 'ADMIN' && (
               <Button variant="ghost" asChild>
-                <Link to="/upload">
-                  <Upload aria-hidden />
-                  <span className="hidden sm:inline">Upload</span>
-                  <span className="sr-only sm:hidden">Upload a song</span>
+                <Link to="/admin/songs">
+                  <ListMusic aria-hidden />
+                  <span className="hidden sm:inline">Songs</span>
+                  <span className="sr-only sm:hidden">Manage songs</span>
                 </Link>
               </Button>
             )}

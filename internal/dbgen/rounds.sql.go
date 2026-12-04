@@ -244,7 +244,7 @@ func (q *Queries) LockRoundBattleForParticipant(ctx context.Context, arg LockRou
 }
 
 const lockRoundForBattle = `-- name: LockRoundForBattle :one
-SELECT id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at FROM rounds WHERE id = $1 AND battle_id = $2 FOR UPDATE
+SELECT id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at, deleted_host_title, deleted_host_artist, deleted_guest_title, deleted_guest_artist FROM rounds WHERE id = $1 AND battle_id = $2 FOR UPDATE
 `
 
 type LockRoundForBattleParams struct {
@@ -270,6 +270,10 @@ func (q *Queries) LockRoundForBattle(ctx context.Context, arg LockRoundForBattle
 		&i.Status,
 		&i.HostStageStartedAt,
 		&i.GuestStageStartedAt,
+		&i.DeletedHostTitle,
+		&i.DeletedHostArtist,
+		&i.DeletedGuestTitle,
+		&i.DeletedGuestArtist,
 	)
 	return i, err
 }
@@ -286,7 +290,7 @@ UPDATE rounds SET
     guest_stage_started_at = CASE WHEN NOT $1::boolean THEN $5::timestamptz ELSE guest_stage_started_at END
 WHERE id = $6::uuid AND status = 'GUESSING'
   AND NOT CASE WHEN $1::boolean THEN host_finished ELSE guest_finished END
-RETURNING id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at
+RETURNING id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at, deleted_host_title, deleted_host_artist, deleted_guest_title, deleted_guest_artist
 `
 
 type UpdateRoundPlayerProgressParams struct {
@@ -323,6 +327,10 @@ func (q *Queries) UpdateRoundPlayerProgress(ctx context.Context, arg UpdateRound
 		&i.Status,
 		&i.HostStageStartedAt,
 		&i.GuestStageStartedAt,
+		&i.DeletedHostTitle,
+		&i.DeletedHostArtist,
+		&i.DeletedGuestTitle,
+		&i.DeletedGuestArtist,
 	)
 	return i, err
 }

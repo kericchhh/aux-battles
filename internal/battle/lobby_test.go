@@ -42,14 +42,14 @@ func TestParticipantViewUsesPlayerPerspective(t *testing.T) {
 	}
 	b := dbgen.Battle{ID: host, HostID: host, GuestID: guest, RoundCount: 1, CurrentRound: 1, Status: "ONGOING"}
 	players := dbgen.GetBattlePlayersRow{HostUsername: "hana", GuestUsername: pgtype.Text{String: "gus", Valid: true}}
-	rows := []dbgen.ListBattleRoundsRow{{ID: song, RoundNumber: 1, HostSongID: song, GuestSongID: song, HostPoints: 100, GuestPoints: 50, HostStage: "DRUM", GuestStage: "MELODY", HostFinished: true, GuestFinished: false, Status: "GUESSING", MyAttempts: 3}}
-	songs := []dbgen.ListFinishedRoundSongsRow{{RoundNumber: 1, HostSongTitle: "Host pick", HostSongArtist: "H", GuestSongTitle: "Guest pick", GuestSongArtist: "G"}}
-	view := participantView(b, players, rows, songs, guest)
+	rows := []dbgen.ListBattleRoundsRow{{ID: song, RoundNumber: 1, HostSongID: song, GuestSongID: song, HostPoints: 100, GuestPoints: 50, HostStage: "DRUM", GuestStage: "MELODY", HostFinished: true, GuestFinished: false, Status: "GUESSING", MyAttempts: 3,
+		HostTitle: "Host pick", HostArtist: "H", GuestTitle: "Guest pick", GuestArtist: "G"}}
+	view := participantView(b, players, rows, guest)
 	if view.MyScore != 0 || view.OpponentScore != 0 || !view.MyLineupLocked || !view.OpponentLineupLocked || view.Round == nil {
 		t.Fatalf("guest view=%+v", view)
 	}
 	b.Status = "CANCELLED"
-	if ended := participantView(b, players, rows, songs, guest); ended.MyScore != 50 || ended.OpponentScore != 100 {
+	if ended := participantView(b, players, rows, guest); ended.MyScore != 50 || ended.OpponentScore != 100 {
 		t.Fatalf("ended guest view=%+v", ended)
 	}
 	if view.Me.Username != "gus" || view.Opponent == nil || view.Opponent.Username != "hana" {
@@ -68,7 +68,7 @@ func TestParticipantViewUsesPlayerPerspective(t *testing.T) {
 		want   string
 	}{{host, "LOSS"}, {guest, "WIN"}, {pgtype.UUID{}, "DRAW"}} {
 		b.WinnerID = tc.winner
-		view = participantView(b, players, rows, songs, guest)
+		view = participantView(b, players, rows, guest)
 		if view.Outcome == nil || *view.Outcome != tc.want || view.Round != nil || len(view.CompletedRounds) != 1 {
 			t.Fatalf("finished guest view=%+v", view)
 		}
@@ -77,7 +77,7 @@ func TestParticipantViewUsesPlayerPerspective(t *testing.T) {
 	if view.CompletedRounds[0] != want {
 		t.Fatalf("guest result=%+v, want %+v", view.CompletedRounds[0], want)
 	}
-	hostView := participantView(b, players, rows, songs, host)
+	hostView := participantView(b, players, rows, host)
 	if hostView.Me.Username != "hana" || hostView.Opponent.Username != "gus" || hostView.CompletedRounds[0].MySong.Title != "Host pick" || hostView.CompletedRounds[0].OpponentSong.Title != "Guest pick" {
 		t.Fatalf("host view me=%+v opponent=%+v results=%+v", hostView.Me, hostView.Opponent, hostView.CompletedRounds)
 	}
@@ -89,7 +89,7 @@ func TestParticipantViewBeforeOpponentJoins(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := dbgen.Battle{ID: host, HostID: host, RoundCount: 3, Status: "PENDING"}
-	view := participantView(b, dbgen.GetBattlePlayersRow{HostUsername: "hana"}, nil, nil, host)
+	view := participantView(b, dbgen.GetBattlePlayersRow{HostUsername: "hana"}, nil, host)
 	if view.Me.Username != "hana" || view.Opponent != nil || view.CompletedRounds == nil {
 		t.Fatalf("pending view=%+v", view)
 	}
