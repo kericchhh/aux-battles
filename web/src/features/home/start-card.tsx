@@ -15,7 +15,7 @@ export function StartCard({ className }: { className?: string }) {
   return (
     <Card title="Start" className={className}>
       <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
-        <TabsList aria-label="Start a battle" count={modes.length} selected={modes.indexOf(mode)}>
+        <TabsList aria-label="Start a battle">
           <TabsTrigger value="host">Host</TabsTrigger>
           <TabsTrigger value="join">Join</TabsTrigger>
         </TabsList>

@@ -51,7 +51,7 @@ function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: Roun
     <Card
       title={`Round ${round.number}`}
       action={
-        <p className="text-dim">
+        <p className="text-muted">
           {round.myFinished ? 'Done' : `Guess ${round.myAttempts + 1} of 4`}
         </p>
       }
@@ -79,7 +79,7 @@ function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: Roun
       </div>
       {round.myFinished ? (
         <Pending>
-          You scored <span className="font-mono text-paper tabular">{round.myPoints}</span> this
+          You scored <span className="font-mono text-ink tabular">{round.myPoints}</span> this
           round.{' '}
           {round.opponentFinished
             ? 'Starting the next round…'

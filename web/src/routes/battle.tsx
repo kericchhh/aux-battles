@@ -50,7 +50,7 @@ function BattleScreen({ battleId }: { battleId: string }) {
     return (
       <div className="grid gap-4">
         <PageHeader title={missing ? 'Battle not found' : 'Battle unavailable'} />
-        <p role="alert" className="text-alarm">
+        <p role="alert" className="text-red">
           {missing
             ? 'This battle does not exist, or you are not playing in it.'
             : battle.error.message}

@@ -42,7 +42,7 @@ export function SongRow({ song, onNotice, onDeleted }: SongRowProps) {
       <div className="admin-song-status">
         <Badge tone={badge.tone}>{badge.label}</Badge>
         {song.status === 'FAILED' && (
-          <span className="text-sm text-dim">
+          <span className="text-sm text-muted">
             after <span className="font-mono">{song.attempts}</span>{' '}
             {song.attempts === 1 ? 'attempt' : 'attempts'}
           </span>

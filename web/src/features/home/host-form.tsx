@@ -41,8 +41,7 @@ export function HostForm() {
         onChange={setRoundCount}
         hint={
           <>
-            Up to <span className="font-mono text-paper tabular">{maxPoints(roundCount)}</span>{' '}
-            points
+            Up to <span className="font-mono text-ink tabular">{maxPoints(roundCount)}</span> points
           </>
         }
       />

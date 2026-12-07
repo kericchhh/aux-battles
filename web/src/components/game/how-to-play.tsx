@@ -27,7 +27,7 @@ export function Rules() {
         <li>With a timer on, running out of time on a stem counts as a wrong guess.</li>
       </ol>
       <div className="grid gap-2">
-        <p className="text-dim">Points for a correct guess at each stem</p>
+        <p className="text-muted">Points for a correct guess at each stem</p>
         <StemMeter className="stem-meter-inset" />
       </div>
     </>

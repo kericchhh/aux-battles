@@ -1,25 +1,101 @@
 @layer base {
   :root {
     color-scheme: dark;
-    scrollbar-color: var(--color-raised) var(--color-ink);
+    scrollbar-color: var(--color-raised) var(--color-room);
   }
   html {
-    @apply bg-ink font-sans text-base text-paper antialiased;
+    background: var(--color-room);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.5;
   }
   h1,
   h2,
   h3 {
-    @apply font-semibold tracking-tight text-balance;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
   :focus-visible {
-    @apply rounded-sm outline-2 outline-offset-2 outline-ring;
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
   }
   ::selection {
-    @apply bg-accent text-on-accent;
+    background: var(--color-amber);
+    color: var(--color-on-amber);
   }
   input {
-    caret-color: var(--color-ring);
+    caret-color: var(--color-amber);
   }
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.0268,
+      0.0853,
+      0.1774,
+      0.2875,
+      0.3944,
+      0.5148,
+      0.6312,
+      0.7388,
+      0.8256,
+      0.9092,
+      0.9784,
+      1.0283,
+      1.0705,
+      1.1,
+      1.1168,
+      1.1263,
+      1.1277,
+      1.1235,
+      1.1143,
+      1.1018,
+      1.0888,
+      1.0735,
+      1.0581,
+      1.0435,
+      1.0314,
+      1.0194,
+      1.0091,
+      1.0015,
+      0.9948,
+      0.9898,
+      0.9867,
+      0.9846,
+      0.9837,
+      0.9837,
+      0.9844,
+      0.9858,
+      0.9873,
+      0.9891,
+      0.9911,
+      0.9931,
+      0.9947,
+      0.9964,
+      0.9979,
+      0.999,
+      1.0001,
+      1.0009,
+      1.0014,
+      1
+    );
+  }
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -30,5 +106,10 @@
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

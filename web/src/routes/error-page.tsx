@@ -11,7 +11,7 @@ export function ErrorPage() {
   return (
     <main id="main" className="shell grid min-h-dvh content-center gap-4">
       <h1 className="text-2xl">Something broke</h1>
-      <p role="alert" className="text-alarm">
+      <p role="alert" className="text-red">
         {message}
       </p>
       <Link to="/" reloadDocument className="link w-fit">

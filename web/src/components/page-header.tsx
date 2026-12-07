@@ -10,12 +10,12 @@ type PageHeaderProps = {
 export function PageHeader({ title, description, badge, action }: PageHeaderProps) {
   return (
     <div className="page-header">
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <h1 className="page-title">{title}</h1>
           {badge}
         </div>
-        {description && <p className="text-dim">{description}</p>}
+        {description && <p className="lede">{description}</p>}
       </div>
       {action}
     </div>

@@ -28,7 +28,7 @@ export function Upload() {
         />
         <Card title="Processing" className="lg:col-span-5">
           {uploads.length === 0 ? (
-            <p className="text-dim">
+            <p className="text-muted">
               Songs you upload here show their progress until they are ready.
             </p>
           ) : (

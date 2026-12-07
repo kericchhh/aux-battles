@@ -9,10 +9,10 @@ type DataStateProps = {
 }
 
 export function DataState({ query, loading, error, empty, children }: DataStateProps) {
-  if (query.isPending) return <p className="text-dim">{loading}</p>
+  if (query.isPending) return <p className="text-muted">{loading}</p>
   if (query.isError && query.data === undefined) {
     return (
-      <p role="alert" className="text-alarm">
+      <p role="alert" className="text-red">
         {error}
       </p>
     )

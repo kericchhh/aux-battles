@@ -78,7 +78,7 @@ function LineupForm({ battle }: { battle: Battle }) {
                 className="lineup-slot"
                 data-empty={!song || undefined}
               >
-                <span className="font-mono text-dim tabular">{i + 1}</span>
+                <span className="font-mono text-muted tabular">{i + 1}</span>
                 {song ? (
                   <>
                     <SongLabel song={song} />
@@ -91,7 +91,7 @@ function LineupForm({ battle }: { battle: Battle }) {
                     />
                   </>
                 ) : (
-                  <span className="text-dim">Pick a song</span>
+                  <span className="text-muted">Pick a song</span>
                 )}
               </li>
             )

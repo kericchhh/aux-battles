@@ -51,7 +51,7 @@ export function Catalog({ rounds, picked, full, onAdd }: CatalogProps) {
         error="Could not load the catalog."
         empty={
           list.length === 0 && (
-            <p className="text-dim">
+            <p className="text-muted">
               {searching
                 ? 'Searching songs…'
                 : query

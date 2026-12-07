@@ -6,7 +6,7 @@ export function SignIn() {
   return (
     <AuthLayout title="Sign in" description="Welcome back to aux/battles.">
       <SignInForm />
-      <p className="text-dim">
+      <p className="text-muted">
         New here?{' '}
         <Link to="/register" className="link">
           Create an account

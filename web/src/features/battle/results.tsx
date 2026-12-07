@@ -49,7 +49,7 @@ export function Results({ battle }: { battle: Battle }) {
           <ol className="grid gap-1">
             {battle.completedRounds.map((round) => (
               <li key={round.number} className="result-row">
-                <span className="font-mono text-dim tabular">{round.number}</span>
+                <span className="font-mono text-muted tabular">{round.number}</span>
                 <RoundSongs round={round} className="sm:grid-cols-2" />
                 <ScoreLine mine={round.myPoints} theirs={round.opponentPoints} />
               </li>

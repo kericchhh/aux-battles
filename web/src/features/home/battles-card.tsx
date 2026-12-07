@@ -46,7 +46,7 @@ function BattleRow({ battle }: { battle: BattleSummary }) {
               ? 'Waiting for an opponent'
               : 'No opponent joined'}
         </span>
-        <span className="text-sm text-dim">
+        <span className="text-sm text-muted">
           {battle.status === 'ONGOING'
             ? `Round ${battle.currentRound} of ${battle.rounds}`
             : countLabel(battle.rounds, 'round')}

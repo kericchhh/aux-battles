@@ -1,9 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/chivo-mono';
 
 @import './styles/theme.css';
 @import './styles/base.css';
-@import './styles/components.css';
+@import './styles/ui.css';
+@import './styles/layout.css';
+@import './styles/game.css';
+@import './styles/features.css';

@@ -9,7 +9,7 @@ export function RoundReveal({ battle, className }: { battle: Battle; className?:
   if (!last) {
     return (
       <Card as="aside" title="Opponent" className={className}>
-        <p className="text-dim">
+        <p className="text-muted">
           {battle.round?.opponentFinished
             ? `${opponent} has finished this round.`
             : `${opponent} is still guessing.`}{' '}

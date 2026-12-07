@@ -1,0 +1,61 @@
+@layer components {
+  .facts {
+    @apply grid gap-3;
+
+    & dt {
+      @apply text-sm text-muted;
+    }
+  }
+  .stats {
+    @apply grid grid-cols-3 gap-x-4 gap-y-5;
+  }
+  .stat {
+    @apply grid gap-1;
+
+    & dt {
+      @apply text-sm text-muted;
+    }
+    & dd {
+      @apply font-mono text-2xl tabular;
+    }
+  }
+  .battle-row {
+    @apply -mx-2 flex min-h-14 items-center gap-4 rounded-md px-2 py-2 transition-colors hover:bg-raised;
+
+    & > :first-child {
+      @apply flex-1;
+    }
+  }
+  .song-row {
+    @apply flex min-h-12 items-center gap-3;
+  }
+  .admin-song {
+    @apply grid gap-x-4 gap-y-3 rounded-md bg-groove p-4;
+    @apply sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center;
+  }
+  .admin-song-status {
+    @apply flex items-center gap-2;
+  }
+  .admin-song-error {
+    @apply text-sm text-red sm:col-span-3 sm:row-start-2;
+  }
+  .admin-song-actions {
+    @apply flex flex-wrap gap-2;
+  }
+  .lineup-slot {
+    @apply flex min-h-14 items-center gap-3 rounded-md bg-groove py-1 pr-1 pl-4;
+
+    &[data-empty] {
+      @apply bg-groove/50;
+    }
+  }
+  .invite-code {
+    @apply rounded-md bg-groove px-4 py-2 font-mono text-3xl tracking-[0.3em] select-all;
+  }
+  .result-row {
+    @apply grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-md bg-groove px-4 py-3;
+  }
+  .result-title {
+    @apply text-2xl;
+  }
+}

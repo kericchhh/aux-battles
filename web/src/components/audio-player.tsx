@@ -18,7 +18,7 @@ export function AudioPlayer({
 
   if (audio.failed) {
     return (
-      <p role="alert" className="text-alarm">
+      <p role="alert" className="text-red">
         This audio could not be loaded.
       </p>
     )

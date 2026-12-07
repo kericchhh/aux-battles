@@ -80,7 +80,7 @@ export function AdminSongs() {
           error="Could not load songs."
           empty={
             list.length === 0 && (
-              <p className="text-dim">
+              <p className="text-muted">
                 {searching
                   ? 'Searching songs…'
                   : query || status

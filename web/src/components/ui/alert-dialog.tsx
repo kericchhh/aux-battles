@@ -24,14 +24,14 @@ export function AlertDialogContent({
 }
 
 export function AlertDialogTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
-  return <Primitive.Title className={cn('text-2xl', className)} {...props} />
+  return <Primitive.Title className={cn('confirm-title', className)} {...props} />
 }
 
 export function AlertDialogDescription({
   className,
   ...props
 }: ComponentProps<typeof Primitive.Description>) {
-  return <Primitive.Description className={cn('text-dim', className)} {...props} />
+  return <Primitive.Description className={cn('text-muted', className)} {...props} />
 }
 
 export function AlertDialogFooter({ className, ...props }: ComponentProps<'div'>) {

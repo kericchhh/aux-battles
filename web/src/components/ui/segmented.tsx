@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 type SegmentedProps<T> = {
   legend: string
@@ -10,18 +10,12 @@ type SegmentedProps<T> = {
 }
 
 export function Segmented<T>({ legend, name, options, value, onChange, hint }: SegmentedProps<T>) {
-  const selected = options.findIndex((option) => option.value === value)
-
   return (
     <fieldset className="grid gap-2">
       <legend className="label mb-2">{legend}</legend>
-      <div
-        className="segmented"
-        style={{ '--count': options.length, '--selected': selected } as CSSProperties}
-      >
-        <span className="segmented-thumb" aria-hidden />
+      <div className="segmented">
         {options.map((option) => (
-          <label key={option.label}>
+          <label key={option.label} className="latch">
             <input
               type="radio"
               name={name}
@@ -30,11 +24,14 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
               onChange={() => onChange(option.value)}
               className="sr-only"
             />
-            <span>{option.label}</span>
+            <span className="latch-face">
+              <span className="led" aria-hidden />
+              {option.label}
+            </span>
           </label>
         ))}
       </div>
-      {hint && <p className="text-dim">{hint}</p>}
+      {hint && <p className="field-hint">{hint}</p>}
     </fieldset>
   )
 }
