@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type CSSProperties } from 'react'
 
-import { battleKey, type Battle } from '@/api/battles'
+import { battleKeys, type Battle } from '@/api/battles'
 import { useCountdown } from '@/hooks/use-countdown'
 import { countLabel } from '@/lib/format'
 
@@ -22,7 +22,7 @@ export function Countdown({ battle, endsAt, seconds: total, receivedAt }: Countd
     if (!expired) return
     const timer = window.setInterval(() => {
       void queryClient.invalidateQueries(
-        { queryKey: battleKey(battle.id) },
+        { queryKey: battleKeys.detail(battle.id) },
         { cancelRefetch: false },
       )
     }, 2500)

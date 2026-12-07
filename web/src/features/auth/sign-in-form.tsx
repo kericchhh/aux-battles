@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 import { returnPath } from './return-path'
 
 import { acceptSession, signIn } from '@/api/auth'
@@ -12,8 +12,8 @@ import { FormError } from '@/components/form-error'
 import { Button } from '@/components/ui/button'
 
 const schema = z.object({
-  identifier: z.string().trim().min(1, 'Enter your username or email'),
-  password: z.string().min(1, 'Enter your password'),
+  identifier: z.string().check(z.trim(), z.minLength(1, 'Enter your username or email')),
+  password: z.string().check(z.minLength(1, 'Enter your password')),
 })
 
 export function SignInForm() {

@@ -108,7 +108,7 @@ func (l *Lobby) Join(ctx context.Context, userID pgtype.UUID, code string) (pgty
 
 type View struct {
 	ID                   string        `json:"id"`
-	Status               string        `json:"status"`
+	Status               Status        `json:"status"`
 	InviteCode           string        `json:"inviteCode"`
 	CurrentRound         int32         `json:"currentRound"`
 	Rounds               int32         `json:"rounds"`
@@ -118,8 +118,8 @@ type View struct {
 	OpponentJoined       bool          `json:"opponentJoined"`
 	MyLineupLocked       bool          `json:"myLineupLocked"`
 	OpponentLineupLocked bool          `json:"opponentLineupLocked"`
-	Outcome              *string       `json:"outcome"`
-	EndReason            *string       `json:"endReason"`
+	Outcome              *Outcome      `json:"outcome"`
+	EndReason            *EndReason    `json:"endReason"`
 	MyScore              int32         `json:"myScore"`
 	OpponentScore        int32         `json:"opponentScore"`
 	Round                *RoundView    `json:"round"`
@@ -132,15 +132,15 @@ type Player struct {
 }
 
 type RoundView struct {
-	ID               string     `json:"id"`
-	Number           int32      `json:"number"`
-	Status           string     `json:"status"`
-	MyStage          string     `json:"myStage"`
-	MyPoints         int32      `json:"myPoints"`
-	MyFinished       bool       `json:"myFinished"`
-	OpponentFinished bool       `json:"opponentFinished"`
-	MyAttempts       int32      `json:"myAttempts"`
-	StageEndsAt      *time.Time `json:"stageEndsAt"`
+	ID               string      `json:"id"`
+	Number           int32       `json:"number"`
+	Status           RoundStatus `json:"status"`
+	MyStage          Stage       `json:"myStage"`
+	MyPoints         int32       `json:"myPoints"`
+	MyFinished       bool        `json:"myFinished"`
+	OpponentFinished bool        `json:"opponentFinished"`
+	MyAttempts       int32       `json:"myAttempts"`
+	StageEndsAt      *time.Time  `json:"stageEndsAt"`
 }
 
 type RoundResult struct {
@@ -193,7 +193,7 @@ func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (Vi
 
 func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
 	isHost := b.HostID == userID
-	v := View{ID: b.ID.String(), Status: b.Status, InviteCode: b.InviteCode, CurrentRound: b.CurrentRound, Rounds: b.RoundCount,
+	v := View{ID: b.ID.String(), Status: Status(b.Status), InviteCode: b.InviteCode, CurrentRound: b.CurrentRound, Rounds: b.RoundCount,
 		Me: Player{Username: players.HostUsername}, OpponentJoined: b.GuestID.Valid,
 		MyLineupLocked: len(rounds) == int(b.RoundCount), OpponentLineupLocked: len(rounds) == int(b.RoundCount),
 		CompletedRounds: make([]RoundResult, 0, len(rounds))}
@@ -216,7 +216,7 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 			v.OpponentScore += theirs.points
 		}
 		if b.Status == "ONGOING" && r.RoundNumber == b.CurrentRound {
-			v.Round = &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: r.Status, MyStage: mine.stage, MyPoints: mine.points, MyFinished: mine.finished, OpponentFinished: theirs.finished, MyAttempts: r.MyAttempts}
+			v.Round = &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: RoundStatus(r.Status), MyStage: Stage(mine.stage), MyPoints: mine.points, MyFinished: mine.finished, OpponentFinished: theirs.finished, MyAttempts: r.MyAttempts}
 			if deadline, ok := stageDeadline(b, mine.side); ok {
 				v.Round.StageEndsAt = &deadline
 			}
@@ -227,7 +227,7 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 	}
 	v.Outcome = outcome(b.Status, b.WinnerID, userID)
 	if b.EndReason.Valid {
-		v.EndReason = &b.EndReason.String
+		v.EndReason = new(EndReason(b.EndReason.String))
 	}
 	return v
 }
@@ -244,15 +244,15 @@ func playerRounds(r dbgen.ListBattleRoundsRow, isHost bool) (mine, theirs player
 	return sides(isHost, host, guest)
 }
 
-func outcome(status string, winnerID, userID pgtype.UUID) *string {
-	if status != "FINISHED" {
+func outcome(status string, winnerID, userID pgtype.UUID) *Outcome {
+	if Status(status) != StatusFinished {
 		return nil
 	}
-	result := "DRAW"
+	result := OutcomeDraw
 	if winnerID.Valid {
-		result = "LOSS"
+		result = OutcomeLoss
 		if winnerID == userID {
-			result = "WIN"
+			result = OutcomeWin
 		}
 	}
 	return &result
@@ -261,17 +261,17 @@ func outcome(status string, winnerID, userID pgtype.UUID) *string {
 const maxListedBattles = 20
 
 type Summary struct {
-	ID             string    `json:"id"`
-	Status         string    `json:"status"`
-	Rounds         int32     `json:"rounds"`
-	CurrentRound   int32     `json:"currentRound"`
-	Opponent       *Player   `json:"opponent"`
-	InviteCode     *string   `json:"inviteCode"`
-	MyScore        int32     `json:"myScore"`
-	OpponentScore  int32     `json:"opponentScore"`
-	Outcome        *string   `json:"outcome"`
-	EndReason      *string   `json:"endReason"`
-	LastActivityAt time.Time `json:"lastActivityAt"`
+	ID             string     `json:"id"`
+	Status         Status     `json:"status"`
+	Rounds         int32      `json:"rounds"`
+	CurrentRound   int32      `json:"currentRound"`
+	Opponent       *Player    `json:"opponent"`
+	InviteCode     *string    `json:"inviteCode"`
+	MyScore        int32      `json:"myScore"`
+	OpponentScore  int32      `json:"opponentScore"`
+	Outcome        *Outcome   `json:"outcome"`
+	EndReason      *EndReason `json:"endReason"`
+	LastActivityAt time.Time  `json:"lastActivityAt"`
 }
 
 func (l *Lobby) List(ctx context.Context, userID pgtype.UUID) ([]Summary, error) {
@@ -281,7 +281,7 @@ func (l *Lobby) List(ctx context.Context, userID pgtype.UUID) ([]Summary, error)
 	}
 	battles := make([]Summary, 0, len(rows))
 	for _, r := range rows {
-		s := Summary{ID: r.ID.String(), Status: r.Status, Rounds: r.RoundCount, CurrentRound: r.CurrentRound,
+		s := Summary{ID: r.ID.String(), Status: Status(r.Status), Rounds: r.RoundCount, CurrentRound: r.CurrentRound,
 			MyScore: r.MyScore, OpponentScore: r.OpponentScore, Outcome: outcome(r.Status, r.WinnerID, userID),
 			LastActivityAt: r.LastActivityAt.Time}
 		if r.OpponentUsername.Valid {
@@ -291,7 +291,7 @@ func (l *Lobby) List(ctx context.Context, userID pgtype.UUID) ([]Summary, error)
 			s.InviteCode = &r.InviteCode
 		}
 		if r.EndReason.Valid {
-			s.EndReason = &r.EndReason.String
+			s.EndReason = new(EndReason(r.EndReason.String))
 		}
 		battles = append(battles, s)
 	}

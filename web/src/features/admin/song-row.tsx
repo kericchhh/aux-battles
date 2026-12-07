@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { deleteSong, retrySong, type AdminSong } from '@/api/songs'
+import { deleteSong, retrySong, songKeys, type AdminSong } from '@/api/songs'
 import { ConfirmButton } from '@/components/confirm-button'
 import { SongLabel } from '@/components/song-label'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +26,7 @@ export function SongRow({ song, onNotice, onDeleted }: SongRowProps) {
   const action = (run: (id: string) => Promise<unknown>, done: string, after?: () => void) => ({
     mutationFn: () => run(song.id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['songs'] })
+      void queryClient.invalidateQueries({ queryKey: songKeys.all })
       onNotice({ tone: 'good', text: done })
       after?.()
     },

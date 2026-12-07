@@ -2,8 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { battleKey, guessKey, submitGuess, type RoundView } from '@/api/battles'
+import { z } from 'zod/mini'
+import { battleKeys, guessKey, submitGuess, type RoundView } from '@/api/battles'
 import { isApiError } from '@/api/client'
 import { Field } from '@/components/field'
 import { FormError } from '@/components/form-error'
@@ -11,7 +11,13 @@ import { Button } from '@/components/ui/button'
 import { guessFeedback, rejectedFeedback, type Feedback } from './feedback'
 
 const schema = z.object({
-  guess: z.string().trim().min(1, 'Type a song title to guess').max(255, 'At most 255 characters'),
+  guess: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, 'Type a song title to guess'),
+      z.maxLength(255, 'At most 255 characters'),
+    ),
 })
 type GuessFormProps = {
   battleId: string
@@ -35,7 +41,7 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
     onError: (error) => {
       if (isApiError(error, 409)) onFeedback(rejectedFeedback(attempt - 1, error.message))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKey(battleId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKeys.detail(battleId) }),
   })
   return (
     <form

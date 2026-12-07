@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { uploadSong } from '@/api/songs'
 import { Field } from '@/components/field'
@@ -10,21 +10,21 @@ import { songDetailsSchema } from '@/lib/song-details'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
-const schema = songDetailsSchema.extend({
-  song: z
-    .custom<FileList>()
-    .refine((files) => Boolean(files?.[0]?.size), 'Choose an MP3 file')
-    .refine(
+const schema = z.extend(songDetailsSchema, {
+  song: z.custom<FileList>().check(
+    z.refine((files) => Boolean(files?.[0]?.size), 'Choose an MP3 file'),
+    z.refine(
       (files) => !files?.[0] || files[0].size <= 30 * 1024 * 1024,
       'The file must be 30 MB or smaller',
     ),
-  clipStartSeconds: z
-    .string()
-    .trim()
-    .refine(
+  ),
+  clipStartSeconds: z.string().check(
+    z.trim(),
+    z.refine(
       (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0,
       'Enter a start time of 0 or more seconds',
     ),
+  ),
 })
 
 export function UploadForm({

@@ -11,8 +11,8 @@ import (
 )
 
 type LineupResult struct {
-	BattleID string `json:"battleId"`
-	Status   string `json:"status"`
+	BattleID string       `json:"battleId"`
+	Status   LineupStatus `json:"status"`
 }
 
 func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupResult, error) {
@@ -29,7 +29,7 @@ func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, 
 		}
 		seen[id] = true
 	}
-	status := "WAITING_ON_OPPONENT"
+	status := LineupWaiting
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
@@ -98,7 +98,7 @@ func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, 
 		if err := one(q.StartBattle(ctx, battleID)); err != nil {
 			return fmt.Errorf("start battle: %w", err)
 		}
-		status = "BATTLE_STARTED"
+		status = LineupStarted
 		return nil
 	})
 	if err != nil {

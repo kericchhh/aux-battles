@@ -34,7 +34,7 @@ it('announces the actual remaining time on a late join and does not repeat every
   })
   expect(invalidate).toHaveBeenCalledTimes(3)
   expect(invalidate).toHaveBeenLastCalledWith(
-    { queryKey: ['battles', 'b1'] },
+    { queryKey: ['battles', 'detail', 'b1'] },
     { cancelRefetch: false },
   )
 })

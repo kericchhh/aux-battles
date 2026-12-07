@@ -2,9 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import type { z } from 'zod'
+import type { z } from 'zod/mini'
 
-import { editSong, type AdminSong } from '@/api/songs'
+import { editSong, songKeys, type AdminSong } from '@/api/songs'
 import { Field } from '@/components/field'
 import { FormError } from '@/components/form-error'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,7 @@ export function EditSongDialog({ song, onSaved }: EditSongDialogProps) {
   const save = useMutation({
     mutationFn: (values: z.output<typeof songDetailsSchema>) => editSong(song.id, values),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: ['songs'] })
+      void queryClient.invalidateQueries({ queryKey: songKeys.all })
       setOpen(false)
       onSaved(`Saved ${saved.title}.`)
     },

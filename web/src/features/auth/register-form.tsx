@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 import { acceptSession, register, signIn } from '@/api/auth'
 import { isApiError } from '@/api/client'
@@ -13,14 +13,19 @@ import { Button } from '@/components/ui/button'
 const schema = z.object({
   username: z
     .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9_]{3,30}$/, '3–30 letters, numbers or underscores'),
-  email: z.string().trim().toLowerCase().max(255).pipe(z.email('Enter a valid email')),
-  password: z
-    .string()
-    .min(8, 'At least 8 characters')
-    .refine((value) => new TextEncoder().encode(value).length <= 1024, 'Too long'),
+    .check(
+      z.trim(),
+      z.toLowerCase(),
+      z.regex(/^[a-z0-9_]{3,30}$/, '3–30 letters, numbers or underscores'),
+    ),
+  email: z.pipe(
+    z.string().check(z.trim(), z.toLowerCase(), z.maxLength(255, 'At most 255 characters')),
+    z.email('Enter a valid email'),
+  ),
+  password: z.string().check(
+    z.minLength(8, 'At least 8 characters'),
+    z.refine((value) => new TextEncoder().encode(value).length <= 1024, 'Too long'),
+  ),
 })
 
 export function RegisterForm() {

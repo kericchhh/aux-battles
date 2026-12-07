@@ -213,9 +213,9 @@ func TestScoresIncludeInterruptedRoundAfterForfeit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		mine, theirs, result := int32(100), int32(0), "WIN"
+		mine, theirs, result := int32(100), int32(0), OutcomeWin
 		if i == 1 {
-			mine, theirs, result = theirs, mine, "LOSS"
+			mine, theirs, result = theirs, mine, OutcomeLoss
 		}
 		if view.Status != "FINISHED" || view.MyScore != mine || view.OpponentScore != theirs || len(view.CompletedRounds) != 0 ||
 			view.Outcome == nil || *view.Outcome != result || view.EndReason == nil || *view.EndReason != "FORFEIT" {

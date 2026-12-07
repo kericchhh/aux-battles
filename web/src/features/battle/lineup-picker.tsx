@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { battleKey, lockLineup, opponentName, type Battle } from '@/api/battles'
+import { battleKeys, lockLineup, opponentName, type Battle } from '@/api/battles'
 import type { Song } from '@/api/songs'
 import { FormError } from '@/components/form-error'
 import { Pending } from '@/components/pending'
@@ -42,7 +42,7 @@ function LineupForm({ battle }: { battle: Battle }) {
         battle.id,
         lineup.map((song) => song.id),
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKey(battle.id) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKeys.detail(battle.id) }),
   })
 
   function add(song: Song) {

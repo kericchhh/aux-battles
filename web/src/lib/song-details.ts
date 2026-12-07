@@ -1,7 +1,9 @@
-import { z } from 'zod'
+import { z } from 'zod/mini'
 
 const textField = (max: number) =>
-  z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`)
+  z
+    .string()
+    .check(z.trim(), z.minLength(1, 'Required'), z.maxLength(max, `At most ${max} characters`))
 
 export const songDetailsSchema = z.object({
   title: textField(255),

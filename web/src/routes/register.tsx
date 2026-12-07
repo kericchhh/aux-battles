@@ -1,10 +1,10 @@
 import { Link } from 'react-router'
-import { AuthLayout } from '@/components/layout/auth-layout'
+import { AuthPanel } from '@/features/auth/auth-layout'
 import { RegisterForm } from '@/features/auth/register-form'
 
 export function Register() {
   return (
-    <AuthLayout title="Create an account" description="Pick a username to start battling.">
+    <AuthPanel title="Create an account" description="Pick a username to start battling.">
       <RegisterForm />
       <p className="text-muted">
         Have an account?{' '}
@@ -12,6 +12,6 @@ export function Register() {
           Sign in
         </Link>
       </p>
-    </AuthLayout>
+    </AuthPanel>
   )
 }

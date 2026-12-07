@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
-import { z } from 'zod'
+import { z } from 'zod/mini'
 import { joinBattle } from '@/api/battles'
 import { isApiError } from '@/api/client'
 import { Field } from '@/components/field'
@@ -12,9 +12,7 @@ import { Button } from '@/components/ui/button'
 const schema = z.object({
   code: z
     .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9]{6}$/, 'Codes are 6 letters or numbers'),
+    .check(z.trim(), z.toUpperCase(), z.regex(/^[A-Z0-9]{6}$/, 'Codes are 6 letters or numbers')),
 })
 function joinMessage(error: Error) {
   if (isApiError(error, 404)) return 'No battle uses that code.'
