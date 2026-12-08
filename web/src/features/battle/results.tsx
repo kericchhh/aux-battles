@@ -1,3 +1,4 @@
+import { type CSSProperties, Fragment } from 'react'
 import { Link } from 'react-router'
 
 import { opponentName, type Battle } from '@/api/battles'
@@ -39,21 +40,55 @@ function readouts(battle: Battle, mine: number, theirs: number) {
   ]
 }
 
+const stagger = (n: number) => ({ '--n': n }) as CSSProperties
+
+function words(text: string) {
+  let start = 0
+  return text.split(' ').map((word) => {
+    const at = start
+    start += word.length + 1
+    return { word, at }
+  })
+}
+
+function Headline({ text }: { text: string }) {
+  return (
+    <h2 className="page-title" data-size="result">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words(text).map(({ word, at }) => (
+          <Fragment key={at}>
+            {at > 0 && ' '}
+            <span className="rise-word">
+              {Array.from(word, (char, i) => (
+                <span key={i} className="rise-letter" style={stagger(at + i)}>
+                  {char}
+                </span>
+              ))}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    </h2>
+  )
+}
+
 export function Results({ battle }: { battle: Battle }) {
   return (
-    <div className="grid gap-6">
+    <div
+      className="grid gap-6"
+      style={{ '--rounds': battle.completedRounds.length } as CSSProperties}
+    >
       <div className="grid gap-3">
-        <h2 className="page-title" data-size="result">
-          {headline(battle)}
-        </h2>
+        <Headline text={headline(battle)} />
         <p className="lede">{reason(battle)}</p>
       </div>
       <ReadoutBridge items={readouts(battle, battle.myScore, battle.opponentScore)} />
       {battle.completedRounds.length > 0 && (
         <Card title="Rounds">
           <ol className="grid gap-1">
-            {battle.completedRounds.map((round) => (
-              <li key={round.number} className="round-result">
+            {battle.completedRounds.map((round, i) => (
+              <li key={round.number} className="round-result" style={stagger(i)}>
                 <span className="font-mono text-muted tabular">{round.number}</span>
                 <RoundSongs round={round} className="sm:grid-cols-2" />
                 <ReadoutBridge
@@ -65,7 +100,7 @@ export function Results({ battle }: { battle: Battle }) {
           </ol>
         </Card>
       )}
-      <Button asChild className="w-fit">
+      <Button asChild data-moment="last" className="w-fit">
         <Link to="/">Play again</Link>
       </Button>
     </div>

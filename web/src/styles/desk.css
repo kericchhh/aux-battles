@@ -183,8 +183,6 @@
     --solo: 0;
     position: relative;
     isolation: isolate;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: hidden;
     border-radius: var(--radius-md);
     background: var(--metal);
@@ -211,6 +209,11 @@
     &[data-stage='3']::before {
       opacity: 1;
     }
+  }
+
+  .desk-strips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .desk-beam {
@@ -285,12 +288,14 @@
   }
 
   .strip-name {
+    order: -2;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .strip-pts {
+    order: -1;
     color: var(--color-muted);
     font-family: var(--font-mono);
     font-size: 20px;

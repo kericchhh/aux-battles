@@ -12,8 +12,8 @@ a slice changes state.
 | 1 | Foundation: tokens, app bar, menu, dialogs | Done, `bef5649` |
 | 2 | Sign-in and register with the 3D desk | Done, `075dc7c` |
 | 3 | Home, plus the whole-frontend de-duplication and the strict `pnpm check` gate | Done, `c2f3225` |
-| 4a | Battle structure: header, game bar, round desk, guess bar, results, error and not-found pages | Validated, not committed |
-| 4b | Battle motion moments and Motion wiring | Not started |
+| 4a | Battle structure: header, game bar, round desk, guess bar, results, error and not-found pages | Done, `ff831b8` |
+| 4b | Battle motion moments and Motion wiring | Validated, not committed |
 | 5 | Songs, upload, admin | Not started |
 
 After slice 5: an impeccable pass (critique, audit, polish), then the antislop

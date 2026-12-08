@@ -19,7 +19,13 @@ export function RoundReveal({ battle, className }: { battle: Battle; className?:
     )
   }
   return (
-    <Card as="aside" title={`Round ${last.number} reveal`} className={className}>
+    <Card
+      key={last.number}
+      as="aside"
+      title={`Round ${last.number} reveal`}
+      data-moment="reveal"
+      className={className}
+    >
       <RoundSongs round={last}>
         <div>
           <dt>Points</dt>

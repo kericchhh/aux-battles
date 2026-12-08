@@ -5,6 +5,19 @@ Project decisions and the reasons behind them, newest first. Design decisions
 [DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
 re-argued or undone by the next person or agent.
 
+## 2026-12-08: Reduced motion skips the count-in
+
+With `prefers-reduced-motion: reduce` the round-start count-in does not run at
+all and the first stem's audio starts at once, so nothing waits on a timer.
+
+## 2026-12-08: Motion for the feedback exit only, CSS for the rest
+
+Battle moments are CSS animations in `web/src/styles/moments.css`, using only
+transform and opacity and the existing easing tokens. Motion is wired in
+`main.tsx` with `LazyMotion` (features load from `lib/motion-features.ts` in
+their own chunk) and `MotionConfig reducedMotion="user"`, and is used only
+where CSS falls short: the feedback word's exit, which needs `AnimatePresence`.
+
 ## 2026-12-08: One strict frontend gate for CI and reviewers
 
 `pnpm check` in `web/` runs typecheck, strict oxlint (suspicious and perf rules

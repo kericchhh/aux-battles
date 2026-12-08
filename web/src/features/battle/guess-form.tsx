@@ -36,7 +36,7 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
     onSuccess: (result) => {
       setLastAttempt(result.attempt)
       onFeedback(guessFeedback(result))
-      form.reset()
+      form.reset(undefined, { keepFieldsRef: true })
       form.setFocus('guess')
     },
     onError: (error) => {

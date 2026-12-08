@@ -2,7 +2,7 @@ import type { GuessResult, RoundView, Stage } from '@/api/battles'
 
 import { stageOf } from '@/components/game/stages'
 
-export type Feedback = { attempts: number; tone: 'good' | 'bad'; text: string }
+export type Feedback = { attempts: number; tone: 'good' | 'bad'; text: string; id?: string }
 
 function missText(lead: string, finished: boolean, stage: Stage, finishedText: string) {
   if (finished) return `${lead} ${finishedText}`
@@ -35,7 +35,7 @@ export function timeoutFeedback(round: RoundView): Feedback {
     round.myStage,
     'No guesses left this round.',
   )
-  return { attempts: round.myAttempts, tone: 'bad', text }
+  return { attempts: round.myAttempts, tone: 'bad', text, id: `timeout-${round.myAttempts}` }
 }
 
 export function rejectedFeedback(attempts: number, message: string): Feedback {

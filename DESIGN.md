@@ -511,7 +511,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 ## Motion
 
 - **Approach:** expressive in the battle, intentional in the app chrome. Every animation shows a state change. The only motion that is pure atmosphere is the sign-in desk, the ticker and the info card demos, and all three stop with the pause key.
-- **Tools:** Motion (`motion/react`) for exit, layout and spring animation that CSS can't do well. It is not wired in yet: when the first component needs it, add `LazyMotion` (lazy-loaded features) and `MotionConfig reducedMotion="user"` in the same change; React Router view transitions for page changes; plain CSS for hover, focus and press. Meters, the timer and the 3D desk run on `requestAnimationFrame` outside React renders.
+- **Tools:** Motion (`motion/react`) is wired in `main.tsx` through `LazyMotion` with lazily loaded features (`lib/motion-features.ts`) and `MotionConfig reducedMotion="user"`. It is used only for the feedback word's exit; the battle moments are CSS animations in `styles/moments.css`; React Router view transitions for page changes; plain CSS for hover, focus and press. Meters, the timer and the 3D desk run on `requestAnimationFrame` outside React renders.
 - **Easing:**
   - out, `cubic-bezier(0.16, 1, 0.3, 1)`, to enter and exit;
   - move, `cubic-bezier(0.65, 0, 0.35, 1)`, for things that travel across the screen;
@@ -584,3 +584,7 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-08 | No ticker band on the lobby | The user disliked the rotated band under the page title |
 | 2026-12-08 | The lobby is two independent columns on wide screens: start and your stats on the left, ongoing and finished battles on the right. Stats are their own module. A new player sees the scoring card in the right column | The user found the first layout uneven, with space wasted under the start module |
 | 2026-12-08 | Motion stays the animation library but is wired in only with its first component; until then everything animates with CSS, `requestAnimationFrame` and view transitions | No component used Motion, yet every page load fetched its features (about 20 kB gzipped) |
+| 2026-12-08 | On a wrong guess the red screen edge shakes instead of the round card | Shaking the card again on a second miss would mean remounting it, which would take focus from the guess field |
+| 2026-12-08 | The round desk's master legend reads "Full mix" instead of "Mix", although the stage list calls the fourth stage "Full" | "Full mix" names the master strip clearly for screen readers in the round |
+| 2026-12-08 | A correct guess has no points flying into your score; the game-bar scores roll on their counters when they change | The battle score only updates when both players finish a round, so the flight landed on an unchanged score |
+| 2026-12-08 | The prize does not roll down on a stage change; the spotlight and the fader carry the change | The desk shows a fixed points ladder, so there is no prize counter to roll |

@@ -24,6 +24,14 @@
     @apply text-center text-sm text-muted;
   }
 
+  .round-desk {
+    position: relative;
+
+    & .desk {
+      --fader-h: 96px;
+    }
+  }
+
   .stem-meter {
     @apply grid grid-cols-4 gap-1;
   }

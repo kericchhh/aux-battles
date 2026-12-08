@@ -1,19 +1,23 @@
 import { useIsMutating } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { guessKey, opponentName, roundAudioUrl, type Battle, type RoundView } from '@/api/battles'
 import { AudioPlayer } from '@/components/audio-player'
-import { stageOf } from '@/components/game/stages'
-import { StemMeter } from '@/components/game/stem-meter'
-import { LiveMessage } from '@/components/live-message'
+import { Desk } from '@/components/desk/desk'
+import { stageOf, stages } from '@/components/game/stages'
 import { Pending } from '@/components/pending'
 import { Card } from '@/components/ui/card'
 import { useAudio } from '@/hooks/use-audio'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 
+import { CountIn } from './count-in'
 import { Countdown } from './countdown'
 import { timeoutFeedback, type Feedback } from './feedback'
 import { GuessForm } from './guess-form'
+import { GuessMoment } from './guess-moment'
 import { RoundReveal } from './round-reveal'
+import { useCountIn } from './use-count-in'
+import { usePlayOnCue } from './use-play-on-cue'
 
 type RoundPlayProps = { battle: Battle; receivedAt: number }
 
@@ -35,21 +39,28 @@ export function RoundPlay({ battle, receivedAt }: RoundPlayProps) {
 function useRoundFeedback(battle: Battle, round: RoundView) {
   const [seen] = useState(round.myAttempts)
   const [given, setGiven] = useState<Feedback | null>(null)
+  const give = useCallback(
+    (next: Feedback) =>
+      setGiven((previous) => ({ ...next, id: String(Number(previous?.id ?? 0) + 1) })),
+    [],
+  )
   const guessing = useIsMutating({ mutationKey: guessKey(round.id) }) > 0
   const timedOut =
     Boolean(battle.guessSeconds) &&
     !guessing &&
     round.myPoints === 0 &&
     round.myAttempts > Math.max(seen, given?.attempts ?? 0)
-  return { feedback: timedOut ? timeoutFeedback(round) : given, setGiven }
+  return { feedback: timedOut ? timeoutFeedback(round) : given, give }
 }
 
 function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: RoundView }) {
-  const { feedback, setGiven } = useRoundFeedback(battle, round)
+  const { feedback, give } = useRoundFeedback(battle, round)
+  const countIn = useCountIn(round)
   const audio = useAudio(
     roundAudioUrl(round.id, round.myStage),
-    round.myAttempts > 0 && !round.myFinished,
+    !round.myFinished && (round.myAttempts > 0 || !countIn.countIn),
   )
+  usePlayOnCue(countIn.power === 'on', audio)
   const stem = stageOf(round.myStage)?.label.toLowerCase() ?? 'current'
 
   return (
@@ -62,21 +73,37 @@ function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: Roun
       }
       className="lg:col-span-7"
     >
-      <StemMeter current={round.myStage} done={round.myFinished} playing={audio.playing} />
+      <RoundDesk round={round} playing={audio.playing} countIn={countIn} moment={feedback?.tone} />
       <AudioPlayer
         label={`${round.myFinished ? 'Replay' : 'Listen to'} the ${stem} stem`}
         audio={audio}
       />
       <RoundTimer battle={battle} round={round} receivedAt={receivedAt} />
-      <LiveMessage kind="status" tone={feedback?.tone}>
-        {feedback?.text}
-      </LiveMessage>
+      <GuessMoment feedback={feedback} />
       {round.myFinished ? (
         <RoundDone battle={battle} round={round} />
       ) : (
-        <GuessForm battleId={battle.id} round={round} onFeedback={setGiven} />
+        <GuessForm battleId={battle.id} round={round} onFeedback={give} />
       )}
     </Card>
+  )
+}
+
+type RoundDeskProps = {
+  round: RoundView
+  playing: boolean
+  countIn: ReturnType<typeof useCountIn>
+  moment?: Feedback['tone']
+}
+
+function RoundDesk({ round, playing, countIn, moment }: RoundDeskProps) {
+  const reduced = useReducedMotion()
+  const stage = stages.findIndex((s) => s.id === round.myStage)
+  return (
+    <div className="round-desk" data-power={countIn.power} data-moment={moment}>
+      <Desk stage={stage} done={round.myFinished} motion={playing && !reduced ? 'live' : 'still'} />
+      <CountIn number={round.number} count={countIn.count} />
+    </div>
   )
 }
 

@@ -1,4 +1,4 @@
-import type { Battle, RoundView } from '@/api/battles'
+import type { Battle, CompletedRound, GuessResult, RoundView } from '@/api/battles'
 
 export const round: RoundView = {
   id: 'r1',
@@ -34,6 +34,29 @@ export function battle(overrides: Partial<Battle> = {}): Battle {
     serverTime: new Date().toISOString(),
     ...overrides,
   }
+}
+
+export const playedRound: CompletedRound = {
+  number: 1,
+  myPoints: 100,
+  opponentPoints: 50,
+  mySong: { title: 'First Light', artist: 'Ana' },
+  opponentSong: { title: 'Second Wind', artist: 'Bea' },
+}
+
+export const miss: GuessResult = {
+  battleId: 'b1',
+  roundId: 'r1',
+  attempt: 1,
+  correct: false,
+  result: 'INCORRECT',
+  basePoints: 0,
+  streakBonus: 0,
+  pointsAwarded: 0,
+  stage: 'BASS',
+  playerFinished: false,
+  roundFinished: false,
+  battleStatus: 'ONGOING',
 }
 
 export const songs = [
