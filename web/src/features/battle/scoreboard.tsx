@@ -11,14 +11,8 @@ export function Scoreboard({ battle }: { battle: Battle }) {
         <span className="score-value">{battle.myScore}</span>
       </div>
       <p className="score-round">
-        {battle.status === 'ONGOING' ? (
-          <>
-            Round <span className="font-mono tabular">{battle.currentRound}</span> of{' '}
-            <span className="font-mono tabular">{battle.rounds}</span>
-          </>
-        ) : (
-          'Final score'
-        )}
+        Round <span className="font-mono tabular">{battle.currentRound}</span> of{' '}
+        <span className="font-mono tabular">{battle.rounds}</span>
       </p>
       <div className="score" data-side="opponent" data-leading={lead < 0 || undefined}>
         <span className="score-name">{opponent}</span>

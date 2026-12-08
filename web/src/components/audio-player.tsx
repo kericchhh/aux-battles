@@ -23,7 +23,14 @@ export function AudioPlayer({
 
   return (
     <div role="group" aria-label={label} className="player">
-      <Button size="icon" aria-label={audio.playing ? 'Pause' : 'Play'} onClick={audio.toggle}>
+      <Button
+        variant="secondary"
+        aria-label="Play"
+        aria-pressed={audio.playing}
+        onClick={audio.toggle}
+        className="transport"
+      >
+        <span className="led" data-lit={audio.playing || undefined} aria-hidden />
         {audio.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
       </Button>
       <input

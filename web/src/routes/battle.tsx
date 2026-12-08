@@ -51,12 +51,12 @@ function BattleMissing({ error }: { error: Error }) {
   const missing = isApiError(error, 404)
   return (
     <div className="grid gap-4">
-      <PageHeader title={missing ? 'Battle not found' : 'Battle unavailable'} />
+      <PageHeader title={missing ? 'Battle not found' : 'Can’t load battle'} />
       <ErrorText>
         {missing ? 'This battle does not exist, or you are not playing in it.' : error.message}
       </ErrorText>
       <Button variant="secondary" asChild className="w-fit">
-        <Link to="/">Back to play</Link>
+        <Link to="/">Back to battles</Link>
       </Button>
     </div>
   )
@@ -78,17 +78,25 @@ function BattleScreen({ battleId }: { battleId: string }) {
   if (!battle.data) return <BattleMissing error={battle.error} />
 
   const data = battle.data
-  const scored = data.status === 'ONGOING' || data.status === 'FINISHED'
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={data.opponent ? `vs ${data.opponent.username}` : 'New battle'}
+        title={data.opponent ? 'Battle' : 'New battle'}
         description={describe(data)}
-        badge={<StatusBadge status={data.status} outcome={data.outcome} />}
+        badge={
+          <>
+            {data.opponent && (
+              <span className="tape" data-kind="name">
+                vs {data.opponent.username}
+              </span>
+            )}
+            <StatusBadge status={data.status} outcome={data.outcome} />
+          </>
+        }
         action={isActive(data.status) && <ForfeitButton battle={data} />}
       />
       <LiveMessage kind="status">{refreshText(battle.error)}</LiveMessage>
-      {scored && <Scoreboard battle={data} />}
+      {data.status === 'ONGOING' && <Scoreboard battle={data} />}
       <BattleStage battle={data} receivedAt={battle.dataUpdatedAt} />
     </div>
   )

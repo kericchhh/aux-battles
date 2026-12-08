@@ -11,8 +11,9 @@ a slice changes state.
 | --- | --- | --- |
 | 1 | Foundation: tokens, app bar, menu, dialogs | Done, `bef5649` |
 | 2 | Sign-in and register with the 3D desk | Done, `075dc7c` |
-| 3 | Home, plus the whole-frontend de-duplication and the strict `pnpm check` gate | Validated, not committed |
-| 4 | Battle: lobby, lineup, rounds, results | Not started |
+| 3 | Home, plus the whole-frontend de-duplication and the strict `pnpm check` gate | Done, `c2f3225` |
+| 4a | Battle structure: header, game bar, round desk, guess bar, results, error and not-found pages | Validated, not committed |
+| 4b | Battle motion moments and Motion wiring | Not started |
 | 5 | Songs, upload, admin | Not started |
 
 After slice 5: an impeccable pass (critique, audit, polish), then the antislop
@@ -21,10 +22,10 @@ pull request. Slices are approved one at a time.
 
 ## Known issues for later slices
 
-- Slice 4: the results headline renders as a card plate, long display words
-  break mid-word ("UNAVAILABLE", "vs {username}"), and the play key is a
-  second amber key.
-- The error and not-found pages belong to no slice yet.
+- Slice 4b: the authored motion moments (results letter-rise and counter
+  roll, round reveal flip, stage sweep) and wiring Motion.
+- The guess bar's Skip key needs a Go skip action (moves to the next stem,
+  scores 0) in a later backend slice.
 - Debt: `src/features/auth/desk-scene/**` is exempt from the size, complexity and
   parameter lint limits in `web/.oxlintrc.json`. Split `runtime.ts` (`assemble`,
   `sync`), `build.ts`, `textures.ts`, `motion.ts`, `materials.ts`, `input.ts` and

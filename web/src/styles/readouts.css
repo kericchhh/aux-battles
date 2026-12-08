@@ -37,6 +37,15 @@
       1% 50%
     );
     rotate: var(--tilt, -1deg);
+
+    &[data-kind='name'] {
+      font-size: 15px;
+      font-stretch: 100%;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: normal;
+    }
   }
 
   .pips {
@@ -159,5 +168,17 @@
     font-size: 22px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+
+  .signal-lost {
+    @apply w-full max-w-xl justify-items-start justify-self-center;
+    container-type: inline-size;
+
+    & .vu {
+      @apply w-full max-w-60;
+    }
+  }
+  .signal-lost-strip {
+    @apply flex items-center gap-3;
   }
 }

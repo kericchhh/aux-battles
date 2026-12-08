@@ -32,10 +32,4 @@
   .invite-code {
     @apply rounded-md bg-groove px-4 py-2 font-mono text-3xl tracking-[0.3em] select-all;
   }
-  .result-row {
-    @apply grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-md bg-groove px-4 py-3;
-  }
-  .result-title {
-    @apply text-2xl;
-  }
 }

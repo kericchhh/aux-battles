@@ -50,23 +50,26 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
       onSubmit={form.handleSubmit(({ guess }) => {
         if (!send.isPending) send.mutate(guess)
       })}
-      className="grid gap-4"
+      className="guess-bar"
     >
-      <Field
-        label="Song title"
-        {...form.register('guess')}
-        maxLength={maxGuess}
-        autoComplete="off"
-        spellCheck={false}
-        error={form.formState.errors.guess?.message}
-      />
-      <FormFooter
-        error={send.error && !isApiError(send.error, 409) ? send.error.message : null}
-        pending={send.isPending}
-        pendingLabel="Checking…"
-      >
-        Guess
-      </FormFooter>
+      <fieldset className="grid min-w-0 gap-4">
+        <legend className="sr-only">Your guess</legend>
+        <Field
+          label="Song title"
+          {...form.register('guess')}
+          maxLength={maxGuess}
+          autoComplete="off"
+          spellCheck={false}
+          error={form.formState.errors.guess?.message}
+        />
+        <FormFooter
+          error={send.error && !isApiError(send.error, 409) ? send.error.message : null}
+          pending={send.isPending}
+          pendingLabel="Checking…"
+        >
+          Guess
+        </FormFooter>
+      </fieldset>
     </form>
   )
 }

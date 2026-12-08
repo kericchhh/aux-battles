@@ -133,6 +133,14 @@ describe('BattlePage', () => {
     expect(await screen.findByText('Time ran out. Melody unlocked.')).toBeInTheDocument()
   })
 
+  it('groups the song title and its submit key as your guess', async () => {
+    renderBattle(battle())
+
+    const bar = await screen.findByRole('group', { name: 'Your guess' })
+    expect(within(bar).getByLabelText('Song title')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Guess' })).toHaveAttribute('type', 'submit')
+  })
+
   it('explains a guess that arrived after the time ran out', async () => {
     renderBattle(battle(), {
       'POST /rounds/r1/guess': () =>
@@ -193,15 +201,40 @@ describe('BattlePage', () => {
         status: 'FINISHED',
         outcome: 'WIN',
         endReason: 'FORFEIT',
-        myScore: 100,
+        myScore: 280,
+        opponentScore: 130,
         round: null,
+        completedRounds: [
+          {
+            number: 1,
+            myPoints: 100,
+            opponentPoints: 50,
+            mySong: { title: 'First Light', artist: 'Ana' },
+            opponentSong: { title: 'Second Wind', artist: 'Bea' },
+          },
+        ],
       }),
     )
 
-    expect(await screen.findByRole('heading', { name: 'You won' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'You won' })).toBeInTheDocument()
     expect(screen.getByText('bea forfeited.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Score' })).not.toBeInTheDocument()
+    expect(screen.getByText('280')).toBeInTheDocument()
+    expect(screen.getByText('130')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent(/100.*50/)
+    expect(screen.getByRole('link', { name: 'Play again' })).toHaveAttribute('href', '/')
     expect(screen.queryByRole('button', { name: 'Forfeit' })).not.toBeInTheDocument()
     expect(await axeViolations(container)).toEqual([])
+  })
+
+  it.each([
+    { status: 'FINISHED', outcome: 'LOSS', headline: 'You lost' },
+    { status: 'FINISHED', outcome: 'DRAW', headline: 'It’s a draw' },
+    { status: 'CANCELLED', outcome: null, headline: 'Battle cancelled' },
+  ] as const)('headlines the result as $headline', async ({ status, outcome, headline }) => {
+    renderBattle(battle({ status, outcome, endReason: 'TIMEOUT', round: null }))
+
+    expect(await screen.findByRole('heading', { level: 2, name: headline })).toBeInTheDocument()
   })
 
   it('forfeits after confirmation', async () => {
@@ -268,12 +301,59 @@ describe('BattlePage', () => {
     expect(await screen.findByText('This audio could not be loaded.')).toBeInTheDocument()
   })
 
+  it('shows each channel with its points and marks the current stem', async () => {
+    renderBattle(battle({ round: { ...round, myStage: 'BASS', myAttempts: 1 } }))
+
+    const current = await screen.findByRole('listitem', { current: 'step' })
+    expect(current).toHaveTextContent(/Bass.*75/)
+    expect(screen.getByRole('list')).toHaveTextContent(/Drums.*100.*Bass.*75.*Melody.*50.*Full.*20/)
+  })
+
+  it('presses the play key while the stem plays', async () => {
+    const RealAudio = globalThis.Audio
+    vi.stubGlobal(
+      'Audio',
+      class extends RealAudio {
+        constructor(src?: string) {
+          super(src)
+          this.play = () => {
+            Object.defineProperties(this, { paused: { value: false }, error: { value: null } })
+            this.dispatchEvent(new Event('play'))
+            return Promise.resolve()
+          }
+        }
+      },
+    )
+    renderBattle(battle())
+
+    const key = await screen.findByRole('button', { name: 'Play' })
+    expect(key).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(key)
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('explains a missing battle', async () => {
     mockApi({})
     renderRoute(<BattlePage />, '/battles/b1', '/battles/:battleId')
 
     expect(await screen.findByRole('heading', { name: 'Battle not found' })).toBeInTheDocument()
   })
+
+  it('shows the opponent name as text outside the heading', async () => {
+    renderBattle(battle({ status: 'SELECTING', round: null }))
+
+    expect(await screen.findByText(/\bbea\b/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /\bbea\b/ })).not.toBeInTheDocument()
+  })
+
+  it('explains a battle that cannot be loaded', async () => {
+    mockApi({ 'GET /battles/b1': () => json({ message: 'boom' }, 500) })
+    renderRoute(<BattlePage />, '/battles/b1', '/battles/:battleId')
+
+    expect(await screen.findByRole('heading', { name: 'Can’t load battle' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to battles' })).toHaveAttribute('href', '/')
+  })
+
   it('shows the actual rejection reason for unavailable audio', async () => {
     renderBattle(battle(), {
       'POST /rounds/r1/guess': () => json({ message: 'round audio is unavailable' }, 409),

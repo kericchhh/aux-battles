@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { statsQuery, type Stats } from '@/api/battles'
 import { ErrorText } from '@/components/error-text'
-import { RollingNumber } from '@/components/rolling-number'
+import { ReadoutBridge } from '@/components/readout-bridge'
 import { Card } from '@/components/ui/card'
 import { VuMeter } from '@/components/vu-meter'
 
@@ -33,16 +33,9 @@ export function StatsCard({ className }: { className?: string }) {
     <Card title="Your stats" className={className}>
       <div className="stats-panel">
         <VuMeter label="Win rate" value={winRate} readout={`${Math.round(winRate * 100)}%`} />
-        <dl className="bridge">
-          {readouts.map(([key, label]) => (
-            <div key={key}>
-              <dt className="legend">{label}</dt>
-              <dd>
-                <RollingNumber value={stats.data[key]} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ReadoutBridge
+          items={readouts.map(([key, label]) => ({ key, label, value: stats.data[key] }))}
+        />
       </div>
     </Card>
   )

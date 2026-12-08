@@ -65,6 +65,51 @@
   .player {
     @apply flex items-center gap-3 rounded-md bg-groove py-1 pr-4 pl-1;
   }
+  .transport[aria-pressed='true'] .btn-face {
+    translate: 0 var(--key-travel);
+    background: var(--key-face-hover);
+  }
+  .guess-bar {
+    --bleed: 22px;
+    @apply grid min-w-0;
+
+    @media (width < 40rem) {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      margin-inline: calc(-1 * var(--bleed));
+      padding: 12px var(--bleed) calc(12px + env(safe-area-inset-bottom));
+      background: var(--metal);
+      box-shadow: var(--shadow-module);
+    }
+  }
+  .page-title[data-size='result'] {
+    font-size: clamp(26px, 11cqi, 104px);
+    overflow-wrap: normal;
+    hyphens: none;
+  }
+  .bridge[data-cols='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & dt {
+      @apply truncate;
+    }
+    &[data-size='sm'] div {
+      gap: 6px;
+      padding: 8px 10px;
+    }
+    &[data-size='sm'] dd {
+      font-size: 18px;
+    }
+  }
+  .round-result {
+    @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-md bg-groove px-4 py-3;
+    @apply sm:grid-cols-[auto_minmax(0,1fr)_minmax(12rem,auto)];
+
+    & > .bridge {
+      @apply col-span-2 sm:col-span-1;
+    }
+  }
   .player-seek {
     @apply h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent;
     background: linear-gradient(
