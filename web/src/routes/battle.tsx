@@ -6,6 +6,7 @@ import { meQuery } from '@/api/auth'
 import { battlesQuery, isActive, statsQuery, type Battle } from '@/api/battles'
 import { isApiError } from '@/api/client'
 import { countLabel } from '@/lib/format'
+import { ErrorText } from '@/components/error-text'
 import { PageHeader } from '@/components/page-header'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { Scoreboard } from '@/features/battle/scoreboard'
 import { StatusBadge } from '@/components/game/status-badge'
 import { WaitingRoom } from '@/features/battle/waiting-room'
 import { useLiveBattle } from '@/hooks/use-live-battle'
+import { Announce, LiveMessage } from '@/components/live-message'
 
 const describe = (battle: Battle) =>
   `${countLabel(battle.rounds, 'round')}, ${
@@ -28,39 +30,52 @@ export function BattlePage() {
   return <BattleScreen key={battleId} battleId={battleId} />
 }
 
-function BattleScreen({ battleId }: { battleId: string }) {
-  const battle = useLiveBattle(battleId)
+function useRefreshListsWhenEnded(ended: boolean) {
   const queryClient = useQueryClient()
-  const ended = battle.data ? !isActive(battle.data.status) : false
-
   useEffect(() => {
     if (!ended) return
     void queryClient.invalidateQueries({ queryKey: battlesQuery.queryKey, exact: true })
     void queryClient.invalidateQueries({ queryKey: statsQuery.queryKey })
   }, [ended, queryClient])
+}
 
-  const signedOut = isApiError(battle.error, 401)
+function useRecheckSessionOn401(error: Error | null) {
+  const queryClient = useQueryClient()
+  const signedOut = isApiError(error, 401)
   useEffect(() => {
     if (signedOut) void queryClient.invalidateQueries(meQuery)
   }, [signedOut, queryClient])
+}
+
+function BattleMissing({ error }: { error: Error }) {
+  const missing = isApiError(error, 404)
+  return (
+    <div className="grid gap-4">
+      <PageHeader title={missing ? 'Battle not found' : 'Battle unavailable'} />
+      <ErrorText>
+        {missing ? 'This battle does not exist, or you are not playing in it.' : error.message}
+      </ErrorText>
+      <Button variant="secondary" asChild className="w-fit">
+        <Link to="/">Back to play</Link>
+      </Button>
+    </div>
+  )
+}
+
+function refreshText(error: Error | null) {
+  if (!error) return null
+  return error instanceof TypeError
+    ? 'Connection lost. Retrying…'
+    : 'Could not refresh the battle. Retrying…'
+}
+
+function BattleScreen({ battleId }: { battleId: string }) {
+  const battle = useLiveBattle(battleId)
+  useRefreshListsWhenEnded(battle.data ? !isActive(battle.data.status) : false)
+  useRecheckSessionOn401(battle.error)
 
   if (battle.isPending) return <PageLoader label="Loading battle" />
-  if (!battle.data) {
-    const missing = isApiError(battle.error, 404)
-    return (
-      <div className="grid gap-4">
-        <PageHeader title={missing ? 'Battle not found' : 'Battle unavailable'} />
-        <p role="alert" className="text-red">
-          {missing
-            ? 'This battle does not exist, or you are not playing in it.'
-            : battle.error.message}
-        </p>
-        <Button variant="secondary" asChild className="w-fit">
-          <Link to="/">Back to play</Link>
-        </Button>
-      </div>
-    )
-  }
+  if (!battle.data) return <BattleMissing error={battle.error} />
 
   const data = battle.data
   const scored = data.status === 'ONGOING' || data.status === 'FINISHED'
@@ -72,15 +87,7 @@ function BattleScreen({ battleId }: { battleId: string }) {
         badge={<StatusBadge status={data.status} outcome={data.outcome} />}
         action={isActive(data.status) && <ForfeitButton battle={data} />}
       />
-      <div role="status" className="live">
-        {battle.isError && (
-          <p className="feedback">
-            {battle.error instanceof TypeError
-              ? 'Connection lost. Retrying…'
-              : 'Could not refresh the battle. Retrying…'}
-          </p>
-        )}
-      </div>
+      <LiveMessage kind="status">{refreshText(battle.error)}</LiveMessage>
       {scored && <Scoreboard battle={data} />}
       <BattleStage battle={data} receivedAt={battle.dataUpdatedAt} />
     </div>
@@ -89,12 +96,19 @@ function BattleScreen({ battleId }: { battleId: string }) {
 
 function battlePhase(battle: Battle) {
   if (battle.status === 'PENDING') return { key: 'waiting', label: 'Waiting for an opponent.' }
-  if (battle.status === 'SELECTING')
-    return battle.myLineupLocked
-      ? { key: 'locked', label: 'Lineup locked. Waiting for the first round.' }
-      : { key: 'picking', label: 'Pick your song lineup.' }
+  if (battle.status === 'SELECTING') return selectingPhase(battle)
   if (battle.status !== 'ONGOING')
     return { key: battle.status, label: 'Battle ended. Results are ready.' }
+  return roundPhase(battle)
+}
+
+function selectingPhase(battle: Battle) {
+  return battle.myLineupLocked
+    ? { key: 'locked', label: 'Lineup locked. Waiting for the first round.' }
+    : { key: 'picking', label: 'Pick your song lineup.' }
+}
+
+function roundPhase(battle: Battle) {
   const round = battle.round
   return {
     key: `${round?.id}:${round?.myFinished}`,
@@ -118,9 +132,7 @@ function BattleStage({ battle, receivedAt }: { battle: Battle; receivedAt: numbe
   }, [phase.key])
   return (
     <section ref={region} tabIndex={-1} aria-label={phase.label}>
-      <p role="status" className="sr-only">
-        {phase.label}
-      </p>
+      <Announce>{phase.label}</Announce>
       <BattleBody battle={battle} receivedAt={receivedAt} />
     </section>
   )

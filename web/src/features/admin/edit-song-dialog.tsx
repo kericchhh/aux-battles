@@ -5,8 +5,8 @@ import { useForm } from 'react-hook-form'
 import type { z } from 'zod/mini'
 
 import { editSong, songKeys, type AdminSong } from '@/api/songs'
-import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
+import { FormFooter } from '@/components/form-footer'
+import { SongDetailFields } from '@/components/song-detail-fields'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { songDetailsSchema } from '@/lib/song-details'
@@ -47,31 +47,15 @@ export function EditSongDialog({ song, onSaved }: EditSongDialogProps) {
           onSubmit={form.handleSubmit((values) => save.mutate(values))}
           className="grid gap-5"
         >
-          <Field
-            label="Title"
-            {...form.register('title')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.title?.message}
-          />
-          <Field
-            label="Artist"
-            {...form.register('artist')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.artist?.message}
-          />
-          <Field
-            label="Genre"
-            {...form.register('genre')}
-            maxLength={50}
-            autoComplete="off"
-            error={errors.genre?.message}
-          />
-          <FormError message={save.error?.message} />
-          <Button type="submit" disabled={save.isPending} className="w-fit">
-            {save.isPending ? 'Saving…' : 'Save'}
-          </Button>
+          <SongDetailFields register={form.register} errors={errors} />
+          <FormFooter
+            error={save.error?.message}
+            pending={save.isPending}
+            pendingLabel="Saving…"
+            className="w-fit"
+          >
+            Save
+          </FormFooter>
         </form>
       </DialogContent>
     </Dialog>

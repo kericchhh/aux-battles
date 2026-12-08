@@ -29,7 +29,7 @@ it('shows the existing loader until the initial route module has loaded', async 
   )
   expect(screen.getByRole('status')).toHaveTextContent('Loading…')
   expect(screen.queryByText('Home route loaded')).not.toBeInTheDocument()
-  await act(async () => {
+  await act(() => {
     pending.resolve()
   })
   expect(await screen.findByRole('heading', { name: 'Home route loaded' })).toBeInTheDocument()

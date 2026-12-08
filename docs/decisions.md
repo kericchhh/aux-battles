@@ -1,0 +1,51 @@
+# Decisions
+
+Project decisions and the reasons behind them, newest first. Design decisions
+(colors, type, motion, the 3D desk) live in the Decisions Log in
+[DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
+re-argued or undone by the next person or agent.
+
+## 2026-12-08: Shared context lives in the repo
+
+The codebase is the memory every agent and person shares. Knowledge that
+affects how work is done goes into this folder, [AGENTS.md](../AGENTS.md) or
+[DESIGN.md](../DESIGN.md), not into one tool's private notes. When a
+correction repeats, move it to the strongest layer that can catch it: the
+architecture, then a type, test or lint rule, then a rule in AGENTS.md.
+
+## 2026-12-08: graphify for code navigation
+
+[graphify](https://github.com/Graphify-Labs/graphify) builds a local code
+graph in `graphify-out/`, which is gitignored and rebuilt by git hooks.
+Extraction is code-only and offline, so no source leaves the machine. It is
+the preferred graph over the codebase-memory MCP server, so agents get one
+answer, not two; disable that server per machine with `/mcp`.
+
+## 2026-12-07: API types are generated from Go
+
+`TestAPITypesAreCurrent` in `internal/server` writes
+`web/src/api/types.gen.ts` with `internal/tsgen` and fails when it drifts.
+A small custom generator was chosen over tygo because tygo makes nil pointers
+optional instead of `| null`. Status values are typed in
+`internal/battle/values.go` so they become literal unions.
+
+## 2026-12-07: zod/mini for form validation
+
+Moving from `zod` to `zod/mini` cut it from 76 kB to 17.5 kB of the bundle.
+The large shared `button` chunk is react-router plus `cn`, shared vendor code,
+so it stays as is.
+
+## 2026-12-07: One Playwright smoke test, no visual regression in CI
+
+`web/e2e/smoke.spec.ts` covers register, host, join and the lineup screen
+against a real API and a disposable database. Visual checks stay manual, at
+375 px and 1280 px, because the 3D desk can't be judged headless.
+
+## 2026-12-04: Frontend rework scope
+
+Every existing screen is redesigned in slices on `feat/frontend-rework`, with
+layout and UX changes allowed and routes and API unchanged. Motion
+(`motion/react`) is the only animation library, wired in with its first
+component (see the 2026-12-08 row in the DESIGN.md Decisions Log), and three.js is
+lazy-loaded for the sign-in and register desk only. Status is in
+[work/frontend-rework.md](work/frontend-rework.md).

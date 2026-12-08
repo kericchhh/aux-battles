@@ -85,15 +85,9 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
     padding: 0 14px;
-    border-radius: var(--radius-sm);
-    color: var(--color-muted);
-    font-size: 13px;
-    font-stretch: 87.5%;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    --underline-inset: 14px;
+    --underline-bottom: 5px;
     transition:
       background-color 150ms var(--ease-out),
       color 150ms var(--ease-out);
@@ -101,21 +95,6 @@
     &:hover {
       background: var(--color-raised);
       color: var(--color-ink);
-    }
-    &[aria-current='page'] {
-      color: var(--color-ink);
-
-      &::after {
-        content: '';
-        position: absolute;
-        right: 14px;
-        bottom: 5px;
-        left: 14px;
-        height: 2px;
-        border-radius: 1px;
-        background: var(--color-amber);
-        box-shadow: 0 0 8px var(--color-amber);
-      }
     }
   }
 

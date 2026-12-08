@@ -6,9 +6,10 @@ import { z } from 'zod/mini'
 import { battleKeys, guessKey, submitGuess, type RoundView } from '@/api/battles'
 import { isApiError } from '@/api/client'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
 import { guessFeedback, rejectedFeedback, type Feedback } from './feedback'
+
+const maxGuess = 255
 
 const schema = z.object({
   guess: z
@@ -16,7 +17,7 @@ const schema = z.object({
     .check(
       z.trim(),
       z.minLength(1, 'Type a song title to guess'),
-      z.maxLength(255, 'At most 255 characters'),
+      z.maxLength(maxGuess, `At most ${maxGuess} characters`),
     ),
 })
 type GuessFormProps = {
@@ -54,15 +55,18 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
       <Field
         label="Song title"
         {...form.register('guess')}
-        maxLength={255}
+        maxLength={maxGuess}
         autoComplete="off"
         spellCheck={false}
         error={form.formState.errors.guess?.message}
       />
-      <FormError message={send.error && !isApiError(send.error, 409) ? send.error.message : null} />
-      <Button type="submit" disabled={send.isPending}>
-        {send.isPending ? 'Checking…' : 'Guess'}
-      </Button>
+      <FormFooter
+        error={send.error && !isApiError(send.error, 409) ? send.error.message : null}
+        pending={send.isPending}
+        pendingLabel="Checking…"
+      >
+        Guess
+      </FormFooter>
     </form>
   )
 }

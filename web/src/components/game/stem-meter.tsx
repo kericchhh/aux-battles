@@ -1,22 +1,21 @@
 import type { Stage } from '@/api/battles'
-import { cn } from '@/lib/utils'
 
 import { stages } from '@/components/game/stages'
+import { stepState } from '@/lib/step-state'
 
 type StemMeterProps = {
   current?: Stage
   done?: boolean
   playing?: boolean
-  className?: string
 }
 
-export function StemMeter({ current, done, playing, className }: StemMeterProps) {
+export function StemMeter({ current, done, playing }: StemMeterProps) {
   const active = stages.findIndex((s) => s.id === current)
 
   return (
-    <ol className={cn('stem-meter', className)}>
+    <ol className="stem-meter">
       {stages.map((stage, i) => {
-        const state = done || i < active ? 'past' : i === active ? 'now' : 'next'
+        const state = done ? 'past' : stepState(i, active)
         return (
           <li
             key={stage.id}

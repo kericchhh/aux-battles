@@ -19,10 +19,10 @@ const links = [
   { to: '/upload', label: 'Upload', admin: true },
 ]
 
-export function AppShell({ user }: { user: User }) {
+function useSignOut() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const logout = useMutation({
+  return useMutation({
     mutationFn: signOut,
     onSuccess: () => {
       queryClient.clear()
@@ -30,6 +30,32 @@ export function AppShell({ user }: { user: User }) {
     },
     onError: () => toast.error('Could not sign out. Try again.'),
   })
+}
+
+function UserControls({ user }: { user: User }) {
+  const logout = useSignOut()
+  return (
+    <>
+      <span className="avatar" aria-hidden>
+        {user.username.slice(0, 1)}
+      </span>
+      <span className="appbar-user">{user.username}</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Sign out"
+        title="Sign out"
+        data-nudge
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+      >
+        <LogOut aria-hidden />
+      </Button>
+    </>
+  )
+}
+
+export function AppShell({ user }: { user: User }) {
   const admin = user.role === 'ADMIN'
   const visible = links.filter((link) => admin || !link.admin)
 
@@ -55,21 +81,7 @@ export function AppShell({ user }: { user: User }) {
               </Suspense>
             )}
             <HowToPlay />
-            <span className="avatar" aria-hidden>
-              {user.username.slice(0, 1)}
-            </span>
-            <span className="appbar-user">{user.username}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Sign out"
-              title="Sign out"
-              data-nudge
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-            >
-              <LogOut aria-hidden />
-            </Button>
+            <UserControls user={user} />
           </div>
         </div>
       </header>

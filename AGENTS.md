@@ -1,5 +1,25 @@
 # Agent working agreement
 
+## Shared context
+
+The repository is the memory every agent and person shares. Read the pieces a task touches:
+
+- Code structure: the graph in `graphify-out/` (see below).
+- How things look and move: [DESIGN.md](DESIGN.md).
+- Why things are the way they are: [docs/decisions.md](docs/decisions.md). Add an entry when a choice would otherwise be re-argued.
+- Work in progress and handoff notes: [docs/work/](docs/work/). Update the file when its state changes.
+- Tooling gotchas: [docs/agent-notes.md](docs/agent-notes.md).
+
+When a correction repeats, move it to the strongest layer that can catch it: the architecture, then a type, test or lint rule, then a line in this file. Propose that change instead of relying on a reminder.
+
+### Code graph
+
+`graphify-out/` is gitignored and built locally from code only; install with `uv tool install "graphifyy[sql]"`, build with the commands in [docs/agent-notes.md](docs/agent-notes.md), and run `graphify hook install` to rebuild it on commit and checkout.
+
+- Start a codebase question with the graph, and include this rule in prompts for subagents that explore code. For structural lookups use `graphify def`, `callers`, `callees`, `chain`, `importers`, `tests`, `outline` or `affected`; `callers` already cross-checks with `rg`. Use `graphify query "<question>"` for how a feature spans files, and `graphify path "<A>" "<B>"` or `graphify explain "<X>"` for relationships. Read raw files for the lines these point to.
+- Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review.
+- After changing code, run `graphify update .` so the graph stays current.
+
 ## Before changing files
 
 1. Inspect the relevant code, tests, and current worktree. Preserve changes already present in the worktree.

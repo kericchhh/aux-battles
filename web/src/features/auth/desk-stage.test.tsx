@@ -31,7 +31,9 @@ afterEach(() => {
 describe('DeskStage', () => {
   it('shows the flat desk at once and never loads the 3D scene without WebGL2', async () => {
     const { container } = renderRoute(<DeskStage />)
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400)
+    })
 
     expect(scene.load).not.toHaveBeenCalled()
     expect(scene.mount).not.toHaveBeenCalled()

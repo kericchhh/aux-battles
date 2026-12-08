@@ -1,6 +1,7 @@
 import { Pause, Play } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
+import { ErrorText } from '@/components/error-text'
 import { Button } from '@/components/ui/button'
 import type { useAudio } from '@/hooks/use-audio'
 
@@ -17,11 +18,7 @@ export function AudioPlayer({
   const progress = audio.duration ? audio.time / audio.duration : 0
 
   if (audio.failed) {
-    return (
-      <p role="alert" className="text-red">
-        This audio could not be loaded.
-      </p>
-    )
+    return <ErrorText>This audio could not be loaded.</ErrorText>
   }
 
   return (

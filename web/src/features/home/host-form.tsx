@@ -3,18 +3,16 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { createBattle, maxRounds, timerOptions, type GuessSeconds } from '@/api/battles'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
+import { maxPoints } from '@/components/game/stages'
+import { RollingNumber } from '@/components/rolling-number'
 import { Segmented } from '@/components/ui/segmented'
+import { Stepper } from '@/components/ui/stepper'
 
-const rounds = Array.from({ length: maxRounds }, (_, i) => ({ value: i + 1, label: String(i + 1) }))
 const timers = timerOptions.map((value) => ({
   value,
   label: value === null ? 'Off' : `${value}s`,
 }))
-
-const maxPoints = (count: number) =>
-  Array.from({ length: count }, (_, i) => 100 + Math.min(10 * i, 20)).reduce((a, b) => a + b, 0)
 
 export function HostForm() {
   const navigate = useNavigate()
@@ -33,15 +31,17 @@ export function HostForm() {
         create.mutate({ rounds: roundCount, guessSeconds })
       }}
     >
-      <Segmented
-        legend="Rounds"
-        name="rounds"
-        options={rounds}
+      <Stepper
+        label="Rounds"
         value={roundCount}
+        min={1}
+        max={maxRounds}
         onChange={setRoundCount}
+        decreaseLabel="Fewer rounds"
+        increaseLabel="More rounds"
         hint={
           <>
-            Up to <span className="font-mono text-ink tabular">{maxPoints(roundCount)}</span> points
+            Up to <RollingNumber value={maxPoints(roundCount)} className="text-ink" /> points
           </>
         }
       />
@@ -53,10 +53,9 @@ export function HostForm() {
         onChange={setGuessSeconds}
         hint="Running out of time counts as a wrong guess."
       />
-      <FormError message={create.error?.message} />
-      <Button type="submit" disabled={create.isPending}>
-        {create.isPending ? 'Creating…' : 'Create battle'}
-      </Button>
+      <FormFooter error={create.error?.message} pending={create.isPending} pendingLabel="Creating…">
+        Create battle
+      </FormFooter>
     </form>
   )
 }

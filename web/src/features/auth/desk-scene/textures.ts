@@ -310,7 +310,9 @@ export function fontsReady() {
       document.fonts.load(`700 20px ${FONT}`),
       document.fonts.load(`500 22px ${MONO}`),
     ]),
-    new Promise((resolve) => setTimeout(resolve, 2500)),
+    new Promise((resolve) => {
+      setTimeout(resolve, 2500)
+    }),
   ]).catch(() => undefined)
   return fonts
 }

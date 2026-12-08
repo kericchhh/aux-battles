@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+
+import { FieldNotes } from '@/components/field-notes'
+import { describedBy } from '@/lib/described-by'
 
 type SegmentedProps<T> = {
   legend: string
@@ -10,8 +13,10 @@ type SegmentedProps<T> = {
 }
 
 export function Segmented<T>({ legend, name, options, value, onChange, hint }: SegmentedProps<T>) {
+  const id = useId()
+
   return (
-    <fieldset className="grid gap-2">
+    <fieldset className="grid gap-2" aria-describedby={describedBy(id, { hint })}>
       <legend className="label mb-2">{legend}</legend>
       <div className="segmented">
         {options.map((option) => (
@@ -31,7 +36,7 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
           </label>
         ))}
       </div>
-      {hint && <p className="field-hint">{hint}</p>}
+      <FieldNotes id={id} hint={hint} />
     </fieldset>
   )
 }

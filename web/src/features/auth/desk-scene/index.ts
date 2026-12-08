@@ -37,7 +37,10 @@ const nextPaint = () =>
     else requestAnimationFrame(() => setTimeout(resolve, 0))
   })
 
-export const deskStatus = () => (failed ? 'failed' : cached && !cached.attached() ? 'warm' : 'cold')
+export function deskStatus() {
+  if (failed) return 'failed'
+  return cached && !cached.attached() ? 'warm' : 'cold'
+}
 
 export function reuseDeskScene(host: HTMLElement, options: SceneOptions): DeskScene | undefined {
   const desk = cached

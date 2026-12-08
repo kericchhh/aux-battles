@@ -1,7 +1,9 @@
 import { useId, type ComponentProps } from 'react'
 
+import { FieldNotes } from '@/components/field-notes'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { describedBy } from '@/lib/described-by'
 
 type FieldProps = ComponentProps<typeof Input> & {
   label: string
@@ -11,8 +13,6 @@ type FieldProps = ComponentProps<typeof Input> & {
 
 export function Field({ label, error, hint, ...props }: FieldProps) {
   const id = useId()
-  const hintId = hint ? `${id}-hint` : undefined
-  const errorId = error ? `${id}-error` : undefined
 
   return (
     <div className="grid content-start gap-2">
@@ -20,19 +20,10 @@ export function Field({ label, error, hint, ...props }: FieldProps) {
       <Input
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+        aria-describedby={describedBy(id, { hint, error })}
         {...props}
       />
-      {hint && (
-        <p id={hintId} className="field-hint">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} className="field-error">
-          {error}
-        </p>
-      )}
+      <FieldNotes id={id} hint={hint} error={error} />
     </div>
   )
 }

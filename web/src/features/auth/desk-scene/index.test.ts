@@ -44,7 +44,7 @@ const options = (controller = new AbortController()): SceneOptions => ({
 
 const host = () => document.createElement('div')
 
-async function freshModule() {
+function freshModule() {
   vi.resetModules()
   runtime.created = []
   runtime.compile = () => Promise.resolve()
@@ -68,7 +68,9 @@ describe('desk scene cache', () => {
     await vi.waitFor(() => expect(runtime.created).toHaveLength(1))
     leaving.abort()
     const second = scenes.mountDeskScene(host(), options())
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
     compiled()
 
     await expect(first).resolves.toBeUndefined()

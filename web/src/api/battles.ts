@@ -18,12 +18,10 @@ export type {
   BattleStatus,
   BattleSummary,
   CompletedRound,
-  EndReason,
   GuessResult,
   Outcome,
   Player,
   RoundView,
-  SongInfo,
   Stage,
   Stats,
 } from './types.gen'

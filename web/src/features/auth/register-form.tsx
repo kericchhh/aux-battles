@@ -1,14 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
 import { z } from 'zod/mini'
 
-import { acceptSession, register, signIn } from '@/api/auth'
-import { isApiError } from '@/api/client'
+import { register, signIn } from '@/api/auth'
+import { errorText } from '@/api/client'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
+import { useSessionMutation } from './use-session-mutation'
 
 const schema = z.object({
   username: z
@@ -29,22 +27,13 @@ const schema = z.object({
 })
 
 export function RegisterForm() {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
   const form = useForm({ resolver: zodResolver(schema) })
   const { errors } = form.formState
 
-  const create = useMutation({
-    meta: { requiresAuth: false },
-    mutationFn: async (values: z.output<typeof schema>) => {
-      await register(values)
-      return signIn({ identifier: values.username, password: values.password })
-    },
-    onSuccess: async () => {
-      await acceptSession(queryClient)
-      navigate('/', { replace: true })
-    },
-  })
+  const create = useSessionMutation(async (values: z.output<typeof schema>) => {
+    await register(values)
+    return signIn({ identifier: values.username, password: values.password })
+  }, '/')
 
   return (
     <form
@@ -76,17 +65,13 @@ export function RegisterForm() {
         error={errors.password?.message}
         {...form.register('password')}
       />
-      <FormError
-        message={
-          create.error &&
-          (isApiError(create.error, 409)
-            ? 'That username or email is taken.'
-            : create.error.message)
-        }
-      />
-      <Button type="submit" disabled={create.isPending}>
-        {create.isPending ? 'Creating account…' : 'Create account'}
-      </Button>
+      <FormFooter
+        error={errorText(create.error, { 409: 'That username or email is taken.' })}
+        pending={create.isPending}
+        pendingLabel="Creating account…"
+      >
+        Create account
+      </FormFooter>
     </form>
   )
 }

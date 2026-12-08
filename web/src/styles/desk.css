@@ -124,13 +124,7 @@
     }
   }
   .desk-loader-label {
-    color: var(--color-muted);
     font-size: 11px;
-    font-stretch: 75%;
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .desk-flat {
@@ -293,33 +287,7 @@
   .strip-name {
     max-width: 100%;
     overflow: hidden;
-    padding: 3px 8px 2px;
-    border-radius: var(--radius-xs);
-    background: var(--color-tape);
-    color: var(--color-on-tape);
-    font-size: 11px;
-    font-stretch: 75%;
-    font-weight: 800;
-    line-height: 1.25;
-    letter-spacing: 0.06em;
     text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
-    clip-path: polygon(
-      0 6%,
-      4% 0,
-      50% 3%,
-      96% 0,
-      100% 8%,
-      99% 50%,
-      100% 94%,
-      95% 100%,
-      50% 97%,
-      4% 100%,
-      0 92%,
-      1% 50%
-    );
-    rotate: var(--tilt);
   }
 
   .strip-pts {
@@ -345,13 +313,7 @@
     gap: 6px;
   }
   .strip-legend {
-    color: var(--color-muted);
     font-size: 11px;
-    font-stretch: 75%;
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     transition: color 200ms var(--ease-out);
 
     .strip:is([data-state='now'], [data-state='all']) & {

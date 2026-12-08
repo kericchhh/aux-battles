@@ -123,7 +123,7 @@ export const CHANNELS = [
   { name: 'Keys', group: 2, rest: 0.82, up: 0.28 },
   { name: 'Lead', group: 2, rest: 0.76, up: 0.2 },
   { name: 'Pad', group: 2, rest: 0.88, up: 0.36 },
-].map((channel, i) => ({ ...channel, x: -2.85 + i * CHANNEL_WIDTH }))
+].map((channel, i) => Object.assign(channel, { x: -2.85 + i * CHANNEL_WIDTH }))
 export const GAP = { x: 0.96, width: 0.12 } as const
 export const MASTER = { x: 2.06, width: 2.08 } as const
 

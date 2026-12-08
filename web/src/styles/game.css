@@ -1,8 +1,4 @@
 @layer components {
-  .steps {
-    @apply grid max-w-prose list-decimal gap-2 pl-5 text-muted marker:font-mono marker:text-ink;
-  }
-
   .scoreboard {
     @apply grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 rounded-md px-5 py-4 sm:px-6;
     background: var(--metal);
@@ -31,15 +27,9 @@
   .stem-meter {
     @apply grid grid-cols-4 gap-1;
   }
-  .stem-meter-inset {
-    @apply rounded-lg bg-groove p-1;
-  }
   .stem-cell {
     @apply grid gap-2 rounded-md bg-groove px-3 py-3 text-muted transition-colors duration-300 sm:px-4;
 
-    .stem-meter-inset & {
-      @apply bg-transparent;
-    }
     &[data-state='past'] {
       @apply bg-raised text-ink;
     }

@@ -5,9 +5,9 @@ import { z } from 'zod/mini'
 
 import { uploadSong } from '@/api/songs'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
+import { FormFooter } from '@/components/form-footer'
+import { SongDetailFields } from '@/components/song-detail-fields'
 import { songDetailsSchema } from '@/lib/song-details'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
 const schema = z.extend(songDetailsSchema, {
@@ -27,6 +27,31 @@ const schema = z.extend(songDetailsSchema, {
   ),
 })
 
+function uploadBody(values: z.output<typeof schema>) {
+  const body = new FormData()
+  const [song] = values.song
+  if (song) body.set('song', song)
+  for (const name of ['title', 'artist', 'genre', 'clipStartSeconds'] as const)
+    body.set(name, values[name])
+  return body
+}
+
+function useUploadForm(onUploaded: (id: string) => void) {
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { clipStartSeconds: '0' } })
+  const upload = useMutation({ mutationFn: uploadSong })
+  function submit(values: z.output<typeof schema>) {
+    if (upload.isPending) return
+    upload.mutate(uploadBody(values), {
+      onSuccess: (song) => {
+        form.reset()
+        onUploaded(song.id)
+      },
+    })
+  }
+
+  return { form, upload, submit }
+}
+
 export function UploadForm({
   className,
   onUploaded,
@@ -34,22 +59,8 @@ export function UploadForm({
   className?: string
   onUploaded: (id: string) => void
 }) {
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { clipStartSeconds: '0' } })
+  const { form, upload, submit } = useUploadForm(onUploaded)
   const errors = form.formState.errors
-  const upload = useMutation({ mutationFn: uploadSong })
-  function submit(values: z.output<typeof schema>) {
-    if (upload.isPending) return
-    const body = new FormData()
-    body.set('song', values.song[0]!)
-    for (const name of ['title', 'artist', 'genre', 'clipStartSeconds'] as const)
-      body.set(name, values[name])
-    upload.mutate(body, {
-      onSuccess: (song) => {
-        form.reset()
-        onUploaded(song.id)
-      },
-    })
-  }
 
   return (
     <Card title="Song details" className={className}>
@@ -63,27 +74,7 @@ export function UploadForm({
           error={errors.song?.message}
         />
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field
-            label="Title"
-            {...form.register('title')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.title?.message}
-          />
-          <Field
-            label="Artist"
-            {...form.register('artist')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.artist?.message}
-          />
-          <Field
-            label="Genre"
-            {...form.register('genre')}
-            maxLength={50}
-            autoComplete="off"
-            error={errors.genre?.message}
-          />
+          <SongDetailFields register={form.register} errors={errors} />
           <Field
             label="Clip start (seconds)"
             {...form.register('clipStartSeconds')}
@@ -95,10 +86,14 @@ export function UploadForm({
             error={errors.clipStartSeconds?.message}
           />
         </div>
-        <FormError message={upload.error?.message} />
-        <Button type="submit" disabled={upload.isPending} className="w-fit">
-          {upload.isPending ? 'Uploading…' : 'Upload'}
-        </Button>
+        <FormFooter
+          error={upload.error?.message}
+          pending={upload.isPending}
+          pendingLabel="Uploading…"
+          className="w-fit"
+        >
+          Upload
+        </FormFooter>
       </form>
     </Card>
   )

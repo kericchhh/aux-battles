@@ -107,8 +107,8 @@ it('loads the canonical role and preserves a lazy protected return destination',
   await userEvent.type(screen.getByLabelText('Password'), 'correct-horse')
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   await waitFor(() => expect(client.getQueryData(meQuery.queryKey)).toEqual(user))
-  await act(async () => {
-    loadUpload!()
+  await act(() => {
+    loadUpload?.()
   })
   expect(await screen.findByText('Admin upload page')).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/upload')

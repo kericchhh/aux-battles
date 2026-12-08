@@ -4,20 +4,27 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { z } from 'zod/mini'
 import { joinBattle } from '@/api/battles'
-import { isApiError } from '@/api/client'
+import { errorText } from '@/api/client'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
+
+const codeLength = 6
 
 const schema = z.object({
   code: z
     .string()
-    .check(z.trim(), z.toUpperCase(), z.regex(/^[A-Z0-9]{6}$/, 'Codes are 6 letters or numbers')),
+    .check(
+      z.trim(),
+      z.toUpperCase(),
+      z.regex(
+        new RegExp(`^[A-Z0-9]{${codeLength}}$`),
+        `Codes are ${codeLength} letters or numbers`,
+      ),
+    ),
 })
-function joinMessage(error: Error) {
-  if (isApiError(error, 404)) return 'No battle uses that code.'
-  if (isApiError(error, 409)) return 'That battle is full, or it is your own.'
-  return error.message
+const joinErrors = {
+  404: 'No battle uses that code.',
+  409: 'That battle is full, or it is your own.',
 }
 export function JoinForm() {
   const navigate = useNavigate()
@@ -37,19 +44,22 @@ export function JoinForm() {
       <Field
         label="Invite code"
         {...form.register('code')}
-        maxLength={6}
+        maxLength={codeLength}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
         placeholder="ABC123"
         className="font-mono tracking-widest uppercase"
-        hint="Ask the host for their 6-character code."
+        hint={`Ask the host for their ${codeLength}-character code.`}
         error={form.formState.errors.code?.message}
       />
-      <FormError message={join.error && joinMessage(join.error)} />
-      <Button type="submit" disabled={join.isPending}>
-        {join.isPending ? 'Joining…' : 'Join battle'}
-      </Button>
+      <FormFooter
+        error={errorText(join.error, joinErrors)}
+        pending={join.isPending}
+        pendingLabel="Joining…"
+      >
+        Join battle
+      </FormFooter>
     </form>
   )
 }

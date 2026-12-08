@@ -37,3 +37,8 @@ async function errorMessage(response: Response) {
 export function isApiError(error: unknown, status?: number): error is ApiError {
   return error instanceof ApiError && (status === undefined || error.status === status)
 }
+
+export function errorText(error: Error | null, byStatus: Record<number, string> = {}) {
+  if (!error) return null
+  return (isApiError(error) && byStatus[error.status]) || error.message
+}

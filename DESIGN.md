@@ -511,7 +511,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 ## Motion
 
 - **Approach:** expressive in the battle, intentional in the app chrome. Every animation shows a state change. The only motion that is pure atmosphere is the sign-in desk, the ticker and the info card demos, and all three stop with the pause key.
-- **Tools:** Motion (`motion/react`), lazy-loaded through `LazyMotion`, with `MotionConfig reducedMotion="user"`; React Router view transitions for page changes; plain CSS for hover, focus and press. Meters, the timer and the 3D desk run on `requestAnimationFrame` outside React renders.
+- **Tools:** Motion (`motion/react`) for exit, layout and spring animation that CSS can't do well. It is not wired in yet: when the first component needs it, add `LazyMotion` (lazy-loaded features) and `MotionConfig reducedMotion="user"` in the same change; React Router view transitions for page changes; plain CSS for hover, focus and press. Meters, the timer and the 3D desk run on `requestAnimationFrame` outside React renders.
 - **Easing:**
   - out, `cubic-bezier(0.16, 1, 0.3, 1)`, to enter and exit;
   - move, `cubic-bezier(0.65, 0, 0.35, 1)`, for things that travel across the screen;
@@ -581,3 +581,6 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-07 | A denser, more realistic desk (8 channels, studio lighting, matte materials, AgX, ambient occlusion, depth of field), zoomed out to show the whole console | The user asked for a more real and detailed model, better lighting and a wider view, and then for less shine and no flashing |
 | 2026-12-07 | The desk and the sign-in panel meet through a fade instead of a hard edge | The user found the cut between the model and the form blunt |
 | 2026-12-07 | Devices that cap the browser at 30fps get the flat desk | Keeps the 60fps rule |
+| 2026-12-08 | No ticker band on the lobby | The user disliked the rotated band under the page title |
+| 2026-12-08 | The lobby is two independent columns on wide screens: start and your stats on the left, ongoing and finished battles on the right. Stats are their own module. A new player sees the scoring card in the right column | The user found the first layout uneven, with space wasted under the start module |
+| 2026-12-08 | Motion stays the animation library but is wired in only with its first component; until then everything animates with CSS, `requestAnimationFrame` and view transitions | No component used Motion, yet every page load fetched its features (about 20 kB gzipped) |

@@ -39,6 +39,11 @@ const groupCenter = (group: number) => {
   return members.reduce((sum, channel) => sum + channel.x, 0) / members.length
 }
 
+function meterTarget(source: unknown, smooth: number, channel: number, still: boolean) {
+  if (!source) return 0
+  return still ? STILL_LEVEL - (channel % 3) * 0.06 : smooth
+}
+
 export function createMotion(
   parts: DeskParts,
   light: ReturnType<typeof buildSpotlight>,
@@ -113,7 +118,7 @@ export function createMotion(
         ? signal(channel.source, t + c * 0.17, 0) * (0.8 + (c % 3) * 0.1)
         : 0
       channel.smooth += (level - channel.smooth) * (1 - Math.exp(-dt / 0.16))
-      const target = !channel.source ? 0 : still ? STILL_LEVEL - (c % 3) * 0.06 : channel.smooth
+      const target = meterTarget(channel.source, channel.smooth, c, still)
       const lit = still ? Math.round(target * SEGMENTS) : stepMeter(channel.meter, target, dt, t)
       const peak = still ? 0 : channel.meter.peak
       if (lit === channel.shownLit && peak === channel.shownPeak) return

@@ -1,15 +1,11 @@
 import { isActive, type BattleStatus, type Outcome } from '@/api/battles'
+import { statusLabel } from '@/components/game/status-label'
 import { Badge } from '@/components/ui/badge'
 
-const labels: Record<BattleStatus, string> = {
-  PENDING: 'Lobby',
-  SELECTING: 'Picking songs',
-  ONGOING: 'Playing',
-  FINISHED: 'Finished',
-  CANCELLED: 'Cancelled',
+function toneOf(status: BattleStatus, outcome: Outcome | null) {
+  if (outcome === 'WIN') return 'win'
+  return isActive(status) ? 'live' : 'idle'
 }
-
-const outcomeLabels: Record<Outcome, string> = { WIN: 'Won', LOSS: 'Lost', DRAW: 'Draw' }
 
 export function StatusBadge({
   status,
@@ -18,9 +14,5 @@ export function StatusBadge({
   status: BattleStatus
   outcome: Outcome | null
 }) {
-  return (
-    <Badge tone={outcome === 'WIN' ? 'win' : isActive(status) ? 'live' : 'idle'}>
-      {outcome ? outcomeLabels[outcome] : labels[status]}
-    </Badge>
-  )
+  return <Badge tone={toneOf(status, outcome)}>{statusLabel(status, outcome)}</Badge>
 }

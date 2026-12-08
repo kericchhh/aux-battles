@@ -7,7 +7,10 @@
 @import './styles/theme.css';
 @import './styles/base.css';
 @import './styles/ui.css';
+@import './styles/readouts.css';
+@import './styles/rows.css';
 @import './styles/layout.css';
 @import './styles/desk.css';
 @import './styles/game.css';
 @import './styles/features.css';
+@import './styles/home.css';
