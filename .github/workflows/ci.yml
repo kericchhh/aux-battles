@@ -112,20 +112,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Check formatting
-        run: pnpm format:check
-
-      - name: Test
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      - name: Check (typecheck, lint, format, duplication, unused code, tests, build)
+        run: pnpm check
 
   e2e:
     runs-on: ubuntu-latest

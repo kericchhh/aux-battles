@@ -5,6 +5,22 @@ Project decisions and the reasons behind them, newest first. Design decisions
 [DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
 re-argued or undone by the next person or agent.
 
+## 2026-12-08: One strict frontend gate for CI and reviewers
+
+`pnpm check` in `web/` runs typecheck, strict oxlint (suspicious and perf rules
+as errors; at most 250 lines per file, 50 per function, complexity 10, depth 3,
+4 parameters; no nested ternaries or non-null assertions), Prettier, jscpd with
+a zero-clone threshold, knip for unused code, tests and the build. CI runs the
+same command, and every reviewer runs it before reading the diff. Repeated
+"no duplicates" and "one job per function" corrections now fail the build
+instead of relying on review. knip 6 is used because knip 5 needs the
+TypeScript JS API, which TypeScript 7 removed. Exceptions: the 3D desk scene
+is exempt from the size limits until it is split (tracked in
+[work/frontend-rework.md](work/frontend-rework.md)), and jscpd skips
+`alert-dialog.tsx`, whose wrapper mirrors `dialog.tsx` over a different Radix
+primitive. knip ignores the `motion` dependency, which stays installed
+until its first component (see the DESIGN.md Decisions Log).
+
 ## 2026-12-08: Shared context lives in the repo
 
 The codebase is the memory every agent and person shares. Knowledge that

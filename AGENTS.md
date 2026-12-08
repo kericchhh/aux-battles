@@ -22,7 +22,7 @@ When a correction repeats, move it to the strongest layer that can catch it: the
 
 ## Before changing files
 
-1. Inspect the relevant code, tests, and current worktree. Preserve changes already present in the worktree.
+1. Inspect the relevant code, tests, and current worktree. Preserve changes already present in the worktree. Search the graph for existing code to reuse before writing new code; keep files small and each function to one job.
 2. Before proposing a Go code change, consult the relevant official Go guidance. Start with [Effective Go](https://go.dev/doc/effective_go) and [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments); use the [current Go documentation](https://go.dev/doc/) for features and APIs those guides do not cover.
 3. Present the intended behavior, the files to be changed, and the validation plan to the user. Obtain explicit approval before creating, editing, deleting, or generating files. Obtain new approval before expanding that boundary.
 
@@ -41,7 +41,7 @@ When a correction repeats, move it to the strongest layer that can catch it: the
 ## Validation and handoff
 
 1. Run relevant tests and checks. Use [README.md](README.md) for local and PostgreSQL integration test setup. Report commands, results, and relevant tests that were skipped or could not run.
-2. Launch a separate reviewer agent to review the complete task diff against the approved scope. The reviewer must inspect correctness, idiomatic Go, error handling, authentication and authorization, database and media lifecycle, and test coverage where relevant. Report every suspected flaw with its location and likely impact, including concerns that tests did not expose. Wait for a separate reviewer agent if one is unavailable; self-review does not satisfy this step.
+2. Launch a separate reviewer agent to review the complete task diff against the approved scope. The reviewer first checks the diff against the existing code, using the graph, for duplication, non-optimal code, oversized files and functions that do more than one job. It then inspects correctness, idiomatic Go, error handling, authentication and authorization, database and media lifecycle, and test coverage where relevant. Report every suspected flaw with its location and likely impact, including concerns that tests did not expose. Wait for a separate reviewer agent if one is unavailable; self-review does not satisfy this step.
 3. Show the final change summary, test results, and review findings to the user. Ask the user to validate the changes; treat the work as pending until they explicitly do so.
 
 ## Frontend (`web/`)
@@ -62,6 +62,6 @@ The web client is a Vite, React, TypeScript, Tailwind CSS v4 and shadcn/ui app i
   - Announce asynchronous results with live regions.
   - Text must meet WCAG AA contrast, and touch targets must be at least 44px.
   - Respect `prefers-reduced-motion`.
-- Validation, from `web/`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (includes axe checks), `pnpm format:check` and `pnpm build`. For UI changes, also run the app against a local API and check phone and desktop widths in a browser. Never use the developer's app database for this; use a disposable PostgreSQL container.
+- Validation, from `web/`: `pnpm check`, the same gate CI runs: typecheck, strict lint (size, complexity and one-job limits), format, duplicate code (`jscpd`), unused code (`knip`), tests with axe checks, and build. Fix a failure at its cause; change the gate's thresholds or exceptions only with approval. For UI changes, also run the app against a local API and check phone and desktop widths in a browser. Never use the developer's app database for this; use a disposable PostgreSQL container.
 - End-to-end: `E2E_DATABASE_URL=<disposable, migrated database> pnpm e2e` starts the API on :8080 and Vite on :5181 and runs `web/e2e/`.
-- Reviewers additionally check accessibility, responsive layout, loading, empty and error states, and adherence to DESIGN.md and the styling rules above.
+- Reviewers run `pnpm check` themselves, include its output, and treat any failure as a blocker. They then review by hand for duplication and non-optimal code that the tools miss, and additionally check accessibility, responsive layout, loading, empty and error states, and adherence to DESIGN.md and the styling rules above.

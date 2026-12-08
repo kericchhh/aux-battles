@@ -1,0 +1,11 @@
+{
+  "path": ["src", "e2e"],
+  "format": ["typescript", "tsx", "css"],
+  "minTokens": 35,
+  "minLines": 4,
+  "threshold": 0,
+  "ignore": ["**/*.gen.ts", "**/*.test.ts", "**/*.test.tsx", "**/components/ui/alert-dialog.tsx"],
+  "reporters": ["console"],
+  "exitCode": 1,
+  "gitignore": true
+}
