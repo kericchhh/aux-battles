@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type * as SceneModule from './desk-scene'
 import type { DeskScene, SceneOptions, SceneState } from './desk-scene'
+import { hasHardwareWebGL2 } from './webgl-support'
 
 export type Mode = 'loading' | 'flat' | '3d'
 
@@ -9,11 +10,9 @@ const LOAD_TIMEOUT_MS = 10_000
 
 let scenes: typeof SceneModule | undefined
 
-const hasWebGL2 = () => typeof WebGL2RenderingContext !== 'undefined'
-
 function initialMode(): Mode {
   const status = scenes?.deskStatus()
-  if (!hasWebGL2() || status === 'failed') return 'flat'
+  if (!hasHardwareWebGL2() || status === 'failed') return 'flat'
   return status === 'warm' ? '3d' : 'loading'
 }
 
@@ -74,7 +73,7 @@ export function useDeskScene({ stage, paused, reduced }: SceneState) {
 
   useLayoutEffect(() => {
     const host = hostRef.current
-    if (!host || !hasWebGL2()) return
+    if (!host || !hasHardwareWebGL2()) return
     const controller = new AbortController()
     const options: SceneOptions = {
       state: () => stateRef.current,
