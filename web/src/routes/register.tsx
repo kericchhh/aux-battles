@@ -8,7 +8,7 @@ export function Register() {
       <RegisterForm />
       <p className="text-muted">
         Have an account?{' '}
-        <Link to="/sign-in" className="link">
+        <Link to="/sign-in" className="link inline-flex min-h-11 items-center">
           Sign in
         </Link>
       </p>

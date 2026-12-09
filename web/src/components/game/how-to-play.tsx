@@ -31,6 +31,15 @@ function HowToPlayBody() {
   )
 }
 
+function HowToPlayContent() {
+  return (
+    <DialogContent className="max-w-3xl">
+      <DialogTitle>How to play</DialogTitle>
+      <HowToPlayBody />
+    </DialogContent>
+  )
+}
+
 export function HowToPlay() {
   return (
     <Dialog>
@@ -39,10 +48,17 @@ export function HowToPlay() {
           <CircleHelp aria-hidden />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl">
-        <DialogTitle>How to play</DialogTitle>
-        <HowToPlayBody />
-      </DialogContent>
+      <HowToPlayContent />
+    </Dialog>
+  )
+}
+
+type HowToPlayDialogProps = { open: boolean; onOpenChange: (open: boolean) => void }
+
+export function HowToPlayDialog({ open, onOpenChange }: HowToPlayDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <HowToPlayContent />
     </Dialog>
   )
 }

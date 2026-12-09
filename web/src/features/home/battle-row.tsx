@@ -10,7 +10,6 @@ const ledTones = { WIN: 'green', LOSS: 'red', DRAW: 'gray' } as const
 
 function StatusLed({ battle }: { battle: BattleSummary }) {
   if (battle.outcome) return <span className="led" data-tone={ledTones[battle.outcome]} data-lit />
-  if (battle.status === 'PENDING') return <span className="led" data-pulse />
   if (battle.status === 'CANCELLED') return <span className="led" data-tone="gray" />
   return <span className="led" data-lit />
 }

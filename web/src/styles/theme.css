@@ -65,7 +65,9 @@
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 2px 4px rgb(0 0 0 / 0.45),
     0 24px 48px -16px rgb(0 0 0 / 0.85);
   --inset-shadow-*: initial;
+  --shadow-slot: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.05);
   --inset-shadow-well: inset 0 2px 4px rgb(0 0 0 / 0.7);
+  --inset-shadow-face: inset 0 1px 0 rgb(255 255 255 / 0.1);
 
   --ease-*: initial;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -88,16 +90,6 @@
   }
   to {
     scale: 1 1;
-  }
-}
-
-@keyframes led-pulse {
-  0%,
-  100% {
-    opacity: 0.12;
-  }
-  50% {
-    opacity: 1;
   }
 }
 

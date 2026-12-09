@@ -4,7 +4,6 @@ import { Link } from 'react-router'
 import { opponentName, type Battle } from '@/api/battles'
 import { ReadoutBridge } from '@/components/readout-bridge'
 import { RoundSongs } from '@/components/game/round-songs'
-import { countLabel } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
@@ -30,13 +29,18 @@ function reason(battle: Battle) {
       ? `${opponent} stopped playing, so you win.`
       : 'You were inactive for too long.'
   }
-  return `All ${countLabel(battle.rounds, 'round')} played.`
+  return battle.rounds === 1 ? '1 round played.' : `All ${battle.rounds} rounds played.`
 }
 
 function readouts(battle: Battle, mine: number, theirs: number) {
   return [
-    { key: 'me', label: battle.me.username, value: mine },
-    { key: 'opponent', label: opponentName(battle, 'Opponent'), value: theirs },
+    { key: 'me', side: 'me' as const, label: battle.me.username, value: mine },
+    {
+      key: 'opponent',
+      side: 'opponent' as const,
+      label: opponentName(battle, 'Opponent'),
+      value: theirs,
+    },
   ]
 }
 
@@ -51,9 +55,16 @@ function words(text: string) {
   })
 }
 
-function Headline({ text }: { text: string }) {
+const longest = (text: string) => Math.max(...text.split(' ').map((word) => word.length))
+
+function Headline({ text, tone }: { text: string; tone?: Battle['outcome'] }) {
   return (
-    <h2 className="page-title" data-size="result">
+    <h2
+      className="page-title"
+      data-size="result"
+      data-tone={tone ?? undefined}
+      style={{ '--longest': longest(text) } as CSSProperties}
+    >
       <span className="sr-only">{text}</span>
       <span aria-hidden>
         {words(text).map(({ word, at }) => (
@@ -80,7 +91,7 @@ export function Results({ battle }: { battle: Battle }) {
       style={{ '--rounds': battle.completedRounds.length } as CSSProperties}
     >
       <div className="grid gap-3">
-        <Headline text={headline(battle)} />
+        <Headline text={headline(battle)} tone={battle.outcome} />
         <p className="lede">{reason(battle)}</p>
       </div>
       <ReadoutBridge items={readouts(battle, battle.myScore, battle.opponentScore)} />
@@ -90,7 +101,11 @@ export function Results({ battle }: { battle: Battle }) {
             {battle.completedRounds.map((round, i) => (
               <li key={round.number} className="round-result" style={stagger(i)}>
                 <span className="font-mono text-muted tabular">{round.number}</span>
-                <RoundSongs round={round} className="sm:grid-cols-2" />
+                <RoundSongs
+                  round={round}
+                  names={{ me: battle.me.username, opponent: opponentName(battle, 'Opponent') }}
+                  className="sm:grid-cols-2"
+                />
                 <ReadoutBridge
                   items={readouts(battle, round.myPoints, round.opponentPoints)}
                   size="sm"

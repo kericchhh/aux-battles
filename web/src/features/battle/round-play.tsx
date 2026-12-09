@@ -11,7 +11,6 @@ import { useAudio } from '@/hooks/use-audio'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 
 import { CountIn } from './count-in'
-import { Countdown } from './countdown'
 import { timeoutFeedback, type Feedback } from './feedback'
 import { GuessForm } from './guess-form'
 import { GuessMoment } from './guess-moment'
@@ -19,18 +18,13 @@ import { RoundReveal } from './round-reveal'
 import { useCountIn } from './use-count-in'
 import { usePlayOnCue } from './use-play-on-cue'
 
-type RoundPlayProps = { battle: Battle; receivedAt: number }
+type RoundPlayProps = { battle: Battle }
 
-export function RoundPlay({ battle, receivedAt }: RoundPlayProps) {
+export function RoundPlay({ battle }: RoundPlayProps) {
   if (!battle.round) return <Pending>Loading the next round…</Pending>
   return (
     <div className="grid items-start gap-5 lg:grid-cols-12">
-      <RoundCard
-        key={battle.round.id}
-        battle={battle}
-        round={battle.round}
-        receivedAt={receivedAt}
-      />
+      <RoundCard key={battle.round.id} battle={battle} round={battle.round} />
       <RoundReveal battle={battle} className="lg:col-span-5" />
     </div>
   )
@@ -53,7 +47,7 @@ function useRoundFeedback(battle: Battle, round: RoundView) {
   return { feedback: timedOut ? timeoutFeedback(round) : given, give }
 }
 
-function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: RoundView }) {
+function RoundCard({ battle, round }: RoundPlayProps & { round: RoundView }) {
   const { feedback, give } = useRoundFeedback(battle, round)
   const countIn = useCountIn(round)
   const audio = useAudio(
@@ -78,7 +72,6 @@ function RoundCard({ battle, round, receivedAt }: RoundPlayProps & { round: Roun
         label={`${round.myFinished ? 'Replay' : 'Listen to'} the ${stem} stem`}
         audio={audio}
       />
-      <RoundTimer battle={battle} round={round} receivedAt={receivedAt} />
       <GuessMoment feedback={feedback} />
       {round.myFinished ? (
         <RoundDone battle={battle} round={round} />
@@ -104,18 +97,6 @@ function RoundDesk({ round, playing, countIn, moment }: RoundDeskProps) {
       <Desk stage={stage} done={round.myFinished} motion={playing && !reduced ? 'live' : 'still'} />
       <CountIn number={round.number} count={countIn.count} />
     </div>
-  )
-}
-
-function RoundTimer({ battle, round, receivedAt }: RoundPlayProps & { round: RoundView }) {
-  if (!battle.guessSeconds || !round.stageEndsAt || round.myFinished) return null
-  return (
-    <Countdown
-      battle={battle}
-      endsAt={round.stageEndsAt}
-      seconds={battle.guessSeconds}
-      receivedAt={receivedAt}
-    />
   )
 }
 

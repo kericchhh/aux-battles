@@ -1,21 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 
 import { routes } from '@/router'
-import { axeViolations, json, mockFetch } from '@/test/render'
+import { axeViolations, json, mockFetch, renderRoutes } from '@/test/render'
 
 function renderGuest(path: string) {
   mockFetch(() => json({ message: 'not authenticated' }, 401))
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  )
+  return renderRoutes(routes, path)
 }
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name })

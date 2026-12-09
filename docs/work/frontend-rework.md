@@ -15,7 +15,8 @@ a slice changes state.
 | 4a | Battle structure: header, game bar, round desk, guess bar, results, error and not-found pages | Done, `ff831b8` |
 | 4b | Battle motion moments and Motion wiring | Done, `7483905` |
 | G | Guardrails: source checks, import boundaries, golangci-lint, title fuzzing, commit and agent hooks | Done, `f3d3e7f` |
-| 5 | Songs, upload, admin | Done |
+| 5 | Songs, upload, admin | Done, `e9d08d2` |
+| 6 | Polish: impeccable fixes (game bar, results, flat LEDs), then unslop and a branch-wide simplification review | In progress |
 
 After slice 5: an impeccable pass (critique, audit, polish), then the antislop
 core, ui, copywriting, human and layoutmobile skills, a final review and one

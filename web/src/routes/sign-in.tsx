@@ -8,7 +8,7 @@ export function SignIn() {
       <SignInForm />
       <p className="text-muted">
         New here?{' '}
-        <Link to="/register" className="link">
+        <Link to="/register" className="link inline-flex min-h-11 items-center">
           Create an account
         </Link>
       </p>

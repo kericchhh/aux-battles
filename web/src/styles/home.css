@@ -46,9 +46,6 @@
       grid-column: 1 / -1;
     }
   }
-  .lobby[data-paused] .led[data-pulse]::after {
-    animation-play-state: paused;
-  }
 
   .stats-panel {
     display: grid;

@@ -6,9 +6,6 @@
     &[data-power='off'] .desk {
       opacity: 0.55;
     }
-    &:is([data-power='on'], [data-moment='good']) .led::after {
-      animation: led-chase 400ms var(--ease-out) calc(var(--i, 0) * 90ms) backwards;
-    }
     &[data-power='on'] .meter {
       position: relative;
 
@@ -118,12 +115,18 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .moment[data-tone='good'] {
+      background: color-mix(in oklab, var(--color-green) 18%, transparent);
+      animation: edge-flash 820ms var(--ease-out);
+    }
+    .moment[data-tone='bad'] {
+      animation: edge-flash 420ms var(--ease-out);
+    }
     [data-moment],
     [data-moment] .facts > div,
     .rise-letter,
     .round-result > .bridge > div,
-    .feedback[data-tone],
-    .round-desk .led::after {
+    .feedback[data-tone] {
       animation: none;
     }
   }
@@ -133,15 +136,6 @@
   from {
     opacity: 0;
     scale: 2;
-  }
-}
-
-@keyframes led-chase {
-  from {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
   }
 }
 
@@ -192,6 +186,12 @@
 @keyframes edge-flash {
   from {
     opacity: 1;
+  }
+}
+
+@keyframes side-flash {
+  from {
+    color: var(--color-green);
   }
 }
 

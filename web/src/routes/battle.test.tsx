@@ -1,7 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { preferReducedMotion, renderBattle, renderBattlePage, requestBody } from '@/test/battle'
+import {
+  preferReducedMotion,
+  renderBattle,
+  renderBattleInApp,
+  renderBattlePage,
+  requestBody,
+} from '@/test/battle'
 import { battle, playedRound, songs } from '@/test/fixtures'
 import { axeViolations, json, mockApi } from '@/test/render'
 
@@ -126,16 +132,47 @@ describe('BattlePage', () => {
     expect(await screen.findByRole('heading', { level: 2, name: headline })).toBeInTheDocument()
   })
 
-  it('forfeits after confirmation', async () => {
-    const ended = battle({ status: 'FINISHED', outcome: 'LOSS', endReason: 'FORFEIT', round: null })
-    const { fetch } = renderBattle(battle(), { 'POST /battles/b1/forfeit': () => json(ended) })
+  it('replaces the app bar with a game bar during a round', async () => {
+    renderBattleInApp(battle({ myScore: 120, opponentScore: 45 }))
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Forfeit' }))
+    await screen.findByText('Round 1 of 2')
+    const bar = screen.getByRole('banner')
+    expect(bar).toHaveTextContent('Round 1 of 2')
+    expect(bar).toHaveTextContent(/ana\s*120/)
+    expect(bar).toHaveTextContent(/bea\s*45/)
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+  })
+
+  it('forfeits from the game bar menu after confirmation', async () => {
+    const ended = battle({ status: 'FINISHED', outcome: 'LOSS', endReason: 'FORFEIT', round: null })
+    const { fetch } = renderBattleInApp(battle(), {
+      'POST /battles/b1/forfeit': () => json(ended),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Battle menu' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Forfeit' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Forfeit this battle?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Forfeit' }))
 
     expect(await screen.findByRole('heading', { name: 'You lost' })).toBeInTheDocument()
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/forfeit'))).toBe(true)
+  })
+
+  it('sums up a one-round battle and names who picked each song', async () => {
+    renderBattle(
+      battle({
+        status: 'FINISHED',
+        outcome: 'WIN',
+        endReason: 'COMPLETED',
+        rounds: 1,
+        round: null,
+        completedRounds: [playedRound],
+      }),
+    )
+
+    expect(await screen.findByText('1 round played.')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Picked by bea\s*Second Wind/)
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Picked by ana\s*First Light/)
   })
 
   it('explains a missing battle', async () => {

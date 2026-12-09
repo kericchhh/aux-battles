@@ -22,8 +22,7 @@ export function Led({ tone }: { tone: Tone }) {
     <span
       className="led"
       data-tone={leds[tone]}
-      data-lit={tone === 'win' || tone === 'alarm' || undefined}
-      data-pulse={tone === 'live' || undefined}
+      data-lit={tone !== 'idle' || undefined}
       aria-hidden
     />
   )

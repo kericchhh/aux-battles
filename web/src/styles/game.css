@@ -1,29 +1,4 @@
 @layer components {
-  .scoreboard {
-    @apply grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 rounded-md px-5 py-4 sm:px-6;
-    background: var(--metal);
-    box-shadow: var(--shadow-module);
-  }
-  .score {
-    @apply grid min-w-0 gap-1 text-muted;
-
-    &[data-side='opponent'] {
-      @apply justify-items-end text-right;
-    }
-    &[data-leading] {
-      @apply text-ink;
-    }
-  }
-  .score-name {
-    @apply max-w-full truncate text-sm;
-  }
-  .score-value {
-    @apply font-mono text-4xl tabular sm:text-5xl;
-  }
-  .score-round {
-    @apply text-center text-sm text-muted;
-  }
-
   .round-desk {
     position: relative;
 
@@ -92,9 +67,127 @@
     }
   }
   .page-title[data-size='result'] {
-    font-size: clamp(26px, 11cqi, 104px);
+    font-size: min(clamp(64px, 25cqi, 104px), calc(125cqi / var(--longest, 4)));
     overflow-wrap: normal;
     hyphens: none;
+
+    &[data-tone='WIN'] {
+      color: var(--color-green);
+      text-shadow:
+        0 0.03em 0 var(--color-green-s1),
+        0 0.06em 0 var(--color-green-s2);
+    }
+    &[data-tone='LOSS'] {
+      color: var(--color-red);
+      text-shadow:
+        0 0.03em 0 var(--color-red-s1),
+        0 0.06em 0 var(--color-red-s2);
+    }
+  }
+  .bridge > [data-side='me'] dd {
+    color: var(--color-amber);
+  }
+  .bridge > [data-side='opponent'] dd {
+    color: var(--color-cyan);
+  }
+  html:has(.guess-bar) {
+    @media (width < 40rem) {
+      scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+  }
+  html:has(.gamebar) {
+    scroll-padding-top: 72px;
+  }
+
+  .gamebar {
+    container-name: gamebar;
+  }
+  .gamebar-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 60px;
+  }
+  .gamebar-match {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .gamebar-side {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+
+    &[data-side='opponent'] {
+      grid-column: 3;
+      flex-direction: row-reverse;
+    }
+  }
+  .gamebar-name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gamebar-score {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1;
+
+    [data-side='me'] > & {
+      color: var(--color-amber);
+    }
+    [data-side='opponent'] > & {
+      color: var(--color-cyan);
+    }
+  }
+  .gamebar-center {
+    display: grid;
+    grid-column: 2;
+    justify-items: center;
+    gap: 2px;
+    color: var(--color-muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    & .timer {
+      color: var(--color-ink);
+      font-size: 17px;
+    }
+    & .timer[data-urgent] {
+      color: var(--color-red);
+    }
+  }
+  html:has(.moment[data-tone='good']) .gamebar-side[data-side='me'] {
+    animation: side-flash 820ms var(--ease-out);
+  }
+  @container gamebar (max-width: 340px) {
+    .gamebar-match {
+      gap: 8px;
+    }
+    .gamebar-side {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+
+      &[data-side='opponent'] {
+        flex-direction: column;
+        align-items: flex-end;
+      }
+    }
+    .gamebar-name {
+      max-width: 100%;
+      font-size: 12px;
+    }
+    .gamebar-score {
+      font-size: 18px;
+    }
   }
   .bridge[data-cols='2'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -150,20 +243,6 @@
     }
     &[data-urgent] {
       @apply text-red;
-    }
-  }
-  .timer-track {
-    @apply h-1 overflow-hidden rounded-full bg-groove;
-  }
-  .timer-fill {
-    @apply block h-full origin-left bg-amber;
-    scale: var(--progress) 1;
-    transition:
-      scale 250ms linear,
-      background-color 200ms;
-
-    &[data-urgent] {
-      @apply bg-red;
     }
   }
 }

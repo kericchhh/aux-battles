@@ -37,15 +37,6 @@
       1% 50%
     );
     rotate: var(--tilt, -1deg);
-
-    &[data-kind='name'] {
-      font-size: 15px;
-      font-stretch: 100%;
-      font-weight: 600;
-      letter-spacing: 0;
-      text-transform: none;
-      white-space: normal;
-    }
   }
 
   .pips {

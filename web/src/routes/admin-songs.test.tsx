@@ -82,7 +82,9 @@ describe('AdminSongs', () => {
     expect(playKey('First Light')).toHaveAttribute('aria-pressed', 'false')
     expect(within(await row('Broken Tape')).queryByRole('button', { name: /^Play/ })).toBeNull()
     expect(within(processing).queryByRole('button', { name: /^Play/ })).toBeNull()
-    expect(within(processing).getByRole('button', { name: 'Delete Fresh Cut' })).toBeDisabled()
+    const remove = within(processing).getByRole('button', { name: 'Delete Fresh Cut' })
+    expect(remove).toBeDisabled()
+    expect(remove).toHaveAccessibleDescription('Can’t delete while processing.')
   })
 
   it('plays one song at a time', async () => {

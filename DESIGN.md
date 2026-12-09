@@ -420,7 +420,7 @@ Depth comes from hardware, not from blur:
 - **Menus and dialogs** float: `inset 0 1px 0 rgb(255 255 255 / 0.06), 0 2px 4px rgb(0 0 0 / 0.45), 0 24px 48px -16px rgb(0 0 0 / 0.85)`.
 - **Plates** (module headings) are engraved into the metal: `0 -1px 0 rgb(0 0 0 / 0.85), 0 1px 0 rgb(255 255 255 / 0.05)` as a text shadow.
 
-**Only light sources glow:** LEDs, lit latching keys, meter segments, the current-page underline, the master fader's cap line and the solo spotlight. A glow is the source's color as a zero-offset shadow; an LED uses 4px plus a 14px halo at 55%. This is a deliberate exception to the usual no-glow rule, because these are lights. Light may spill onto the panel right under its source: the spotlight beam, and the warm wash over the desk when the full mix plays. Panels, cards and text never glow on their own.
+**Only light sources glow:** lit latching keys, meter segments, the current-page underline, the master fader's cap line and the solo spotlight. Status LEDs are flat and do not glow. A glow is the source's color as a zero-offset shadow. This is a deliberate exception to the usual no-glow rule, because these are lights. Light may spill onto the panel right under its source: the spotlight beam, and the warm wash over the desk when the full mix plays. Panels, cards and text never glow on their own.
 
 The brushed metal finish is the only texture: no scanlines, no noise, no glass or backdrop blur, no gradient blobs.
 
@@ -456,7 +456,7 @@ Every control has a touch target of at least 44px.
 
 **Tape** (scribble strips) is off-white tape with dark condensed capitals and torn edges. It is used for channel names and short hardware labels only.
 
-**LEDs** are 8px lights. Off, the color is mixed 20% into black; on, it shows in full with its glow. Waiting states pulse every 1.8 seconds. An LED never carries meaning alone; a word or a number always sits next to it.
+**LEDs** are flat 8px dots. Off, the color is mixed 20% into black; on, it shows in full, with no halo. Nothing pulses or chases: a waiting state simply shows the lit color. An LED never carries meaning alone; a word or a number always sits next to it.
 
 **Rows** (battle and song lists) are inset `groove` rows: a status LED, a title of at most two lines, the score (amber for you, cyan for the opponent) and the status. Long titles wrap; they never push the score off screen.
 
@@ -478,7 +478,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 
 **The master fader** sets real playback volume through a Web Audio gain node. It is keyboard operable (a range input underneath) and remembered per device.
 
-**The game bar** shows your side in amber on the left, the opponent in cyan on the right, and the round and timer in the middle. The timer turns red for the last 10 seconds. Your side flashes green on a correct guess.
+**The game bar** is a 60px brushed-metal bar that replaces the app bar on a battle. It shows your name with your score in amber on the left, the opponent's score and name in cyan on the right, and the round ("Round 2 of 3") and timer in the middle. Before the battle starts the middle reads "Waiting" or "Pick songs", and after it ends it shows the result word; scores appear only while the battle is playing, since the results show them. The timer turns red for the last 10 seconds. Your side flashes green on a correct guess. A menu key on the right holds Back to battles, How to play and, while the battle can be forfeited, Forfeit. Below a 340px container each side stacks its name over its score.
 
 **The guess bar** holds the guess input, a submit key and a skip key. On phones it is pinned to the bottom of the screen, above the keyboard.
 
@@ -526,13 +526,13 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
   - Never ease-in on UI.
 - **Durations:** press 90ms; hover and color 150ms; LEDs 180ms; small state changes 200 to 250ms; the notice flash 600ms; sections power on over 800ms with a 90ms stagger; faders and the spotlight about 620ms; counters 760ms. Battle moments run 1 to 2 seconds, but the state they show is applied at once: input never waits for an animation.
 - **The authored moments:**
-  - Countdown: amber numerals 3, 2, 1, each scaling in over 760ms. Then the desk powers on: the lights chase, the meters sweep to the top and back, and the faders drive to their marks.
+  - Countdown: amber numerals 3, 2, 1, each scaling in over 760ms. Then the desk powers on: the meters sweep to the top and back, and the faders drive to their marks.
   - Stage change: the spotlight walks to the next channel, its fader springs up and the prize rolls down.
-  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, every solo light fires in turn, and the points fly into your score, which rolls.
+  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, and your side of the game bar flashes green as your score rolls.
   - Wrong guess: a red edge flash and a short shake (420ms), the word drops in, then the stage change.
   - Round reveal: the song card flips in around its vertical axis (950ms), then the title, the artist and both results rise into place.
   - Results: the headline rises letter by letter, the totals spin up on their counters and each round stands up as a pair of meters. The rematch key arrives last. No confetti.
-- **Reduced motion:** every moment keeps its colors and numbers and drops the movement. Counters jump to their final value, loops stop, and the 3D desk shows a still frame.
+- **Reduced motion:** every moment keeps its colors and numbers and drops the movement. The green sweep becomes a green wash and the red edge flash stays, both fading over their normal duration without movement. Counters jump to their final value, loops stop, and the 3D desk shows a still frame.
 - **Frame budget:** 60fps or better. In browser checks at 375px and 1280px, no frame takes over 50ms and at least 95% of frames land within one refresh.
 
 ## 3D desk
@@ -597,3 +597,8 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-09 | Upload previews the chosen clip from its start, on the local file, and refuses a clip that ends after the song | The admin hears the clip players will get before it is processed |
 | 2026-12-09 | Each ready song on Songs has its own Play key; one song plays at a time | Admins check a song without leaving the list |
 | 2026-12-09 | The Upload processing list is filled from the server, so songs still processing survive a reload | The list used to show only uploads from the current visit |
+| 2026-12-09 | Status LEDs are flat color, no halo, no pulse or chase | User preference: simpler, calmer status lights |
+| 2026-12-09 | The game bar shows scores only while the battle is playing; before it the middle reads "Waiting" or "Pick songs", after it the result word | The results page shows the final scores loudly, so the bar would repeat them |
+| 2026-12-09 | The way home from a battle is a "Back to battles" item in the game bar menu, not a logo link; cancelling a lobby stays a key in the waiting room and the menu's Forfeit appears only from lineup picking on | Keeps the bar to the two sides, the middle and one key |
+| 2026-12-09 | The result headline uses `display-result` but shrinks to fit its longest word (125cqi divided by the letter count), so "Cancelled" fits at 320px | 25cqi with a 64px floor overflows long words on small phones |
+| 2026-12-09 | A won result headline is green and a lost one red, each with its own shadow shades; a draw and a cancelled battle keep the default | One meaning per light: green for correct, red for wrong |

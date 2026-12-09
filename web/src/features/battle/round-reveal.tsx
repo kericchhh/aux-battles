@@ -1,6 +1,7 @@
 import { opponentName, type Battle } from '@/api/battles'
 import { RoundSongs } from '@/components/game/round-songs'
 import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 
 export function RoundReveal({ battle, className }: { battle: Battle; className?: string }) {
   const last = battle.completedRounds.at(-1)
@@ -24,9 +25,9 @@ export function RoundReveal({ battle, className }: { battle: Battle; className?:
       as="aside"
       title={`Round ${last.number} reveal`}
       data-moment="reveal"
-      className={className}
+      className={cn('max-lg:order-first', className)}
     >
-      <RoundSongs round={last}>
+      <RoundSongs round={last} names={{ me: battle.me.username, opponent }}>
         <div>
           <dt>Points</dt>
           <dd>

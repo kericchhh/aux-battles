@@ -1,12 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 
 import { battleKeys, type Battle } from '@/api/battles'
 import { useCountdown } from '@/hooks/use-countdown'
 import { countLabel } from '@/lib/format'
 import { Announce } from '@/components/live-message'
 
-type CountdownProps = { battle: Battle; endsAt: string; seconds: number; receivedAt: number }
+type CountdownProps = { battle: Battle; endsAt: string; receivedAt: number }
 
 const warningFor = (seconds: number) =>
   seconds > 0 && seconds <= 10 ? `${countLabel(seconds, 'second')} left.` : ''
@@ -35,36 +35,26 @@ function useRefreshWhenExpired(expired: boolean, battleId: string) {
   }, [expired, battleId, queryClient])
 }
 
-export function Countdown({ battle, endsAt, seconds: total, receivedAt }: CountdownProps) {
+export function Countdown({ battle, endsAt, receivedAt }: CountdownProps) {
   const remaining = useCountdown(endsAt, battle.serverTime, receivedAt) ?? 0
   const seconds = Math.ceil(remaining / 1000)
   const expired = remaining === 0
-  const urgent = seconds <= 5 || undefined
   const warning = useWarning(endsAt, seconds)
   useRefreshWhenExpired(expired, battle.id)
 
   return (
-    <div className="grid gap-2">
-      <div className="flex items-baseline justify-between">
-        <span className="label">Time left</span>
-        <span
-          role="timer"
-          aria-live="off"
-          className="timer"
-          data-numeric={!expired || undefined}
-          data-urgent={urgent}
-        >
-          {expired ? 'Time’s up' : `0:${String(seconds).padStart(2, '0')}`}
-        </span>
-      </div>
-      <div
-        className="timer-track"
-        style={{ '--progress': remaining / (total * 1000) } as CSSProperties}
-        aria-hidden
+    <>
+      <span
+        role="timer"
+        aria-live="off"
+        aria-label="Time left"
+        className="timer"
+        data-numeric={!expired || undefined}
+        data-urgent={seconds <= 10 || undefined}
       >
-        <span className="timer-fill" data-urgent={urgent} />
-      </div>
+        {expired ? 'Time’s up' : `0:${String(seconds).padStart(2, '0')}`}
+      </span>
       <Announce>{expired ? 'Time is up on this stem.' : warning}</Announce>
-    </div>
+    </>
   )
 }

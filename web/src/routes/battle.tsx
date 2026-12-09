@@ -5,25 +5,18 @@ import { Link, useParams } from 'react-router'
 import { meQuery } from '@/api/auth'
 import { battlesQuery, isActive, statsQuery, type Battle } from '@/api/battles'
 import { isApiError } from '@/api/client'
-import { countLabel } from '@/lib/format'
 import { ErrorText } from '@/components/error-text'
+import { PageMain } from '@/components/layout/app-shell'
 import { PageHeader } from '@/components/page-header'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
-import { ForfeitButton } from '@/features/battle/forfeit-button'
+import { GameBar } from '@/features/battle/game-bar'
 import { LineupPicker } from '@/features/battle/lineup-picker'
 import { Results } from '@/features/battle/results'
 import { RoundPlay } from '@/features/battle/round-play'
-import { Scoreboard } from '@/features/battle/scoreboard'
-import { StatusBadge } from '@/components/game/status-badge'
 import { WaitingRoom } from '@/features/battle/waiting-room'
 import { useLiveBattle } from '@/hooks/use-live-battle'
 import { Announce, LiveMessage } from '@/components/live-message'
-
-const describe = (battle: Battle) =>
-  `${countLabel(battle.rounds, 'round')}, ${
-    battle.guessSeconds ? `${battle.guessSeconds} seconds per stem` : 'no timer'
-  }`
 
 export function BattlePage() {
   const { battleId = '' } = useParams()
@@ -74,31 +67,21 @@ function BattleScreen({ battleId }: { battleId: string }) {
   useRefreshListsWhenEnded(battle.data ? !isActive(battle.data.status) : false)
   useRecheckSessionOn401(battle.error)
 
-  if (battle.isPending) return <PageLoader label="Loading battle" />
-  if (!battle.data) return <BattleMissing error={battle.error} />
-
-  const data = battle.data
   return (
-    <div className="grid gap-6">
-      <PageHeader
-        title={data.opponent ? 'Battle' : 'New battle'}
-        description={describe(data)}
-        badge={
-          <>
-            {data.opponent && (
-              <span className="tape" data-kind="name">
-                vs {data.opponent.username}
-              </span>
-            )}
-            <StatusBadge status={data.status} outcome={data.outcome} />
-          </>
-        }
-        action={isActive(data.status) && <ForfeitButton battle={data} />}
-      />
-      <LiveMessage kind="status">{refreshText(battle.error)}</LiveMessage>
-      {data.status === 'ONGOING' && <Scoreboard battle={data} />}
-      <BattleStage battle={data} receivedAt={battle.dataUpdatedAt} />
-    </div>
+    <>
+      <GameBar battle={battle.data} receivedAt={battle.dataUpdatedAt} />
+      <PageMain>
+        {battle.isPending && <PageLoader label="Loading battle" />}
+        {!battle.data && battle.error && <BattleMissing error={battle.error} />}
+        {battle.data && (
+          <div className="grid gap-6">
+            <h1 className="sr-only">Battle</h1>
+            <LiveMessage kind="status">{refreshText(battle.error)}</LiveMessage>
+            <BattleStage battle={battle.data} />
+          </div>
+        )}
+      </PageMain>
+    </>
   )
 }
 
@@ -126,7 +109,7 @@ function roundPhase(battle: Battle) {
   }
 }
 
-function BattleStage({ battle, receivedAt }: { battle: Battle; receivedAt: number }) {
+function BattleStage({ battle }: { battle: Battle }) {
   const phase = battlePhase(battle)
   const previous = useRef(phase.key)
   const region = useRef<HTMLElement>(null)
@@ -139,21 +122,21 @@ function BattleStage({ battle, receivedAt }: { battle: Battle; receivedAt: numbe
     previous.current = phase.key
   }, [phase.key])
   return (
-    <section ref={region} tabIndex={-1} aria-label={phase.label}>
+    <section ref={region} tabIndex={-1} aria-label={phase.label} className="outline-none">
       <Announce>{phase.label}</Announce>
-      <BattleBody battle={battle} receivedAt={receivedAt} />
+      <BattleBody battle={battle} />
     </section>
   )
 }
 
-function BattleBody({ battle, receivedAt }: { battle: Battle; receivedAt: number }) {
+function BattleBody({ battle }: { battle: Battle }) {
   switch (battle.status) {
     case 'PENDING':
       return <WaitingRoom battle={battle} />
     case 'SELECTING':
       return <LineupPicker battle={battle} />
     case 'ONGOING':
-      return <RoundPlay battle={battle} receivedAt={receivedAt} />
+      return <RoundPlay battle={battle} />
     default:
       return <Results battle={battle} />
   }

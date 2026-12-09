@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useId } from 'react'
 
 import { deleteSong, retrySong, songKeys, type AdminSong } from '@/api/songs'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -58,6 +59,8 @@ function SongState({ song }: { song: AdminSong }) {
 
 export function SongRow({ song, playing, onPlay, onNotice, onDeleted }: SongRowProps) {
   const { retry, remove } = useSongActions(song, onNotice, onDeleted)
+  const holdId = useId()
+  const processing = song.status === 'PROCESSING'
 
   return (
     <li className="song-entry">
@@ -84,11 +87,17 @@ export function SongRow({ song, playing, onPlay, onNotice, onDeleted }: SongRowP
           description="The song leaves the catalog and its audio is removed. Finished battles keep its title."
           confirm="Delete"
           cancel="Keep song"
-          disabled={remove.isPending || song.status === 'PROCESSING'}
+          disabled={remove.isPending || processing}
+          aria-describedby={processing ? holdId : undefined}
           onConfirm={() => remove.mutate()}
         >
           Delete <span className="sr-only">{song.title}</span>
         </ConfirmButton>
+        {processing && (
+          <span id={holdId} className="sr-only">
+            Can’t delete while processing.
+          </span>
+        )}
       </span>
       {song.processingError && <p className="song-error">{song.processingError}</p>}
     </li>
