@@ -1,4 +1,4 @@
-import { Flag } from 'lucide-react'
+import { X } from 'lucide-react'
 
 import type { Battle } from '@/api/battles'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -9,7 +9,7 @@ export function CancelLobbyButton({ battle }: { battle: Battle }) {
 
   return (
     <ConfirmButton {...cancelCopy} disabled={forfeit.isPending} onConfirm={() => forfeit.mutate()}>
-      <Flag aria-hidden />
+      <X aria-hidden />
       {cancelCopy.confirm}
     </ConfirmButton>
   )

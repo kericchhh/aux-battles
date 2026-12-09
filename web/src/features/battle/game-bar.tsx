@@ -1,5 +1,6 @@
 import type { Battle } from '@/api/battles'
 import { statusLabel } from '@/components/game/status-label'
+import { CountOf } from '@/components/count-of'
 import { RollingNumber } from '@/components/rolling-number'
 import { BattleMenu } from './battle-menu'
 import { Countdown } from './countdown'
@@ -9,7 +10,8 @@ type GameBarProps = { battle?: Battle; receivedAt: number }
 function centerText(battle: Battle) {
   if (battle.status === 'PENDING') return 'Waiting'
   if (battle.status === 'SELECTING') return 'Pick songs'
-  if (battle.status === 'ONGOING') return `Round ${battle.currentRound} of ${battle.rounds}`
+  if (battle.status === 'ONGOING')
+    return <CountOf label="Round" count={battle.currentRound} total={battle.rounds} />
   return statusLabel(battle.status, battle.outcome)
 }
 

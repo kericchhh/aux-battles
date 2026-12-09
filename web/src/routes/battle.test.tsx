@@ -135,7 +135,7 @@ describe('BattlePage', () => {
   it('replaces the app bar with a game bar during a round', async () => {
     renderBattleInApp(battle({ myScore: 120, opponentScore: 45 }))
 
-    await screen.findByText('Round 1 of 2')
+    await screen.findByRole('region', { name: 'Score' })
     const bar = screen.getByRole('banner')
     expect(bar).toHaveTextContent('Round 1 of 2')
     expect(bar).toHaveTextContent(/ana\s*120/)
@@ -170,7 +170,7 @@ describe('BattlePage', () => {
       }),
     )
 
-    expect(await screen.findByText('1 round played.')).toBeInTheDocument()
+    expect(await screen.findByText('1 round played')).toBeInTheDocument()
     expect(screen.getByRole('listitem')).toHaveTextContent(/Picked by bea\s*Second Wind/)
     expect(screen.getByRole('listitem')).toHaveTextContent(/Picked by ana\s*First Light/)
   })

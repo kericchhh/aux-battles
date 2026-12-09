@@ -41,9 +41,10 @@
       color: var(--key-text-hover);
     }
     & svg {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       flex-shrink: 0;
+      stroke-width: 1.75;
       transition: translate 200ms var(--ease-out);
     }
     &[data-nudge]:hover svg {
@@ -227,7 +228,7 @@
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
-    gap: 10px;
+    gap: 12px;
 
     & .latch-face {
       min-height: 50px;
@@ -237,7 +238,7 @@
     }
   }
   .tab-panel {
-    margin-top: 22px;
+    margin-top: 20px;
 
     &[data-state='active'] {
       animation: var(--animate-rise);
@@ -301,7 +302,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
   .stepper-input {
     height: 56px;
@@ -324,7 +325,7 @@
     display: flex;
     grid-column: 1 / -1;
     justify-content: center;
-    gap: 10px;
+    gap: 12px;
     padding-top: 4px;
   }
 
@@ -382,7 +383,7 @@
     box-shadow: var(--shadow-module);
   }
   .card {
-    gap: 18px;
+    gap: 20px;
     padding: 24px 22px;
   }
   .card-pop {
@@ -459,7 +460,7 @@
   }
   .confirm-title {
     font-size: 20px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.25;
     overflow-wrap: anywhere;
   }

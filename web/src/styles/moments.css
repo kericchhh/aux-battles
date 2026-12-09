@@ -41,7 +41,9 @@
     font-family: var(--font-mono);
     font-size: 96px;
     line-height: 1;
-    text-shadow: 0 0 24px var(--color-amber);
+    text-shadow:
+      0 0.03em 0 var(--color-amber-s1),
+      0 0.06em 0 var(--color-amber-s2);
     pointer-events: none;
     animation: count-in var(--tick) var(--ease-out) both;
   }

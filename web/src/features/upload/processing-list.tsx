@@ -31,7 +31,7 @@ export function ProcessingList({ uploads, className }: ProcessingListProps) {
   return (
     <Card title="Processing" className={className}>
       {server.isError && <ErrorText>Songs already processing could not be loaded.</ErrorText>}
-      {empty && <p className="text-muted">Nothing processing.</p>}
+      {empty && <p className="text-muted">Nothing processing</p>}
       {!empty && (
         <ul className="rows">
           {uploads.map((id) => (

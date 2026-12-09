@@ -6,6 +6,7 @@ import { AudioPlayer } from '@/components/audio-player'
 import { Desk } from '@/components/desk/desk'
 import { stageOf, stages } from '@/components/game/stages'
 import { Pending } from '@/components/pending'
+import { CountOf } from '@/components/count-of'
 import { Card } from '@/components/ui/card'
 import { useAudio } from '@/hooks/use-audio'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -62,7 +63,11 @@ function RoundCard({ battle, round }: RoundPlayProps & { round: RoundView }) {
       title={`Round ${round.number}`}
       action={
         <p className="text-muted">
-          {round.myFinished ? 'Done' : `Guess ${round.myAttempts + 1} of 4`}
+          {round.myFinished ? (
+            'Done'
+          ) : (
+            <CountOf label="Guess" count={round.myAttempts + 1} total={4} />
+          )}
         </p>
       }
       className="lg:col-span-7"

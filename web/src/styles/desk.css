@@ -175,6 +175,11 @@
       0 0.15em 0.4em rgb(0 0 0 / 0.7);
     text-transform: uppercase;
   }
+  @container auth (max-width: 759px) {
+    .desk-line {
+      font-size: clamp(26px, 5cqi, 40px);
+    }
+  }
 
   .desk {
     --fader-h: 170px;

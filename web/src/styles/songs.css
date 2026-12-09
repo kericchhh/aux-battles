@@ -133,7 +133,7 @@
     white-space: nowrap;
 
     & .roll-digits {
-      color: var(--color-amber);
+      color: var(--color-ink);
       font-size: 17px;
       font-weight: 600;
     }

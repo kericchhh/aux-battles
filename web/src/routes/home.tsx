@@ -37,7 +37,7 @@ export function Home() {
     <div className="lobby" data-paused={pause.paused || undefined}>
       <PageHeader
         title="Play"
-        description="Name your opponent’s song from as few stems as you can."
+        description="Name your opponent’s song from as few stems as you can"
         action={<PauseKey pause={pause} />}
       />
       <div className="lobby-grid">

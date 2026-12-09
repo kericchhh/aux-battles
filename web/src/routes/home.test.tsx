@@ -160,8 +160,9 @@ describe('Home', () => {
     expect(await screen.findByText('Could not load your stats.')).toBeInTheDocument()
   })
 
-  it('splits ongoing battles from finished ones and shows the invite code', async () => {
-    homeApi([summary, waiting, finished])
+  it('splits ongoing battles from the five latest finished ones', async () => {
+    const history = Array.from({ length: 6 }, (_, i) => ({ ...finished, id: `f${i}` }))
+    homeApi([summary, waiting, ...history])
     renderRoute(<Home />)
 
     const ongoing = await screen.findByRole('region', { name: 'Ongoing' })
@@ -171,7 +172,7 @@ describe('Home', () => {
     )
     expect(
       within(screen.getByRole('region', { name: 'Finished' })).getAllByRole('link'),
-    ).toHaveLength(1)
+    ).toHaveLength(5)
   })
 
   it('lists battles with their progress', async () => {

@@ -86,7 +86,7 @@ const row = async (title: string) => (await screen.findByText(title)).closest('l
 describe('Upload', () => {
   it('has no detectable accessibility violations', async () => {
     const { container } = setup()
-    await screen.findByText('Nothing processing.')
+    await screen.findByText('Nothing processing')
     expect(await axeViolations(container)).toEqual([])
   })
 
@@ -104,7 +104,7 @@ describe('Upload', () => {
     const { fetch, server } = await uploadFirstLight()
 
     expect(await row('First Light')).toHaveTextContent('Processing')
-    expect(screen.queryByText('Nothing processing.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing processing')).not.toBeInTheDocument()
     expect(Object.fromEntries(posted(fetch)!)).toEqual({
       song: expect.objectContaining({ name: 'first.mp3' }),
       title: 'First Light',

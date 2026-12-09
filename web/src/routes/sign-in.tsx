@@ -4,7 +4,7 @@ import { SignInForm } from '@/features/auth/sign-in-form'
 
 export function SignIn() {
   return (
-    <AuthPanel title="Sign in" description="Welcome back to aux/battles.">
+    <AuthPanel title="Sign in" description="Sign in to host or join a battle">
       <SignInForm />
       <p className="text-muted">
         New here?{' '}

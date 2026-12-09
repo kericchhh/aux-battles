@@ -86,7 +86,7 @@ function BattleScreen({ battleId }: { battleId: string }) {
 }
 
 function battlePhase(battle: Battle) {
-  if (battle.status === 'PENDING') return { key: 'waiting', label: 'Waiting for an opponent.' }
+  if (battle.status === 'PENDING') return { key: 'waiting', label: 'Waiting for an opponent' }
   if (battle.status === 'SELECTING') return selectingPhase(battle)
   if (battle.status !== 'ONGOING')
     return { key: battle.status, label: 'Battle ended. Results are ready.' }
@@ -96,7 +96,7 @@ function battlePhase(battle: Battle) {
 function selectingPhase(battle: Battle) {
   return battle.myLineupLocked
     ? { key: 'locked', label: 'Lineup locked. Waiting for the first round.' }
-    : { key: 'picking', label: 'Pick your song lineup.' }
+    : { key: 'picking', label: 'Pick your song lineup' }
 }
 
 function roundPhase(battle: Battle) {

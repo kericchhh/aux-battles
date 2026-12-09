@@ -393,9 +393,9 @@ Set width with `font-stretch`; the Fontsource face maps it to the `wdth` axis.
 
 **Display type** is for five words or fewer: a page title, a stage, a result, a moment. Never song titles or sentences. It sits on the same two hard shadows as a key, in the shades of its tone: `-s1` at 0.03em and `-s2` at 0.06em below the glyphs. Display sizes use container units clamped by the token, so a title fills the component it sits in, not the viewport.
 
-**Case:** all copy is sentence case in the source. Display type, legends, plates, tape, navigation and wide keys are uppercased in CSS, so screen readers and copied text get normal case.
+**Case:** all copy is sentence case in the source. Display type, legends, plates, tape, navigation and wide keys are uppercased in CSS, so screen readers and copied text get normal case. Usernames keep their own case and spacing, even inside a legend. One-line ledes, captions and status lines have no final full stop; errors and multi-sentence text keep theirs.
 
-**Values** always use Chivo Mono with tabular figures and roll on a tape counter when they change (see Components).
+**Values** always use Chivo Mono with tabular figures and roll on a tape counter when they change (see Components). Counts inside a sentence, such as "Round 2 of 3" or "Guess 1 of 4", set only their figures in mono.
 
 No pixel, dot-matrix or segment-display fonts anywhere, including the timer and the counters.
 
@@ -602,3 +602,5 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-09 | The way home from a battle is a "Back to battles" item in the game bar menu, not a logo link; cancelling a lobby stays a key in the waiting room and the menu's Forfeit appears only from lineup picking on | Keeps the bar to the two sides, the middle and one key |
 | 2026-12-09 | The result headline uses `display-result` but shrinks to fit its longest word (125cqi divided by the letter count), so "Cancelled" fits at 320px | 25cqi with a 64px floor overflows long words on small phones |
 | 2026-12-09 | A won result headline is green and a lost one red, each with its own shadow shades; a draw and a cancelled battle keep the default | One meaning per light: green for correct, red for wrong |
+| 2026-12-09 | Below a 760px auth container the sign-in desk line drops to the `display-card` size | On phones the desk line was louder than the "Sign in" heading |
+| 2026-12-09 | Figures in counts like "Round 2 of 3" are mono, and usernames in legends keep their case | Numbers read as values everywhere; names are not hardware labels |

@@ -29,7 +29,7 @@ function reason(battle: Battle) {
       ? `${opponent} stopped playing, so you win.`
       : 'You were inactive for too long.'
   }
-  return battle.rounds === 1 ? '1 round played.' : `All ${battle.rounds} rounds played.`
+  return battle.rounds === 1 ? '1 round played' : `All ${battle.rounds} rounds played`
 }
 
 function readouts(battle: Battle, mine: number, theirs: number) {

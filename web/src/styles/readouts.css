@@ -7,6 +7,11 @@
     line-height: 1;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+
+    &[data-name] {
+      letter-spacing: 0;
+      text-transform: none;
+    }
   }
 
   .tape {
@@ -54,7 +59,6 @@
     }
     & i[data-state='now'] {
       background: var(--color-amber);
-      box-shadow: 0 0 6px var(--color-amber);
     }
   }
 

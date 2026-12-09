@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { BattleSummary } from '@/api/battles'
 import { statusLabel } from '@/components/game/status-label'
 import { ScoreLine } from '@/components/score-line'
+import { CountOf } from '@/components/count-of'
 import { countLabel } from '@/lib/format'
 import { stepState } from '@/lib/step-state'
 
@@ -29,7 +30,7 @@ function Detail({ battle }: { battle: BattleSummary }) {
   if (battle.status === 'ONGOING') {
     return (
       <>
-        Round {battle.currentRound} of {battle.rounds}
+        <CountOf label="Round" count={battle.currentRound} total={battle.rounds} />
         <span className="pips" aria-hidden>
           {Array.from({ length: battle.rounds }, (_, i) => (
             <i key={`round-${i + 1}`} data-state={stepState(i + 1, battle.currentRound)} />

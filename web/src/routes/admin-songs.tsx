@@ -25,7 +25,7 @@ function SongsHeader() {
   return (
     <PageHeader
       title="Songs"
-      description="Fix song details, retry failed uploads and remove songs from the catalog."
+      description="Fix song details, retry failed uploads and remove songs from the catalog"
       action={
         <Button asChild>
           <Link to="/upload">
@@ -74,7 +74,7 @@ export function AdminSongs() {
           search={search}
           error="Could not load songs."
           emptyText={
-            search.query || status ? 'No songs match.' : 'No songs yet. Upload one to get started.'
+            search.query || status ? 'No songs match' : 'No songs yet. Upload one to get started.'
           }
         >
           <SongList

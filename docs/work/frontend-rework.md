@@ -18,9 +18,9 @@ a slice changes state.
 | 5 | Songs, upload, admin | Done, `e9d08d2` |
 | 6 | Polish: impeccable fixes (game bar, results, flat LEDs), then unslop and a branch-wide simplification review | In progress |
 
-After slice 5: an impeccable pass (critique, audit, polish), then the antislop
-core, ui, copywriting, human and layoutmobile skills, a final review and one
-pull request. Slices are approved one at a time.
+Slice 6: an impeccable pass (critique, audit, fixes), then an unslop pass in
+polish mode with DESIGN.md as the direction, a branch-wide simplification
+review and one pull request. Slices are approved one at a time.
 
 ## Known issues for later slices
 

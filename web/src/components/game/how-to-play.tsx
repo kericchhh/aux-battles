@@ -20,7 +20,7 @@ function HowToPlayBody() {
     <>
       <div className="flex items-start justify-between gap-2">
         <DialogDescription>
-          Name your opponent’s song from as few stems as you can.
+          Name your opponent’s song from as few stems as you can
         </DialogDescription>
         <PauseKey pause={pause} />
       </div>
