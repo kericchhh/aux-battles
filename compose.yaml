@@ -187,7 +187,7 @@ services:
       - ./observability/grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
 
   loki:
-    image: grafana/loki:3.7.10
+    image: grafana/loki:3.7.11
     restart: unless-stopped
     profiles: [observability]
     command: -config.file=/etc/loki/config.yml
