@@ -5,15 +5,18 @@ import { Link } from 'react-router'
 import { adminSongsQuery, type SongFilter } from '@/api/songs'
 import { LiveMessage } from '@/components/live-message'
 import { PageHeader } from '@/components/page-header'
+import { RollingNumber } from '@/components/rolling-number'
 import { SongResults, SongSearchField } from '@/components/song-results'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/segmented'
-import { SongRow, type Notice } from '@/features/admin/song-row'
-import { useSongSearch } from '@/hooks/use-song-search'
+import { SongList } from '@/features/admin/song-list'
+import type { Notice } from '@/features/admin/song-row'
+import { useSongSearch, type SongSearch } from '@/hooks/use-song-search'
 
 const filters = [
   { value: '', label: 'All' },
+  { value: 'PROCESSING', label: 'Processing' },
   { value: 'READY', label: 'Ready' },
   { value: 'FAILED', label: 'Failed' },
 ] as const satisfies readonly { value: SongFilter; label: string }[]
@@ -35,6 +38,15 @@ function SongsHeader() {
   )
 }
 
+function SongCount({ search }: { search: SongSearch }) {
+  if (!search.songs.isSuccess) return null
+  return (
+    <p className="song-count" aria-hidden>
+      <RollingNumber value={search.list.length} /> shown
+    </p>
+  )
+}
+
 export function AdminSongs() {
   const [status, setStatus] = useState<SongFilter>('')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -44,7 +56,7 @@ export function AdminSongs() {
   return (
     <div className="grid gap-8">
       <SongsHeader />
-      <Card title="All songs">
+      <Card title="All songs" action={<SongCount search={search} />}>
         <div className="grid gap-5 md:grid-cols-2">
           <SongSearchField ref={searchField} search={search} />
           <Segmented
@@ -65,16 +77,11 @@ export function AdminSongs() {
             search.query || status ? 'No songs match.' : 'No songs yet. Upload one to get started.'
           }
         >
-          <ul className="grid gap-2">
-            {search.list.map((song) => (
-              <SongRow
-                key={song.id}
-                song={song}
-                onNotice={setNotice}
-                onDeleted={() => searchField.current?.focus()}
-              />
-            ))}
-          </ul>
+          <SongList
+            songs={search.list}
+            onNotice={setNotice}
+            onDeleted={() => searchField.current?.focus()}
+          />
         </SongResults>
       </Card>
     </div>

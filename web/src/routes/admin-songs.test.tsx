@@ -16,7 +16,12 @@ const song = (id: string, title: string, status: AdminSong['status']): AdminSong
   createdAt: '2026-12-01T10:00:00Z',
 })
 
-const songs = [song('ready', 'First Light', 'READY'), song('failed', 'Broken Tape', 'FAILED')]
+const songs = [
+  song('ready', 'First Light', 'READY'),
+  song('failed', 'Broken Tape', 'FAILED'),
+  song('second', 'Second Wind', 'READY'),
+  song('fresh', 'Fresh Cut', 'PROCESSING'),
+]
 
 function setup(overrides: Parameters<typeof mockApi>[0] = {}) {
   const fetch = mockApi({
@@ -29,6 +34,8 @@ function setup(overrides: Parameters<typeof mockApi>[0] = {}) {
 
 const row = async (title: string) => (await screen.findAllByText(title))[0]!.closest('li')!
 
+const playKey = (title: string) => screen.getByRole('button', { name: `Play ${title}` })
+
 describe('AdminSongs', () => {
   it('has no detectable accessibility violations', async () => {
     const { container } = setup()
@@ -36,17 +43,64 @@ describe('AdminSongs', () => {
     expect(await axeViolations(container)).toEqual([])
   })
 
-  it('shows failure details and filters by status', async () => {
-    const { fetch } = setup()
+  it('shows failure details', async () => {
+    setup()
     const failed = await row('Broken Tape')
 
     expect(within(failed).getByText('Song processing failed.')).toBeVisible()
     expect(failed).toHaveTextContent('after 3 attempts')
     expect(screen.queryByRole('button', { name: 'Retry First Light' })).toBeNull()
+  })
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Failed' }))
+  it('asks the server for processing songs only', async () => {
+    const { fetch } = setup()
+    await row('First Light')
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Processing' }))
+
+    expect(screen.getByRole('radio', { name: 'Processing' })).toBeChecked()
     await waitFor(() =>
-      expect(fetch.mock.calls.some(([url]) => String(url).includes('status=FAILED'))).toBe(true),
+      expect(fetch.mock.calls.some(([url]) => String(url).includes('status=PROCESSING'))).toBe(
+        true,
+      ),
+    )
+  })
+
+  it("shows each song's genre and the day it was added", async () => {
+    setup()
+
+    const ready = await row('First Light')
+
+    expect(within(ready).getByText('Pop')).toBeVisible()
+    expect(within(ready).getByText('1 Dec 2026')).toBeVisible()
+  })
+
+  it('offers play only on ready songs and holds delete while processing', async () => {
+    setup()
+    const processing = await row('Fresh Cut')
+
+    expect(playKey('First Light')).toHaveAttribute('aria-pressed', 'false')
+    expect(within(await row('Broken Tape')).queryByRole('button', { name: /^Play/ })).toBeNull()
+    expect(within(processing).queryByRole('button', { name: /^Play/ })).toBeNull()
+    expect(within(processing).getByRole('button', { name: 'Delete Fresh Cut' })).toBeDisabled()
+  })
+
+  it('plays one song at a time', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+    setup()
+    await row('First Light')
+
+    await userEvent.click(playKey('First Light'))
+    expect(playKey('First Light')).toHaveAttribute('aria-pressed', 'true')
+    expect((play.mock.contexts.at(-1) as HTMLMediaElement).src).toMatch(
+      /\/api\/songs\/ready\/audio\/full$/,
+    )
+
+    await userEvent.click(playKey('Second Wind'))
+    expect(playKey('Second Wind')).toHaveAttribute('aria-pressed', 'true')
+    expect(playKey('First Light')).toHaveAttribute('aria-pressed', 'false')
+    expect((play.mock.contexts.at(-1) as HTMLMediaElement).src).toMatch(
+      /\/api\/songs\/second\/audio\/full$/,
     )
   })
 

@@ -14,8 +14,8 @@ a slice changes state.
 | 3 | Home, plus the whole-frontend de-duplication and the strict `pnpm check` gate | Done, `c2f3225` |
 | 4a | Battle structure: header, game bar, round desk, guess bar, results, error and not-found pages | Done, `ff831b8` |
 | 4b | Battle motion moments and Motion wiring | Done, `7483905` |
-| G | Guardrails: source checks, import boundaries, golangci-lint, title fuzzing, commit and agent hooks | Done |
-| 5 | Songs, upload, admin | Not started |
+| G | Guardrails: source checks, import boundaries, golangci-lint, title fuzzing, commit and agent hooks | Done, `f3d3e7f` |
+| 5 | Songs, upload, admin | Done |
 
 After slice 5: an impeccable pass (critique, audit, polish), then the antislop
 core, ui, copywriting, human and layoutmobile skills, a final review and one

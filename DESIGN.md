@@ -460,6 +460,12 @@ Every control has a touch target of at least 44px.
 
 **Rows** (battle and song lists) are inset `groove` rows: a status LED, a title of at most two lines, the score (amber for you, cyan for the opponent) and the status. Long titles wrap; they never push the score off screen.
 
+**The song table** (admin Songs) uses the same inset `groove` rows. On wide screens the columns are title and artist, genre, the date added in mono, status (LED and word, plus the attempt count when failed) and actions, under a plain header row; a failed song's error spans the row beneath. On phones each song is a stacked block in the same order.
+
+**The file well** is an inset `groove` drop area with a dashed `edge` border that holds the real file input, so keyboard and screen readers still use it. Drag-over turns the border `amber`; an invalid file turns it `red` with the field's error line. A chosen file shows its name on tape, its size and length in mono, and a "Change file" key.
+
+**The clip window** is a bar over the track length with the 12-second clip dimmed amber while idle and fully lit while playing, a Play clip transport key and a mono readout such as `0:42–0:54 of 3:31`. The preview plays from the clip start and stops by itself at the end of the clip.
+
 **The desk** has four channel strips: Drums, Bass, Melody and Master. Each has a tape name, its points on a counter, a solo LED with a legend, a fader and an L/R meter. Strip states:
 - next: dark, fader down;
 - now: amber points, solo LED lit, fader up and the spotlight on it;
@@ -588,3 +594,6 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-08 | The round desk's master legend reads "Full mix" instead of "Mix", although the stage list calls the fourth stage "Full" | "Full mix" names the master strip clearly for screen readers in the round |
 | 2026-12-08 | A correct guess has no points flying into your score; the game-bar scores roll on their counters when they change | The battle score only updates when both players finish a round, so the flight landed on an unchanged score |
 | 2026-12-08 | The prize does not roll down on a stage change; the spotlight and the fader carry the change | The desk shows a fixed points ladder, so there is no prize counter to roll |
+| 2026-12-09 | Upload previews the chosen clip from its start, on the local file, and refuses a clip that ends after the song | The admin hears the clip players will get before it is processed |
+| 2026-12-09 | Each ready song on Songs has its own Play key; one song plays at a time | Admins check a song without leaving the list |
+| 2026-12-09 | The Upload processing list is filled from the server, so songs still processing survive a reload | The list used to show only uploads from the current visit |

@@ -81,7 +81,7 @@ it('does not reload unchanged audio when autoplay changes and releases downloads
 it('stops the previous preview and reports audio errors', () => {
   TestAudio.instances = []
   vi.stubGlobal('Audio', TestAudio)
-  const { result } = renderHook(() => useAudioPreview((id) => `/songs/${id}`))
+  const { result } = renderHook(() => useAudioPreview((id) => `/songs/${id}`, ['first', 'second']))
   act(() => result.current.toggle('first'))
   const first = TestAudio.instances[0]!
   act(() => result.current.toggle('second'))
@@ -98,6 +98,19 @@ it('stops the previous preview and reports audio errors', () => {
   expect(TestAudio.instances).toHaveLength(3)
   expect(TestAudio.instances[2]!.play).toHaveBeenCalledOnce()
   expect(result.current.failed).toBeNull()
+})
+
+it('stops a preview whose song leaves the list', () => {
+  TestAudio.instances = []
+  vi.stubGlobal('Audio', TestAudio)
+  const { result, rerender } = renderHook(
+    ({ ids }) => useAudioPreview((id) => `/songs/${id}`, ids),
+    { initialProps: { ids: ['first'] } },
+  )
+  act(() => result.current.toggle('first'))
+  rerender({ ids: [] })
+  expect(result.current.playing).toBeNull()
+  expect(TestAudio.instances[0]!.pause).toHaveBeenCalled()
 })
 
 it('uses the server clock and cancels countdown/debounce timers on unmount', async () => {

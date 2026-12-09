@@ -1,55 +1,79 @@
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod/mini'
+import { useController, useForm, useWatch } from 'react-hook-form'
 
 import { uploadSong } from '@/api/songs'
-import { Field } from '@/components/field'
 import { FormFooter } from '@/components/form-footer'
 import { SongDetailFields } from '@/components/song-detail-fields'
-import { songDetailsSchema } from '@/lib/song-details'
 import { Card } from '@/components/ui/card'
+import { useAudio } from '@/hooks/use-audio'
+import { useObjectUrl } from '@/hooks/use-object-url'
+import { ClipPreview, ClipStartField } from './clip-preview'
+import { FileWell } from './file-well'
+import {
+  clipOverruns,
+  clipSeconds,
+  clipStart,
+  uploadBody,
+  uploadSchema,
+  type UploadValues,
+} from './upload-schema'
+import { useClipPreview } from './use-clip-preview'
 
-const schema = z.extend(songDetailsSchema, {
-  song: z.custom<FileList>().check(
-    z.refine((files) => Boolean(files?.[0]?.size), 'Choose an MP3 file'),
-    z.refine(
-      (files) => !files?.[0] || files[0].size <= 30 * 1024 * 1024,
-      'The file must be 30 MB or smaller',
-    ),
-  ),
-  clipStartSeconds: z.string().check(
-    z.trim(),
-    z.refine(
-      (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0,
-      'Enter a start time of 0 or more seconds',
-    ),
-  ),
-})
-
-function uploadBody(values: z.output<typeof schema>) {
-  const body = new FormData()
-  const [song] = values.song
-  if (song) body.set('song', song)
-  for (const name of ['title', 'artist', 'genre', 'clipStartSeconds'] as const)
-    body.set(name, values[name])
-  return body
-}
+type Form = ReturnType<typeof useUploadForm>['form']
 
 function useUploadForm(onUploaded: (id: string) => void) {
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { clipStartSeconds: '0' } })
+  const form = useForm({
+    resolver: zodResolver(uploadSchema),
+    defaultValues: { clipStartSeconds: '0' },
+  })
   const upload = useMutation({ mutationFn: uploadSong })
-  function submit(values: z.output<typeof schema>) {
+  function send(values: UploadValues, done: () => void) {
     if (upload.isPending) return
     upload.mutate(uploadBody(values), {
       onSuccess: (song) => {
         form.reset()
+        done()
         onUploaded(song.id)
       },
     })
   }
 
-  return { form, upload, submit }
+  return { form, upload, send }
+}
+
+function useSongFile(form: Form) {
+  const { field } = useController({ control: form.control, name: 'song' })
+  const file = field.value
+  const local = useObjectUrl()
+  const audio = useAudio(local.urlFor(file))
+  const choose = (next: File | undefined) => {
+    local.open(next)
+    form.setValue('song', next, { shouldValidate: form.formState.isSubmitted })
+    if (!form.formState.isSubmitted) form.clearErrors('song')
+  }
+  const refuse = () => {
+    local.open(undefined)
+    form.setValue('song', undefined)
+    form.setError('song', { message: 'Choose one MP3 file' })
+  }
+
+  return { file, audio, choose, refuse, inputRef: field.ref, clear: () => local.open(undefined) }
+}
+
+function useClip(form: Form, audio: ReturnType<typeof useAudio>) {
+  const start = clipStart(useWatch({ control: form.control, name: 'clipStartSeconds' }))
+  const preview = useClipPreview(audio, start)
+  const field = form.register('clipStartSeconds', {
+    onChange: (event: { target: { value: string } }) => preview.restart(event.target.value),
+  })
+  const fits = (values: UploadValues) => {
+    if (!clipOverruns(Number(values.clipStartSeconds), audio.duration)) return true
+    form.setError('clipStartSeconds', { message: 'The clip must end before the song does' })
+    return false
+  }
+
+  return { start, preview, field, fits }
 }
 
 export function UploadForm({
@@ -59,33 +83,37 @@ export function UploadForm({
   className?: string
   onUploaded: (id: string) => void
 }) {
-  const { form, upload, submit } = useUploadForm(onUploaded)
+  const { form, upload, send } = useUploadForm(onUploaded)
   const errors = form.formState.errors
+  const song = useSongFile(form)
+  const clip = useClip(form, song.audio)
 
   return (
     <Card title="Song details" className={className}>
-      <form noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-5">
-        <Field
-          label="MP3 file"
-          {...form.register('song')}
-          type="file"
-          accept="audio/mpeg,.mp3"
-          hint="Up to 30 MB, with at least 12 seconds after the clip start."
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((values) => clip.fits(values) && send(values, song.clear))}
+        className="grid gap-5"
+      >
+        <FileWell
+          file={song.file}
+          length={song.audio.duration}
+          hint={`Up to 30 MB, with at least ${clipSeconds} seconds after the clip start.`}
           error={errors.song?.message}
+          onChoose={song.choose}
+          onRefuse={song.refuse}
+          inputRef={song.inputRef}
         />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <SongDetailFields register={form.register} errors={errors} />
-          <Field
-            label="Clip start (seconds)"
-            {...form.register('clipStartSeconds')}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            className="font-mono"
-            error={errors.clipStartSeconds?.message}
+        <SongDetailFields register={form.register} errors={errors} />
+        <ClipStartField field={clip.field} error={errors.clipStartSeconds?.message} />
+        {song.file && clip.start !== null && song.audio.duration > 0 && (
+          <ClipPreview
+            start={clip.start}
+            duration={song.audio.duration}
+            playing={clip.preview.playing}
+            onToggle={clip.preview.toggle}
           />
-        </div>
+        )}
         <FormFooter
           error={upload.error?.message}
           pending={upload.isPending}

@@ -19,7 +19,10 @@ type CatalogProps = {
 
 export function Catalog({ rounds, picked, full, onAdd }: CatalogProps) {
   const search = useSongSearch(songsQuery)
-  const preview = useAudioPreview(songPreviewUrl)
+  const preview = useAudioPreview(
+    songPreviewUrl,
+    search.list.map((song) => song.id),
+  )
   const pickedIds = new Set(picked.map((song) => song.id))
 
   return (
