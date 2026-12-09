@@ -92,24 +92,39 @@ func (g *Generator) fields(t reflect.Type) (string, error) {
 }
 
 func (g *Generator) tsType(t reflect.Type) (string, error) {
-	if ts, ok := g.overrides[t]; ok {
+	if ts, ok := g.registeredType(t); ok {
 		return ts, nil
-	}
-	if name, ok := g.names[t]; ok {
-		return name, nil
 	}
 	switch t.Kind() {
 	case reflect.Pointer:
 		inner, err := g.tsType(t.Elem())
 		return inner + " | null", err
 	case reflect.Slice:
-		inner, err := g.tsType(t.Elem())
-		if strings.Contains(inner, " | ") {
-			inner = "(" + inner + ")"
-		}
-		return inner + "[]", err
+		return g.tsArray(t.Elem())
 	case reflect.Struct:
 		return "", fmt.Errorf("struct %s is not registered", t)
+	}
+	return scalarType(t)
+}
+
+func (g *Generator) registeredType(t reflect.Type) (string, bool) {
+	if ts, ok := g.overrides[t]; ok {
+		return ts, true
+	}
+	name, ok := g.names[t]
+	return name, ok
+}
+
+func (g *Generator) tsArray(elem reflect.Type) (string, error) {
+	inner, err := g.tsType(elem)
+	if strings.Contains(inner, " | ") {
+		inner = "(" + inner + ")"
+	}
+	return inner + "[]", err
+}
+
+func scalarType(t reflect.Type) (string, error) {
+	switch t.Kind() {
 	case reflect.String:
 		if t.PkgPath() != "" {
 			return "", fmt.Errorf("string type %s is not registered as an enum", t)

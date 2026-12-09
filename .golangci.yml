@@ -1,0 +1,69 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - depguard
+    - funlen
+    - gocognit
+    - gocyclo
+    - nestif
+  settings:
+    funlen:
+      lines: 60
+      statements: 40
+    gocognit:
+      min-complexity: 15
+    gocyclo:
+      min-complexity: 10
+    depguard:
+      rules:
+        leaf-packages:
+          files:
+            - "**/internal/media/*.go"
+            - "**/internal/live/*.go"
+            - "**/internal/observability/*.go"
+            - "**/internal/tsgen/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/kericchhh/aux-battles/internal
+              desc: media, live, observability and tsgen are leaf packages
+        battle:
+          files:
+            - "**/internal/battle/*.go"
+          deny:
+            - pkg: github.com/kericchhh/aux-battles/internal/server
+              desc: the domain must not depend on the HTTP layer
+            - pkg: github.com/kericchhh/aux-battles/internal/worker
+              desc: battle and worker are independent
+            - pkg: github.com/kericchhh/aux-battles/internal/live
+              desc: the server publishes live events, not the domain
+        worker:
+          files:
+            - "**/internal/worker/*.go"
+          deny:
+            - pkg: github.com/kericchhh/aux-battles/internal/server
+              desc: the worker must not depend on the HTTP layer
+            - pkg: github.com/kericchhh/aux-battles/internal/battle
+              desc: battle and worker are independent
+            - pkg: github.com/kericchhh/aux-battles/internal/live
+              desc: the worker does not publish live events
+        server:
+          files:
+            - "**/internal/server/*.go"
+          deny:
+            - pkg: github.com/kericchhh/aux-battles/internal/worker
+              desc: the API and the worker share only the database and media store
+  exclusions:
+    generated: strict
+    paths:
+      - internal/dbgen
+    rules:
+      - path: _test\.go
+        linters:
+          - funlen
+
+issues:
+  new-from-merge-base: origin/main
+  max-issues-per-linter: 0
+  max-same-issues: 0

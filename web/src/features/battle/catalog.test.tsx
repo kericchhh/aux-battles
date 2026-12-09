@@ -46,7 +46,6 @@ describe('catalog and lineup', () => {
     await act(() => {
       resolveSearch?.(json({ songs: [], nextCursor: null }))
     })
-    // Ensure the debounced request has started before resolving it.
     await waitFor(() => expect(screen.queryByText('No songs match “wind”.')).toBeInTheDocument())
   })
 

@@ -38,10 +38,9 @@ func (b *outputTail) Write(p []byte) (int, error) {
 
 func runCommand(ctx context.Context, name string, args ...string) error {
 	command := exec.CommandContext(ctx, name, args...)
-	var output outputTail
-	// A shared writer makes os/exec serialize stdout and stderr writes.
-	command.Stdout = &output
-	command.Stderr = &output
+	serializedOutput := &outputTail{}
+	command.Stdout = serializedOutput
+	command.Stderr = serializedOutput
 	command.WaitDelay = commandWaitDelay
 	err := runPlatformCommand(command)
 	if err == nil {
@@ -50,7 +49,7 @@ func runCommand(ctx context.Context, name string, args ...string) error {
 	if ctx.Err() != nil {
 		err = errors.Join(ctx.Err(), err)
 	}
-	detail := strings.TrimSpace(string(output.data[:output.size]))
+	detail := strings.TrimSpace(string(serializedOutput.data[:serializedOutput.size]))
 	if detail == "" {
 		return fmt.Errorf("%s: %w", filepath.Base(name), err)
 	}

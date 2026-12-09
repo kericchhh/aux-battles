@@ -15,6 +15,22 @@ you; delete it when the tool stops doing it.
   for example the Go `battle` package matching `web/src/api/battles.ts`.
 - Keep extraction code-only. An LLM backend sends source to a provider.
 
+## Checks and hooks
+
+- Run golangci-lint with
+  `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...`.
+  Releases older than v2.16 can't read Go 1.27 export data and fail with
+  `export data version 5 is greater than maximum supported version 2`. It
+  reports only lines changed since `origin/main`; add `--new-from-merge-base=`
+  to see the whole debt.
+- Install the commit hook once per clone with
+  `ln -sf ../../scripts/git-hooks/commit-msg .git/hooks/commit-msg`. The
+  graphify hooks live in the same folder, so `core.hooksPath` is not used.
+- oxlint's `no-restricted-imports` patterns need `/**`: `@/features/*`
+  does not match `@/features/battle/feedback`.
+- The agent guard hook matches `.env` only as a path argument, so docs can
+  mention it in backticks.
+
 ## Browser checks
 
 - Leave the compose stack and its database alone. Build the API with

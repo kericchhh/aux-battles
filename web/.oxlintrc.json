@@ -64,8 +64,45 @@
       }
     },
     {
+      "files": ["src/components/**", "src/lib/**", "src/hooks/**", "src/api/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/**", "@/routes/**", "@/router"],
+                "message": "Shared code must not depend on features or routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/**", "../**"],
+                "message": "A feature imports its own files relatively and never another feature."
+              },
+              {
+                "group": ["@/routes/**", "@/router"],
+                "message": "Features must not depend on routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx", "e2e/**", "src/test/**"],
       "rules": {
+        "eslint/no-restricted-imports": "off",
         "eslint/max-lines": [
           "error",
           {

@@ -240,31 +240,50 @@ func streakBonus(rounds []dbgen.ListBattleRoundsRow, current int32, isHost bool)
 
 func advanceBattle(ctx context.Context, q *dbgen.Queries, b dbgen.Battle) (Status, error) {
 	if b.CurrentRound < b.RoundCount {
-		if err := one(q.ActivateRound(ctx, dbgen.ActivateRoundParams{BattleID: b.ID, RoundNumber: b.CurrentRound + 1})); err != nil {
-			return "", fmt.Errorf("activate next round: %w", err)
-		}
-		if err := one(q.AdvanceBattle(ctx, dbgen.AdvanceBattleParams{ID: b.ID, CurrentRound: b.CurrentRound})); err != nil {
-			return "", fmt.Errorf("advance battle: %w", err)
+		if err := startNextRound(ctx, q, b); err != nil {
+			return "", err
 		}
 		return StatusOngoing, nil
 	}
-	totals, err := q.GetBattleTotals(ctx, b.ID)
-	if err != nil {
-		return "", fmt.Errorf("read final scores: %w", err)
-	}
-	if totals.Rounds != b.RoundCount || totals.FinishedRounds != totals.Rounds || !b.GuestID.Valid {
-		return "", errors.New("battle has incomplete final scores")
-	}
-	var winner pgtype.UUID
-	if totals.HostTotal > totals.GuestTotal {
-		winner = b.HostID
-	} else if totals.GuestTotal > totals.HostTotal {
-		winner = b.GuestID
-	}
-	if err := one(q.FinishBattle(ctx, dbgen.FinishBattleParams{ID: b.ID, WinnerID: winner})); err != nil {
-		return "", fmt.Errorf("finish battle: %w", err)
+	if err := finishBattle(ctx, q, b); err != nil {
+		return "", err
 	}
 	return StatusFinished, nil
+}
+
+func startNextRound(ctx context.Context, q *dbgen.Queries, b dbgen.Battle) error {
+	if err := one(q.ActivateRound(ctx, dbgen.ActivateRoundParams{BattleID: b.ID, RoundNumber: b.CurrentRound + 1})); err != nil {
+		return fmt.Errorf("activate next round: %w", err)
+	}
+	if err := one(q.AdvanceBattle(ctx, dbgen.AdvanceBattleParams{ID: b.ID, CurrentRound: b.CurrentRound})); err != nil {
+		return fmt.Errorf("advance battle: %w", err)
+	}
+	return nil
+}
+
+func finishBattle(ctx context.Context, q *dbgen.Queries, b dbgen.Battle) error {
+	totals, err := q.GetBattleTotals(ctx, b.ID)
+	if err != nil {
+		return fmt.Errorf("read final scores: %w", err)
+	}
+	if totals.Rounds != b.RoundCount || totals.FinishedRounds != totals.Rounds || !b.GuestID.Valid {
+		return errors.New("battle has incomplete final scores")
+	}
+	winner := battleWinner(b, totals)
+	if err := one(q.FinishBattle(ctx, dbgen.FinishBattleParams{ID: b.ID, WinnerID: winner})); err != nil {
+		return fmt.Errorf("finish battle: %w", err)
+	}
+	return nil
+}
+
+func battleWinner(b dbgen.Battle, totals dbgen.GetBattleTotalsRow) pgtype.UUID {
+	switch {
+	case totals.HostTotal > totals.GuestTotal:
+		return b.HostID
+	case totals.GuestTotal > totals.HostTotal:
+		return b.GuestID
+	}
+	return pgtype.UUID{}
 }
 
 func touchBattle(ctx context.Context, q *dbgen.Queries, id pgtype.UUID) error {

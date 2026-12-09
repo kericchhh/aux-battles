@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+message=$(sed -e '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | grep -v '^#' | sed -e '/^[[:space:]]*$/d' || true)
+subject=$(printf '%s\n' "$message" | head -n 1)
+
+case $subject in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+if printf '%s\n' "$message" | grep -qi '^co-authored-by:'; then
+  echo "commit-msg: remove the Co-Authored-By line" >&2
+  exit 1
+fi
+if [ "$(printf '%s\n' "$message" | wc -l)" -ne 1 ]; then
+  echo "commit-msg: use a one-line subject with no body" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .+'; then
+  echo "commit-msg: use a conventional subject such as 'feat(web): add songs page'" >&2
+  exit 1
+fi

@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"os/exec"
 	"strconv"
@@ -32,101 +33,155 @@ const (
 
 var songFields = map[string]bool{"title": true, "artist": true, "genre": true, "clipStartSeconds": true}
 
-var errInvalidMP3 = errors.New("upload a valid MP3 file")
+var (
+	errInvalidMP3        = errors.New("upload a valid MP3 file")
+	errInvalidSongFields = errors.New("invalid song fields")
+	errSongFileRequired  = errors.New("one song file is required")
+)
 
 func receiveSongUpload(store media.Store, w http.ResponseWriter, r *http.Request) (validatedSongUpload, int, error) {
-	var empty validatedSongUpload
+	parts, status, err := openSongMultipart(w, r)
+	if err != nil {
+		return validatedSongUpload{}, status, err
+	}
+	form := songForm{store: store, fields: make(map[string]string, len(songFields))}
+	keepFile := false
+	defer func() {
+		if form.path != "" && !keepFile {
+			_ = store.RemoveInput(form.path)
+		}
+	}()
+	if status, err := form.readParts(parts); err != nil {
+		return validatedSongUpload{}, status, err
+	}
+	upload, status, err := validateSongForm(r.Context(), form)
+	if err != nil {
+		return validatedSongUpload{}, status, err
+	}
+	keepFile = true
+	return upload, 0, nil
+}
+
+func openSongMultipart(w http.ResponseWriter, r *http.Request) (*multipart.Reader, int, error) {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "multipart/form-data" {
-		return empty, http.StatusUnsupportedMediaType, errors.New("expected multipart/form-data")
+		return nil, http.StatusUnsupportedMediaType, errors.New("expected multipart/form-data")
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxSongBodyBytes)
 	parts, err := r.MultipartReader()
 	if err != nil {
-		return empty, http.StatusBadRequest, errors.New("invalid multipart body")
+		return nil, http.StatusBadRequest, errors.New("invalid multipart body")
 	}
+	return parts, 0, nil
+}
 
-	var path string
-	keepFile := false
-	defer func() {
-		if path != "" && !keepFile {
-			_ = store.RemoveInput(path)
-		}
-	}()
-	fields := make(map[string]string, len(songFields))
+type songForm struct {
+	store  media.Store
+	path   string
+	fields map[string]string
+}
+
+func (f *songForm) readParts(parts *multipart.Reader) (int, error) {
 	for count := 1; ; count++ {
 		part, err := parts.NextPart()
 		if errors.Is(err, io.EOF) {
-			break
+			return 0, nil
 		}
 		if err != nil {
-			status, err := uploadReadError(err)
-			return empty, status, err
+			return uploadReadError(err)
 		}
 		if count > maxSongParts {
-			return empty, http.StatusBadRequest, errors.New("too many multipart parts")
+			return http.StatusBadRequest, errors.New("too many multipart parts")
 		}
-		name := part.FormName()
-		switch {
-		case name == "":
-		case part.FileName() != "":
-			if name != "song" || path != "" {
-				return empty, http.StatusBadRequest, errors.New("one song file is required")
-			}
-			var status int
-			path, status, err = saveSongPart(store, part)
-			if err != nil {
-				return empty, status, err
-			}
-		case songFields[name]:
-			if _, ok := fields[name]; ok {
-				return empty, http.StatusBadRequest, errors.New("invalid song fields")
-			}
-			value, err := io.ReadAll(io.LimitReader(part, maxSongFieldBytes+1))
-			if err != nil {
-				status, err := uploadReadError(err)
-				return empty, status, err
-			}
-			if len(value) > maxSongFieldBytes {
-				return empty, http.StatusBadRequest, errors.New("invalid song fields")
-			}
-			fields[name] = strings.TrimSpace(string(value))
+		if status, err := f.readPart(part); err != nil {
+			return status, err
 		}
 	}
-	if path == "" {
-		return empty, http.StatusBadRequest, errors.New("one song file is required")
-	}
+}
 
+func (f *songForm) readPart(part *multipart.Part) (int, error) {
+	name := part.FormName()
+	switch {
+	case name == "":
+		return 0, nil
+	case part.FileName() != "":
+		return f.saveSong(name, part)
+	case songFields[name]:
+		return f.readField(name, part)
+	}
+	return 0, nil
+}
+
+func (f *songForm) saveSong(name string, part io.Reader) (int, error) {
+	if name != "song" || f.path != "" {
+		return http.StatusBadRequest, errSongFileRequired
+	}
+	var status int
+	var err error
+	f.path, status, err = saveSongPart(f.store, part)
+	return status, err
+}
+
+func (f *songForm) readField(name string, part io.Reader) (int, error) {
+	if _, ok := f.fields[name]; ok {
+		return http.StatusBadRequest, errInvalidSongFields
+	}
+	value, err := io.ReadAll(io.LimitReader(part, maxSongFieldBytes+1))
+	if err != nil {
+		return uploadReadError(err)
+	}
+	if len(value) > maxSongFieldBytes {
+		return http.StatusBadRequest, errInvalidSongFields
+	}
+	f.fields[name] = strings.TrimSpace(string(value))
+	return 0, nil
+}
+
+func validateSongForm(ctx context.Context, form songForm) (validatedSongUpload, int, error) {
+	if form.path == "" {
+		return validatedSongUpload{}, http.StatusBadRequest, errSongFileRequired
+	}
+	upload, err := songDetailsFromFields(form.fields)
+	if err != nil {
+		return validatedSongUpload{}, http.StatusBadRequest, err
+	}
+	duration, status, err := songDuration(ctx, form.path, upload.ClipStartSeconds)
+	if err != nil {
+		return validatedSongUpload{}, status, err
+	}
+	upload.Path = form.path
+	upload.DurationSeconds = int32(math.Max(1, math.Round(duration)))
+	return upload, 0, nil
+}
+
+func songDetailsFromFields(fields map[string]string) (validatedSongUpload, error) {
 	title, artist, genre := fields["title"], fields["artist"], fields["genre"]
 	clipText, clipOK := fields["clipStartSeconds"]
 	if !clipOK || !validSongDetails(title, artist, genre) {
-		return empty, http.StatusBadRequest, errors.New("invalid song fields")
+		return validatedSongUpload{}, errInvalidSongFields
 	}
 	clipStart, err := strconv.ParseFloat(clipText, 64)
 	if err != nil || math.IsNaN(clipStart) || math.IsInf(clipStart, 0) || clipStart < 0 {
-		return empty, http.StatusBadRequest, errors.New("invalid clip start")
+		return validatedSongUpload{}, errors.New("invalid clip start")
 	}
+	return validatedSongUpload{Title: title, Artist: artist, Genre: genre, ClipStartSeconds: clipStart}, nil
+}
 
-	duration, err := probeMP3Duration(r.Context(), path)
+func songDuration(ctx context.Context, path string, clipStart float64) (float64, int, error) {
+	duration, err := probeMP3Duration(ctx, path)
 	if errors.Is(err, errInvalidMP3) {
-		return empty, http.StatusBadRequest, err
+		return 0, http.StatusBadRequest, err
 	}
 	if err != nil {
-		return empty, http.StatusInternalServerError, fmt.Errorf("inspect uploaded file: %w", err)
+		return 0, http.StatusInternalServerError, fmt.Errorf("inspect uploaded file: %w", err)
 	}
 	if duration-clipStart+0.05 < minClipSeconds {
-		return empty, http.StatusBadRequest, errors.New("selected clip must contain 12 seconds of audio")
+		return 0, http.StatusBadRequest, errors.New("selected clip must contain 12 seconds of audio")
 	}
 	if duration > math.MaxInt32 {
-		return empty, http.StatusBadRequest, errInvalidMP3
+		return 0, http.StatusBadRequest, errInvalidMP3
 	}
-
-	keepFile = true
-	return validatedSongUpload{
-		Title: title, Artist: artist, Genre: genre, Path: path,
-		DurationSeconds:  int32(math.Max(1, math.Round(duration))),
-		ClipStartSeconds: clipStart,
-	}, 0, nil
+	return duration, 0, nil
 }
 
 func saveSongPart(store media.Store, part io.Reader) (string, int, error) {

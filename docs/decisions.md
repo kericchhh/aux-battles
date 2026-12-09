@@ -5,6 +5,28 @@ Project decisions and the reasons behind them, newest first. Design decisions
 [DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
 re-argued or undone by the next person or agent.
 
+## 2026-12-09: Conventions are checks, not reminders
+
+Rules that agents kept being reminded of now fail a check:
+
+- `web/scripts/check-source.ts` (in `pnpm check`) rejects comments, raw
+  colours in TypeScript outside the 3D desk scene, and more than 5 classes
+  in a `className`.
+- `internal/conventions` rejects Go comments other than `//go:` directives.
+- oxlint `no-restricted-imports` keeps shared code off features and routes,
+  and features off routes and each other.
+- `.golangci.yml` adds golangci-lint with size, complexity and `depguard`
+  package-boundary limits, reported only on lines changed since
+  `origin/main`. Size and complexity are reported on the `func` line, so new
+  functions and changed signatures are checked, but edits inside an existing
+  function are not. The existing debt is a to-do list in
+  work/frontend-rework.md, not something the lint forces down.
+- `FuzzMatchesTitle` checks title-matching properties; CI fuzzes it for 30 s.
+- `scripts/git-hooks/commit-msg`, also run in CI, requires a one-line
+  conventional subject with no body or co-author line.
+- `.claude/hooks/guard.sh` stops agents reading `.env` files, touching the
+  developer's database or staging `web/.impeccable`.
+
 ## 2026-12-08: Reduced motion skips the count-in
 
 With `prefers-reduced-motion: reduce` the round-start count-in does not run at
