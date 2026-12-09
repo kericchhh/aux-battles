@@ -1,13 +1,12 @@
-import { Link } from 'react-router'
+import { SignalLost } from '@/components/signal-lost'
 
 export function NotFound() {
   return (
-    <div className="grid gap-4">
-      <h1 className="text-2xl">Dead air</h1>
-      <p className="text-dim">Nothing plays at this address (404).</p>
-      <Link to="/" className="link w-fit">
-        Back to battles
-      </Link>
-    </div>
+    <SignalLost
+      label="No signal"
+      title="Dead air"
+      detail="Nothing plays at this address"
+      action="Back to battles"
+    />
   )
 }

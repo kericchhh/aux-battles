@@ -179,9 +179,9 @@ func TestBattleLobbyHTTPWithPostgres(t *testing.T) {
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		want := "WAITING_ON_OPPONENT"
+		want := battle.LineupWaiting
 		if i == 1 {
-			want = "BATTLE_STARTED"
+			want = battle.LineupStarted
 		}
 		if result.Status != want || result.BattleID != view.ID {
 			t.Fatalf("lineup result=%+v", result)

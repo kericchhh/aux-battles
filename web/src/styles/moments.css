@@ -1,0 +1,221 @@
+@layer components {
+  .round-desk {
+    & .desk {
+      transition: opacity 200ms var(--ease-out);
+    }
+    &[data-power='off'] .desk {
+      opacity: 0.55;
+    }
+    &[data-power='on'] .meter {
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-xs);
+        background: linear-gradient(
+          to top,
+          var(--color-green) 60%,
+          var(--color-amber) 80%,
+          var(--color-red)
+        );
+        opacity: 0.6;
+        transform-origin: bottom;
+        scale: 1 0;
+        animation: meter-sweep 800ms var(--ease-out) calc(var(--i, 0) * 90ms);
+      }
+    }
+    &[data-power='on'] .fader-cap {
+      animation: fader-drive var(--duration-spring) var(--ease-spring) calc(var(--i, 0) * 90ms)
+        backwards;
+    }
+  }
+
+  .count-in {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--color-amber);
+    font-family: var(--font-mono);
+    font-size: 96px;
+    line-height: 1;
+    @apply extrude;
+    pointer-events: none;
+    animation: count-in var(--tick) var(--ease-out) both;
+  }
+
+  .moment {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0;
+
+    &[data-tone='good'] {
+      background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in oklab, var(--color-green) 35%, transparent),
+        transparent 70%
+      );
+      animation: sweep 820ms var(--ease-out);
+    }
+    &[data-tone='bad'] {
+      box-shadow:
+        inset 0 0 0 4px var(--color-red),
+        inset 0 0 48px var(--color-red);
+      animation:
+        edge-flash 420ms var(--ease-out),
+        shake 420ms var(--ease-out);
+    }
+  }
+
+  .feedback[data-tone='good'] {
+    animation: slam 300ms var(--ease-spring) backwards;
+  }
+  .feedback[data-tone='bad'] {
+    animation: drop 260ms var(--ease-out) 160ms backwards;
+  }
+
+  [data-moment='reveal'] {
+    transform-origin: center;
+    animation: flip-in 950ms var(--ease-spring) backwards;
+
+    & .facts > div {
+      animation: var(--animate-rise);
+      animation-duration: 400ms;
+      animation-delay: 950ms;
+    }
+    & .facts > div:nth-child(2) {
+      animation-delay: 1040ms;
+    }
+    & .facts > div:nth-child(3) {
+      animation-delay: 1130ms;
+    }
+  }
+
+  .rise-word {
+    white-space: nowrap;
+  }
+  .rise-letter {
+    display: inline-block;
+    animation: rise-letter 500ms var(--ease-out) calc(var(--n) * 45ms) backwards;
+  }
+  .round-result > .bridge > div {
+    transform-origin: bottom;
+    animation: stand-up var(--duration-spring) var(--ease-spring) calc(600ms + var(--n) * 120ms)
+      backwards;
+  }
+  [data-moment='last'] {
+    animation: var(--animate-rise);
+    animation-duration: 300ms;
+    animation-delay: calc(900ms + var(--rounds, 0) * 120ms);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .moment[data-tone='good'] {
+      background: color-mix(in oklab, var(--color-green) 18%, transparent);
+      animation: edge-flash 820ms var(--ease-out);
+    }
+    .moment[data-tone='bad'] {
+      animation: edge-flash 420ms var(--ease-out);
+    }
+    [data-moment],
+    [data-moment] .facts > div,
+    .rise-letter,
+    .round-result > .bridge > div,
+    .feedback[data-tone] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes count-in {
+  from {
+    opacity: 0;
+    scale: 2;
+  }
+}
+
+@keyframes meter-sweep {
+  50% {
+    scale: 1 1;
+  }
+}
+
+@keyframes fader-drive {
+  from {
+    translate: 0 calc(var(--fader-h) - 14px);
+  }
+}
+
+@keyframes sweep {
+  from {
+    opacity: 1;
+    translate: -100% 0;
+  }
+  to {
+    opacity: 1;
+    translate: 100% 0;
+  }
+}
+
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-90deg);
+  }
+}
+
+@keyframes rise-letter {
+  from {
+    opacity: 0;
+    translate: 0 0.4em;
+  }
+}
+
+@keyframes stand-up {
+  from {
+    opacity: 0;
+    scale: 1 0;
+  }
+}
+
+@keyframes edge-flash {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes side-flash {
+  from {
+    color: var(--color-green);
+  }
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    translate: -6px 0;
+  }
+  40%,
+  80% {
+    translate: 6px 0;
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}

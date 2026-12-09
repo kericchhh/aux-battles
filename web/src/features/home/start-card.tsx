@@ -13,9 +13,9 @@ export function StartCard({ className }: { className?: string }) {
   const [mode, setMode] = useState<Mode>('host')
 
   return (
-    <Card title="Start" className={className}>
+    <Card title="Start a battle" className={className}>
       <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
-        <TabsList aria-label="Start a battle" count={modes.length} selected={modes.indexOf(mode)}>
+        <TabsList aria-label="Start a battle">
           <TabsTrigger value="host">Host</TabsTrigger>
           <TabsTrigger value="join">Join</TabsTrigger>
         </TabsList>

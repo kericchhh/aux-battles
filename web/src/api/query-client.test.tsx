@@ -2,14 +2,14 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from './query-client'
-import { acceptSession, meQuery } from './auth'
+import { acceptSession, meQuery, type User } from './auth'
 import { ApiError } from './client'
 import { battlesQuery } from './battles'
 import { Home } from '@/routes/home'
 import { AdminOnly, RequireAuth } from '@/routes/require-auth'
 import { json, mockApi, mockFetch } from '@/test/render'
 
-const user = { id: 'u1', username: 'ana', email: 'ana@test', role: 'USER' }
+const user: User = { id: 'u1', username: 'ana', email: 'ana@test', role: 'USER' }
 
 it('redirects home to sign in when a protected query reports session expiry', async () => {
   mockApi({

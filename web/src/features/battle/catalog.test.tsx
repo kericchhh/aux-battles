@@ -43,22 +43,20 @@ describe('catalog and lineup', () => {
     expect(screen.queryByText('No songs match “wind”.')).not.toBeInTheDocument()
     await screen.findByText('Searching songs…')
     await waitFor(() => expect(resolveSearch).toBeDefined())
-    await act(async () => {
-      resolveSearch!(json({ songs: [], nextCursor: null }))
+    await act(() => {
+      resolveSearch?.(json({ songs: [], nextCursor: null }))
     })
-    // Ensure the debounced request has started before resolving it.
     await waitFor(() => expect(screen.queryByText('No songs match “wind”.')).toBeInTheDocument())
   })
 
   it('appends the next page and retains songs if loading more fails', async () => {
     let fail = false
-    mockFetch((url) =>
-      url.includes('cursor=')
-        ? fail
-          ? json({ message: 'unavailable' }, 500)
-          : json({ songs: [songs[1]], nextCursor: 'last' })
-        : json({ songs: [songs[0]], nextCursor: 'next' }),
-    )
+    mockFetch((url) => {
+      if (!url.includes('cursor=')) return json({ songs: [songs[0]], nextCursor: 'next' })
+      return fail
+        ? json({ message: 'unavailable' }, 500)
+        : json({ songs: [songs[1]], nextCursor: 'last' })
+    })
     renderRoute(<Catalog rounds={2} picked={[]} full={false} onAdd={() => {}} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
     expect(await screen.findByText('Second Wind')).toBeInTheDocument()

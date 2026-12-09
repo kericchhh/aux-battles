@@ -15,7 +15,6 @@ it('announces the actual remaining time on a late join and does not repeat every
       <Countdown
         battle={battle({ serverTime: new Date(now).toISOString() })}
         endsAt={new Date(now + 3000).toISOString()}
-        seconds={15}
         receivedAt={now}
       />
     </QueryClientProvider>,
@@ -34,7 +33,7 @@ it('announces the actual remaining time on a late join and does not repeat every
   })
   expect(invalidate).toHaveBeenCalledTimes(3)
   expect(invalidate).toHaveBeenLastCalledWith(
-    { queryKey: ['battles', 'b1'] },
+    { queryKey: ['battles', 'detail', 'b1'] },
     { cancelRefetch: false },
   )
 })

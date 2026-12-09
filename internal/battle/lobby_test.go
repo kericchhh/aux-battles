@@ -65,8 +65,8 @@ func TestParticipantViewUsesPlayerPerspective(t *testing.T) {
 	rows[0].Status = "FINISHED"
 	for _, tc := range []struct {
 		winner pgtype.UUID
-		want   string
-	}{{host, "LOSS"}, {guest, "WIN"}, {pgtype.UUID{}, "DRAW"}} {
+		want   Outcome
+	}{{host, OutcomeLoss}, {guest, OutcomeWin}, {pgtype.UUID{}, OutcomeDraw}} {
 		b.WinnerID = tc.winner
 		view = participantView(b, players, rows, guest)
 		if view.Outcome == nil || *view.Outcome != tc.want || view.Round != nil || len(view.CompletedRounds) != 1 {

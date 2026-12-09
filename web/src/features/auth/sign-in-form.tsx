@@ -1,36 +1,26 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router'
-import { z } from 'zod'
-import { returnPath } from './return-path'
+import { useLocation } from 'react-router'
+import { z } from 'zod/mini'
 
-import { acceptSession, signIn } from '@/api/auth'
-import { isApiError } from '@/api/client'
+import { signIn } from '@/api/auth'
+import { errorText } from '@/api/client'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
+import { returnPath } from './return-path'
+import { useSessionMutation } from './use-session-mutation'
 
 const schema = z.object({
-  identifier: z.string().trim().min(1, 'Enter your username or email'),
-  password: z.string().min(1, 'Enter your password'),
+  identifier: z.string().check(z.trim(), z.minLength(1, 'Enter your username or email')),
+  password: z.string().check(z.minLength(1, 'Enter your password')),
 })
 
 export function SignInForm() {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
   const from = returnPath(useLocation().state)
   const form = useForm({ resolver: zodResolver(schema) })
   const { errors } = form.formState
 
-  const login = useMutation({
-    meta: { requiresAuth: false },
-    mutationFn: signIn,
-    onSuccess: async () => {
-      await acceptSession(queryClient)
-      navigate(from, { replace: true })
-    },
-  })
+  const login = useSessionMutation(signIn, from)
 
   return (
     <form
@@ -51,17 +41,13 @@ export function SignInForm() {
         error={errors.password?.message}
         {...form.register('password')}
       />
-      <FormError
-        message={
-          login.error &&
-          (isApiError(login.error, 401)
-            ? 'Wrong username, email or password.'
-            : login.error.message)
-        }
-      />
-      <Button type="submit" disabled={login.isPending}>
-        {login.isPending ? 'Signing in…' : 'Sign in'}
-      </Button>
+      <FormFooter
+        error={errorText(login.error, { 401: 'Wrong username, email or password.' })}
+        pending={login.isPending}
+        pendingLabel="Signing in…"
+      >
+        Sign in
+      </FormFooter>
     </form>
   )
 }

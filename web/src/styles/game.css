@@ -1,0 +1,247 @@
+@layer components {
+  .round-desk {
+    position: relative;
+
+    & .desk {
+      --fader-h: 96px;
+    }
+  }
+
+  .stem-meter {
+    @apply grid grid-cols-4 gap-1;
+  }
+  .stem-cell {
+    @apply grid gap-2 rounded-md bg-groove px-3 py-3 text-muted transition-colors duration-150 sm:px-4;
+
+    &[data-state='past'] {
+      @apply bg-raised text-ink;
+    }
+    &[data-state='now'] {
+      background: color-mix(in oklab, var(--color-amber) 14%, var(--color-groove));
+      color: var(--color-amber);
+    }
+  }
+  .stem-points {
+    @apply font-mono text-xl tabular;
+  }
+  .levels {
+    @apply flex h-3 items-end gap-0.5;
+
+    & i {
+      @apply h-full w-0.5 origin-bottom rounded-full bg-current;
+      scale: 1 0.35;
+    }
+    &[data-playing] i {
+      animation: level 520ms var(--ease-move) infinite alternate;
+
+      &:nth-child(2) {
+        animation-delay: -180ms;
+      }
+      &:nth-child(3) {
+        animation-delay: -360ms;
+      }
+      &:nth-child(4) {
+        animation-delay: -90ms;
+      }
+    }
+  }
+
+  .player {
+    @apply flex items-center gap-3 rounded-md bg-groove py-1 pr-4 pl-1;
+  }
+  .transport[aria-pressed='true'] .btn-face {
+    translate: 0 var(--key-travel);
+    background: var(--key-face-hover);
+  }
+  .guess-bar {
+    --bleed: 22px;
+    @apply grid min-w-0;
+
+    @media (width < 40rem) {
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      margin-inline: calc(-1 * var(--bleed));
+      padding: 12px var(--bleed) calc(12px + env(safe-area-inset-bottom));
+      background: var(--metal);
+      box-shadow: var(--shadow-module);
+    }
+  }
+  .page-title[data-size='result'] {
+    font-size: min(clamp(64px, 25cqi, 104px), calc(125cqi / var(--longest, 4)));
+    overflow-wrap: normal;
+    hyphens: none;
+
+    &[data-tone='WIN'] {
+      --s1: var(--color-green-s1);
+      --s2: var(--color-green-s2);
+      color: var(--color-green);
+    }
+    &[data-tone='LOSS'] {
+      --s1: var(--color-red-s1);
+      --s2: var(--color-red-s2);
+      color: var(--color-red);
+    }
+  }
+  .bridge > [data-side='me'] dd {
+    color: var(--color-amber);
+  }
+  .bridge > [data-side='opponent'] dd {
+    color: var(--color-cyan);
+  }
+  html:has(.guess-bar) {
+    @media (width < 40rem) {
+      scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+  }
+  html:has(.gamebar) {
+    scroll-padding-top: 72px;
+  }
+
+  .gamebar {
+    container-name: gamebar;
+  }
+  .gamebar-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 60px;
+  }
+  .gamebar-match {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .gamebar-side {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+
+    &[data-side='opponent'] {
+      grid-column: 3;
+      flex-direction: row-reverse;
+    }
+  }
+  .gamebar-name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gamebar-score {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1;
+
+    [data-side='me'] > & {
+      color: var(--color-amber);
+    }
+    [data-side='opponent'] > & {
+      color: var(--color-cyan);
+    }
+  }
+  .gamebar-center {
+    display: grid;
+    grid-column: 2;
+    justify-items: center;
+    gap: 2px;
+    color: var(--color-muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    & .timer {
+      color: var(--color-ink);
+      font-size: 17px;
+    }
+    & .timer[data-urgent] {
+      color: var(--color-red);
+    }
+  }
+  html:has(.moment[data-tone='good']) .gamebar-side[data-side='me'] {
+    animation: side-flash 820ms var(--ease-out);
+  }
+  @container gamebar (max-width: 340px) {
+    .gamebar-match {
+      gap: 8px;
+    }
+    .gamebar-side {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+
+      &[data-side='opponent'] {
+        flex-direction: column;
+        align-items: flex-end;
+      }
+    }
+    .gamebar-name {
+      max-width: 100%;
+      font-size: 12px;
+    }
+    .gamebar-score {
+      font-size: 18px;
+    }
+  }
+  .bridge[data-cols='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & dt {
+      @apply truncate;
+    }
+    &[data-size='sm'] div {
+      gap: 6px;
+      padding: 8px 10px;
+    }
+    &[data-size='sm'] dd {
+      font-size: 18px;
+    }
+  }
+  .round-result {
+    @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-md bg-groove px-4 py-3;
+    @apply sm:grid-cols-[auto_minmax(0,1fr)_minmax(12rem,auto)];
+
+    & > .bridge {
+      @apply col-span-2 sm:col-span-1;
+    }
+  }
+  .player-seek {
+    @apply h-11 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent;
+    background: linear-gradient(
+        to right,
+        var(--color-ink) calc(var(--progress) * 100%),
+        var(--color-hover) 0
+      )
+      center / 100% 4px no-repeat;
+
+    &::-webkit-slider-thumb {
+      @apply size-3 appearance-none rounded-full bg-ink;
+    }
+    &::-moz-range-track,
+    &::-moz-range-progress {
+      background: transparent;
+    }
+    &::-moz-range-thumb {
+      @apply size-3 rounded-full border-0 bg-ink;
+    }
+  }
+  .player-time {
+    @apply font-mono text-sm text-muted tabular;
+  }
+
+  .timer {
+    @apply tabular;
+
+    &[data-numeric] {
+      @apply font-mono;
+    }
+    &[data-urgent] {
+      @apply text-red;
+    }
+  }
+}

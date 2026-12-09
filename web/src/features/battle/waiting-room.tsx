@@ -5,6 +5,7 @@ import type { Battle } from '@/api/battles'
 import { Pending } from '@/components/pending'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { CancelLobbyButton } from './cancel-lobby-button'
 
 export function WaitingRoom({ battle }: { battle: Battle }) {
   async function copy() {
@@ -32,6 +33,7 @@ export function WaitingRoom({ battle }: { battle: Battle }) {
         </Button>
       </div>
       <Pending>Waiting for someone to join…</Pending>
+      <CancelLobbyButton battle={battle} />
     </Card>
   )
 }

@@ -10,11 +10,13 @@ export class ApiError extends Error {
 
 export const apiBase = '/api'
 
+export const apiUrl = (path: string) => apiBase + path
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json')
 
-  const response = await fetch(apiBase + path, {
+  const response = await fetch(apiUrl(path), {
     ...init,
     headers,
     credentials: 'same-origin',
@@ -34,4 +36,9 @@ async function errorMessage(response: Response) {
 
 export function isApiError(error: unknown, status?: number): error is ApiError {
   return error instanceof ApiError && (status === undefined || error.status === status)
+}
+
+export function errorText(error: Error | null, byStatus: Record<number, string> = {}) {
+  if (!error) return null
+  return (isApiError(error) && byStatus[error.status]) || error.message
 }

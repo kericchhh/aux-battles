@@ -23,8 +23,8 @@ func waitCommandExit(pid int) error {
 			break
 		}
 	}
-	if errors.Is(err, syscall.ESRCH) {
-		// An already exited child remains unreaped until command.Wait.
+	exitedButUnreapedUntilWait := errors.Is(err, syscall.ESRCH)
+	if exitedButUnreapedUntilWait {
 		return nil
 	}
 	if err != nil {

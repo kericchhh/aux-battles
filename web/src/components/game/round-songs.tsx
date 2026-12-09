@@ -4,25 +4,24 @@ import type { CompletedRound } from '@/api/battles'
 import { SongCredit } from '@/components/song-label'
 import { cn } from '@/lib/utils'
 
-export function RoundSongs({
-  round,
-  className,
-  children,
-}: {
+type RoundSongsProps = {
   round: Pick<CompletedRound, 'mySong' | 'opponentSong'>
+  names: { me: string; opponent: string }
   className?: string
   children?: ReactNode
-}) {
+}
+
+export function RoundSongs({ round, names, className, children }: RoundSongsProps) {
   return (
     <dl className={cn('facts', className)}>
       <div>
-        <dt>Their song</dt>
+        <dt>Picked by {names.opponent}</dt>
         <dd>
           <SongCredit song={round.opponentSong} />
         </dd>
       </div>
       <div>
-        <dt>Your song</dt>
+        <dt>Picked by {names.me}</dt>
         <dd>
           <SongCredit song={round.mySong} />
         </dd>

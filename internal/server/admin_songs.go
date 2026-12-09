@@ -23,14 +23,14 @@ var (
 	errUploadExpired  = errors.New("the original upload has expired, upload the song again")
 )
 
-var songStatuses = map[string]bool{"PROCESSING": true, "READY": true, "FAILED": true}
+var songStatuses = map[songStatus]bool{songProcessing: true, songReady: true, songFailed: true}
 
 type adminSong struct {
 	ID              string      `json:"id"`
 	Title           string      `json:"title"`
 	Artist          string      `json:"artist"`
 	Genre           string      `json:"genre"`
-	Status          string      `json:"status"`
+	Status          songStatus  `json:"status"`
 	ProcessingError pgtype.Text `json:"processingError"`
 	Attempts        int32       `json:"attempts"`
 	CreatedAt       time.Time   `json:"createdAt"`
@@ -56,7 +56,7 @@ func (s *server) listAdminSongs(w http.ResponseWriter, r *http.Request) {
 	params := dbgen.ListAdminSongsParams{Pattern: catalog.Pattern, BeforeCreatedAt: catalog.BeforeCreatedAt,
 		BeforeID: catalog.BeforeID, MaxSongs: catalog.MaxSongs + 1}
 	if status := r.URL.Query().Get("status"); status != "" {
-		if !songStatuses[status] {
+		if !songStatuses[songStatus(status)] {
 			writeJSONError(w, http.StatusBadRequest, "status must be PROCESSING, READY or FAILED")
 			return
 		}
@@ -211,6 +211,6 @@ func (s *server) logAdminAction(r *http.Request, action string, id pgtype.UUID) 
 }
 
 func newAdminSong(row dbgen.GetAdminSongRow) adminSong {
-	return adminSong{ID: row.ID.String(), Title: row.Title, Artist: row.Artist, Genre: row.Genre, Status: row.Status,
+	return adminSong{ID: row.ID.String(), Title: row.Title, Artist: row.Artist, Genre: row.Genre, Status: songStatus(row.Status),
 		ProcessingError: row.ProcessingError, Attempts: row.Attempts, CreatedAt: row.CreatedAt.Time}
 }

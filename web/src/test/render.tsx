@@ -2,11 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import axe from 'axe-core'
 import type { ReactNode } from 'react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 
-export function renderRoute(element: ReactNode, path = '/', pattern = '*') {
+export const renderRoute = (element: ReactNode, path = '/', pattern = '*') =>
+  renderRoutes([{ path: pattern, element }], path)
+
+export function renderRoutes(routes: RouteObject[], path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const router = createMemoryRouter([{ path: pattern, element }], { initialEntries: [path] })
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
   return {
     queryClient,
     router,

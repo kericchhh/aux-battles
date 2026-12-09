@@ -21,6 +21,24 @@ const summary: BattleSummary = {
   lastActivityAt: '2026-11-11T10:00:00Z',
 }
 
+const waiting: BattleSummary = {
+  ...summary,
+  id: 'b3',
+  status: 'PENDING',
+  currentRound: 0,
+  opponent: null,
+  inviteCode: 'K7Q2M9',
+}
+
+const finished: BattleSummary = {
+  ...summary,
+  id: 'b4',
+  status: 'FINISHED',
+  opponent: { username: 'cal' },
+  outcome: 'WIN',
+  endReason: 'COMPLETED',
+}
+
 function homeApi(battles: BattleSummary[] = [], extra = {}) {
   return mockApi({
     'GET /battles': () => json(battles),
@@ -43,7 +61,8 @@ describe('Home', () => {
     })
     const { router } = renderRoute(<Home />)
 
-    await userEvent.click(screen.getByRole('radio', { name: '3' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fewer rounds' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fewer rounds' }))
     await userEvent.click(screen.getByRole('radio', { name: '15s' }))
     await userEvent.click(screen.getByRole('button', { name: 'Create battle' }))
 
@@ -72,20 +91,88 @@ describe('Home', () => {
     homeApi()
     renderRoute(<Home />)
 
-    await userEvent.click(screen.getByRole('radio', { name: '3' }))
+    await userEvent.type(screen.getByLabelText('Rounds'), '{Backspace}3')
 
-    expect(screen.getByText(/Up to/)).toHaveTextContent('Up to 330 points')
+    expect(screen.getByLabelText('Rounds')).toHaveAccessibleDescription('Up to 330 points')
   })
 
-  it('shows player stats', async () => {
+  it('keeps the round count between 1 and the maximum', async () => {
     homeApi()
     renderRoute(<Home />)
 
-    const card = screen.getByRole('region', { name: 'Your stats' })
-    await waitFor(() =>
-      expect(within(card).getByText('Best score').nextSibling).toHaveTextContent('330'),
+    const more = screen.getByRole('button', { name: 'More rounds' })
+    await userEvent.click(more)
+    await userEvent.click(more)
+
+    expect(screen.getByLabelText('Rounds')).toHaveValue(7)
+    expect(more).toHaveAttribute('aria-disabled', 'true')
+    expect(more).toHaveFocus()
+
+    await userEvent.click(more)
+    expect(screen.getByLabelText('Rounds')).toHaveValue(7)
+  })
+
+  it('clamps a typed round count and restores a cleared one', async () => {
+    homeApi()
+    renderRoute(<Home />)
+    const rounds = screen.getByLabelText('Rounds')
+
+    await userEvent.type(rounds, '{Backspace}9')
+    expect(rounds).toHaveValue(7)
+
+    await userEvent.clear(rounds)
+    expect(rounds).toHaveValue(null)
+    await userEvent.tab()
+    expect(rounds).toHaveValue(7)
+  })
+
+  it('pauses the info card demos and waiting lights', async () => {
+    homeApi([waiting])
+    const { container } = renderRoute(<Home />)
+    const pause = screen.getByRole('button', { name: 'Pause animation' })
+
+    await userEvent.click(pause)
+
+    expect(pause).toHaveAttribute('aria-pressed', 'true')
+    expect(container.querySelector('.lobby')).toHaveAttribute('data-paused')
+  })
+
+  it('shows player stats next to the finished battles', async () => {
+    homeApi([finished])
+    renderRoute(<Home />)
+
+    const card = await screen.findByRole('region', { name: 'Your stats' })
+    const value = (label: string) =>
+      within(within(card).getByText(label).nextElementSibling as HTMLElement).getByText(/\d/, {
+        selector: '.sr-only',
+      })
+    await waitFor(() => expect(value('Best')).toHaveTextContent('330'))
+    expect(value('Wins')).toHaveTextContent('2')
+    expect(within(card).getByRole('figure', { name: 'Win rate 50%' })).toBeInTheDocument()
+    const finishedCard = screen.getByRole('region', { name: 'Finished' })
+    expect(within(finishedCard).getByRole('link', { name: /vs cal/ })).toHaveTextContent('Won')
+  })
+
+  it('reports stats that could not be loaded', async () => {
+    mockApi({ 'GET /battles': () => json([finished]) })
+    renderRoute(<Home />)
+
+    expect(await screen.findByText('Could not load your stats.')).toBeInTheDocument()
+  })
+
+  it('splits ongoing battles from the five latest finished ones', async () => {
+    const history = Array.from({ length: 6 }, (_, i) => ({ ...finished, id: `f${i}` }))
+    homeApi([summary, waiting, ...history])
+    renderRoute(<Home />)
+
+    const ongoing = await screen.findByRole('region', { name: 'Ongoing' })
+    expect(within(ongoing).getAllByRole('link')).toHaveLength(2)
+    expect(within(ongoing).getByRole('link', { name: /Waiting for a player/ })).toHaveTextContent(
+      'Invite code K7Q2M9',
     )
-    expect(within(card).getByText('Wins').nextSibling).toHaveTextContent('2')
+    expect(
+      within(screen.getByRole('region', { name: 'Finished' })).getAllByRole('link'),
+    ).toHaveLength(5)
   })
 
   it('lists battles with their progress', async () => {
@@ -126,7 +213,10 @@ describe('Home', () => {
     homeApi()
     renderRoute(<Home />)
 
-    expect(await screen.findByRole('heading', { name: 'How it works' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Scoring' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: 'Scoring' })).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'How a battle runs' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your stats' })).not.toBeInTheDocument()
   })
 
   it('rejects malformed invite codes without calling the API', async () => {
@@ -143,14 +233,26 @@ describe('Home', () => {
     expect(fetch.mock.calls.some(([url]) => String(url).includes('/join'))).toBe(false)
   })
 
-  it('explains an unknown invite code', async () => {
-    homeApi([], { 'POST /battles/join': () => json({ message: 'battle not found' }, 404) })
+  it.each([
+    [404, 'No battle uses that code.'],
+    [409, 'That battle is full, or it is your own.'],
+  ])('explains a %i when joining', async (status, message) => {
+    homeApi([], { 'POST /battles/join': () => json({ message: 'rejected' }, status) })
     renderRoute(<Home />)
 
     await userEvent.click(screen.getByRole('tab', { name: 'Join' }))
     await userEvent.type(screen.getByLabelText('Invite code'), 'zzz999')
     await userEvent.click(screen.getByRole('button', { name: 'Join battle' }))
 
-    expect(await screen.findByText('No battle uses that code.')).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('links the timer hint to its choices', () => {
+    homeApi([])
+    renderRoute(<Home />)
+
+    expect(screen.getByRole('group', { name: 'Time per stem' })).toHaveAccessibleDescription(
+      'Running out of time counts as a wrong guess.',
+    )
   })
 })

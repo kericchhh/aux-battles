@@ -16,19 +16,19 @@ import (
 
 func assertCommandChildStopped(t *testing.T, pid int) {
 	t.Helper()
-	// A killed orphan can remain a zombie until the host's init process reaps it.
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-		// The process can exit between opening and reading its stat file.
-		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
+		exitedWhileReadingStat := errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH)
+		if exitedWhileReadingStat {
 			return
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, state, _ := strings.Cut(string(data), ") ")
-		if strings.HasPrefix(state, "Z ") {
+		killedOrphanAwaitingInitReap := strings.HasPrefix(state, "Z ")
+		if killedOrphanAwaitingInitReap {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)

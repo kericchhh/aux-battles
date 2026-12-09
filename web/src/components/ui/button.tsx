@@ -9,9 +9,13 @@ type ButtonProps = ComponentProps<'button'> & {
   asChild?: boolean
 }
 
-export function Button({ className, variant, size, asChild, ...props }: ButtonProps) {
+export function Button({ className, variant, size, asChild, children, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : 'button'
   return (
-    <Comp data-variant={variant} data-size={size} className={cn('btn', className)} {...props} />
+    <Comp data-variant={variant} data-size={size} className={cn('btn', className)} {...props}>
+      <Slot.Slottable child={children}>
+        {(content) => <span className="btn-face">{content}</span>}
+      </Slot.Slottable>
+    </Comp>
   )
 }

@@ -27,7 +27,7 @@ export function Card({
           <h2 id={id} className="card-title">
             {title}
           </h2>
-          {description && <p className="text-dim">{description}</p>}
+          {description && <p className="text-muted">{description}</p>}
         </div>
         {action}
       </div>

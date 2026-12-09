@@ -1,22 +1,19 @@
-import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
+import { isRouteErrorResponse, useRouteError } from 'react-router'
+
+import { SignalLost } from '@/components/signal-lost'
+
+function errorMessage(error: unknown) {
+  if (isRouteErrorResponse(error)) return `${error.status} ${error.statusText}`
+  return error instanceof Error ? error.message : 'Unknown error'
+}
 
 export function ErrorPage() {
   const error = useRouteError()
-  const message = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`
-    : error instanceof Error
-      ? error.message
-      : 'Unknown error'
+  const message = errorMessage(error)
 
   return (
-    <main id="main" className="shell grid min-h-dvh content-center gap-4">
-      <h1 className="text-2xl">Something broke</h1>
-      <p role="alert" className="text-alarm">
-        {message}
-      </p>
-      <Link to="/" reloadDocument className="link w-fit">
-        Reload
-      </Link>
+    <main id="main" className="shell grid min-h-dvh content-center">
+      <SignalLost label="Fault" title="Something broke" detail={message} action="Reload" reload />
     </main>
   )
 }

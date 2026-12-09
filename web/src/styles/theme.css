@@ -1,52 +1,133 @@
-@theme {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+@theme static {
+  --color-*: initial;
+  --color-room: #0b0d10;
+  --color-panel: #13161a;
+  --color-raised: #1b1f24;
+  --color-hover: #252a31;
+  --color-groove: #07080a;
+  --color-groove-hover: #0f1115;
+  --color-seam: #2a3038;
+  --color-edge: #687280;
+  --color-edge-hover: #8a94a0;
+  --color-ink: #eceef1;
+  --color-muted: #a1aab5;
+  --color-placeholder: #8b95a1;
+  --color-amber: #ffb224;
+  --color-amber-hi: #ffc24f;
+  --color-amber-s1: #b87a0e;
+  --color-amber-s2: #5c3d07;
+  --color-on-amber: #1a1204;
+  --color-cyan: #5bc0ff;
+  --color-cyan-s1: #2a7cb3;
+  --color-cyan-s2: #123a55;
+  --color-green: #45d97e;
+  --color-green-s1: #23934f;
+  --color-green-s2: #0f4425;
+  --color-red: #ff5b4f;
+  --color-red-s1: #b8382e;
+  --color-red-s2: #5a1813;
+  --color-tape: #ede8df;
+  --color-on-tape: #13161a;
+  --color-key-s1: #08090b;
+  --color-key-s2: #020203;
+  --color-metal-hi: #181b20;
+  --color-metal-lo: #121519;
+  --color-cap: #a7aeb8;
+  --color-cap-hi: #c3c9d1;
+  --color-cap-lo: #8e959f;
+  --color-cap-line: #24282e;
+  --color-scale: #3a414b;
+  --color-screw-hi: #5f6772;
+  --color-screw-mid: #2b3139;
+  --color-screw-lo: #090a0c;
+  --color-vu-face: #050607;
 
-  --color-ink: #09090b;
-  --color-well: #0c0c0e;
-  --color-card: #141417;
-  --color-raised: #1f1f23;
-  --color-hover: #2a2a2f;
-  --color-edge: #6b6b74;
-  --color-paper: #fafafa;
-  --color-dim: #a1a1aa;
-  --color-accent: #2563eb;
-  --color-accent-text: #7aa7ff;
-  --color-ring: #3b82f6;
-  --color-on-accent: #ffffff;
-  --color-overlay: rgb(0 0 0 / 0.7);
-  --color-alarm: #f87171;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Chivo Mono Variable', ui-monospace, monospace;
 
+  --text-sm: 13px;
+  --text-sm--line-height: 1.5;
+  --text-base: 15px;
+  --text-base--line-height: 1.5;
+
+  --radius-*: initial;
+  --radius-xs: 1px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
+  --radius-full: 9999px;
 
-  --shadow-card: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-*: initial;
+  --shadow-module:
+    inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 -1px 0 rgb(0 0 0 / 0.5),
+    0 3px 0 var(--color-key-s1), 0 5px 0 var(--color-key-s2), 0 24px 40px -22px rgb(0 0 0 / 0.95);
   --shadow-pop:
-    inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4),
-    0 24px 48px -16px rgb(0 0 0 / 0.8);
+    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 2px 4px rgb(0 0 0 / 0.45),
+    0 24px 48px -16px rgb(0 0 0 / 0.85);
+  --inset-shadow-*: initial;
+  --shadow-slot: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.05);
+  --inset-shadow-well: inset 0 2px 4px rgb(0 0 0 / 0.7);
+  --inset-shadow-face: inset 0 1px 0 rgb(255 255 255 / 0.1);
 
+  --ease-*: initial;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
-  --animate-rise: rise 200ms cubic-bezier(0.2, 0.9, 0.1, 1) both;
+  --animate-rise: rise 200ms var(--ease-out) both;
+}
 
-  @keyframes rise {
-    from {
-      opacity: 0;
-      translate: 0 4px;
-    }
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
   }
+}
 
-  @keyframes level {
-    from {
-      scale: 1 0.25;
-    }
-    to {
-      scale: 1 1;
-    }
+@keyframes level {
+  from {
+    scale: 1 0.25;
   }
+  to {
+    scale: 1 1;
+  }
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.22;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+:root {
+  --duration-spring: 775ms;
+  --metal:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--color-metal-hi), var(--color-metal-lo));
+  --screw: radial-gradient(
+    circle,
+    var(--color-screw-hi) 0 1.5px,
+    var(--color-screw-mid) 2.1px,
+    var(--color-screw-lo) 2.9px,
+    transparent 3.3px
+  );
+  --screws:
+    var(--screw) left 6px top 6px / 8px 8px no-repeat,
+    var(--screw) right 6px top 6px / 8px 8px no-repeat,
+    var(--screw) left 6px bottom 6px / 8px 8px no-repeat,
+    var(--screw) right 6px bottom 6px / 8px 8px no-repeat;
+  --engrave: 0 -1px 0 rgb(0 0 0 / 0.85), 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@utility extrude {
+  text-shadow:
+    0 0.03em 0 var(--s1, var(--color-amber-s1)),
+    0 0.06em 0 var(--s2, var(--color-amber-s2));
 }

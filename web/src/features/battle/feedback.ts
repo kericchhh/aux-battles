@@ -1,8 +1,14 @@
-import type { GuessResult, RoundView } from '@/api/battles'
+import type { GuessResult, RoundView, Stage } from '@/api/battles'
 
 import { stageOf } from '@/components/game/stages'
 
-export type Feedback = { attempts: number; tone: 'good' | 'bad'; text: string }
+export type Feedback = { attempts: number; tone: 'good' | 'bad'; text: string; id?: string }
+
+function missText(lead: string, finished: boolean, stage: Stage, finishedText: string) {
+  if (finished) return `${lead} ${finishedText}`
+  const next = stageOf(stage)
+  return next ? `${lead} ${next.label} unlocked.` : lead
+}
 
 export function guessFeedback(result: GuessResult): Feedback {
   if (result.correct) {
@@ -13,23 +19,23 @@ export function guessFeedback(result: GuessResult): Feedback {
       text: `Correct! +${result.pointsAwarded} points${bonus}.`,
     }
   }
-  const next = stageOf(result.stage)
-  const text = result.playerFinished
-    ? 'Not it. No guesses left, so 0 points this round.'
-    : next
-      ? `Not it. ${next.label} unlocked.`
-      : 'Not it.'
+  const text = missText(
+    'Not it.',
+    result.playerFinished,
+    result.stage,
+    'No guesses left, so 0 points this round.',
+  )
   return { attempts: result.attempt, tone: 'bad', text }
 }
 
 export function timeoutFeedback(round: RoundView): Feedback {
-  const stage = stageOf(round.myStage)
-  const text = round.myFinished
-    ? 'Time ran out. No guesses left this round.'
-    : stage
-      ? `Time ran out. ${stage.label} unlocked.`
-      : 'Time ran out.'
-  return { attempts: round.myAttempts, tone: 'bad', text }
+  const text = missText(
+    'Time ran out.',
+    round.myFinished,
+    round.myStage,
+    'No guesses left this round.',
+  )
+  return { attempts: round.myAttempts, tone: 'bad', text, id: `timeout-${round.myAttempts}` }
 }
 
 export function rejectedFeedback(attempts: number, message: string): Feedback {

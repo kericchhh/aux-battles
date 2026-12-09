@@ -1,4 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+
+import { FieldNotes } from '@/components/field-notes'
+import { describedBy } from '@/lib/described-by'
+import { Led } from '@/components/ui/led'
 
 type SegmentedProps<T> = {
   legend: string
@@ -10,18 +14,14 @@ type SegmentedProps<T> = {
 }
 
 export function Segmented<T>({ legend, name, options, value, onChange, hint }: SegmentedProps<T>) {
-  const selected = options.findIndex((option) => option.value === value)
+  const id = useId()
 
   return (
-    <fieldset className="grid gap-2">
+    <fieldset className="grid gap-2" aria-describedby={describedBy(id, { hint })}>
       <legend className="label mb-2">{legend}</legend>
-      <div
-        className="segmented"
-        style={{ '--count': options.length, '--selected': selected } as CSSProperties}
-      >
-        <span className="segmented-thumb" aria-hidden />
+      <div className="segmented">
         {options.map((option) => (
-          <label key={option.label}>
+          <label key={option.label} className="latch">
             <input
               type="radio"
               name={name}
@@ -30,11 +30,14 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
               onChange={() => onChange(option.value)}
               className="sr-only"
             />
-            <span>{option.label}</span>
+            <span className="latch-face">
+              <Led />
+              {option.label}
+            </span>
           </label>
         ))}
       </div>
-      {hint && <p className="text-dim">{hint}</p>}
+      <FieldNotes id={id} hint={hint} />
     </fieldset>
   )
 }

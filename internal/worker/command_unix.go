@@ -14,7 +14,7 @@ func runPlatformCommand(command *exec.Cmd) error {
 	return runUnixCommand(command, waitCommandExit)
 }
 
-func runUnixCommand(command *exec.Cmd, observeExit func(int) error) error {
+func runUnixCommand(command *exec.Cmd, observeExitWithoutReaping func(int) error) error {
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var mu sync.Mutex
 	stopped := false
@@ -24,7 +24,7 @@ func runUnixCommand(command *exec.Cmd, observeExit func(int) error) error {
 		if stopped {
 			return os.ErrProcessDone
 		}
-		err := syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+		err := killProcessGroup(command.Process.Pid)
 		if errors.Is(err, syscall.ESRCH) {
 			return os.ErrProcessDone
 		}
@@ -33,24 +33,34 @@ func runUnixCommand(command *exec.Cmd, observeExit func(int) error) error {
 	if err := command.Start(); err != nil {
 		return err
 	}
-	// Observe exit without reaping: the leader pins its PID until group cleanup
-	// finishes. No group signal may run after Wait releases that identity.
-	exitErr := observeExit(command.Process.Pid)
+	exitErr := observeExitWithoutReaping(command.Process.Pid)
 	mu.Lock()
-	var stopErr error
-	if !errors.Is(exitErr, syscall.ECHILD) {
-		stopErr = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		if errors.Is(stopErr, syscall.ESRCH) {
-			stopErr = nil
-		}
-	} else {
-		// ECHILD means ownership was lost; a numeric group signal is unsafe.
-		stopErr = command.Process.Kill()
-		if errors.Is(stopErr, os.ErrProcessDone) {
-			stopErr = nil
-		}
-	}
+	stopErr := stopGroupWhileLeaderPinsPID(command.Process, exitErr)
 	stopped = true
 	mu.Unlock()
 	return errors.Join(command.Wait(), exitErr, stopErr)
+}
+
+func stopGroupWhileLeaderPinsPID(leader *os.Process, exitErr error) error {
+	lostChildOwnership := errors.Is(exitErr, syscall.ECHILD)
+	if lostChildOwnership {
+		return killLeaderWithoutGroupSignal(leader)
+	}
+	err := killProcessGroup(leader.Pid)
+	if errors.Is(err, syscall.ESRCH) {
+		return nil
+	}
+	return err
+}
+
+func killLeaderWithoutGroupSignal(leader *os.Process) error {
+	err := leader.Kill()
+	if errors.Is(err, os.ErrProcessDone) {
+		return nil
+	}
+	return err
+}
+
+func killProcessGroup(leaderPID int) error {
+	return syscall.Kill(-leaderPID, syscall.SIGKILL)
 }

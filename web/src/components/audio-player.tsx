@@ -1,11 +1,9 @@
-import { Pause, Play } from 'lucide-react'
 import type { CSSProperties } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { ErrorText } from '@/components/error-text'
+import { TransportKey } from '@/components/transport-key'
 import type { useAudio } from '@/hooks/use-audio'
-
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+import { clock } from '@/lib/format'
 
 export function AudioPlayer({
   label,
@@ -17,18 +15,12 @@ export function AudioPlayer({
   const progress = audio.duration ? audio.time / audio.duration : 0
 
   if (audio.failed) {
-    return (
-      <p role="alert" className="text-alarm">
-        This audio could not be loaded.
-      </p>
-    )
+    return <ErrorText>This audio could not be loaded.</ErrorText>
   }
 
   return (
     <div role="group" aria-label={label} className="player">
-      <Button size="icon" aria-label={audio.playing ? 'Pause' : 'Play'} onClick={audio.toggle}>
-        {audio.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
-      </Button>
+      <TransportKey label="Play" playing={audio.playing} onClick={audio.toggle} />
       <input
         type="range"
         aria-label="Seek"

@@ -1,104 +1,141 @@
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
+import { useEffect } from 'react'
+import { useController, useForm, useWatch } from 'react-hook-form'
 
 import { uploadSong } from '@/api/songs'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { songDetailsSchema } from '@/lib/song-details'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
+import { SongDetailFields } from '@/components/song-detail-fields'
 import { Card } from '@/components/ui/card'
+import { useAudio } from '@/hooks/use-audio'
+import { useObjectUrl } from '@/hooks/use-object-url'
+import { ClipPreview } from './clip-preview'
+import { FileWell } from './file-well'
+import {
+  clipOverruns,
+  clipSeconds,
+  clipStart,
+  uploadBody,
+  uploadSchema,
+  type UploadValues,
+} from './upload-schema'
 
-const schema = songDetailsSchema.extend({
-  song: z
-    .custom<FileList>()
-    .refine((files) => Boolean(files?.[0]?.size), 'Choose an MP3 file')
-    .refine(
-      (files) => !files?.[0] || files[0].size <= 30 * 1024 * 1024,
-      'The file must be 30 MB or smaller',
-    ),
-  clipStartSeconds: z
-    .string()
-    .trim()
-    .refine(
-      (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0,
-      'Enter a start time of 0 or more seconds',
-    ),
-})
+type Form = ReturnType<typeof useUploadForm>['form']
 
-export function UploadForm({
-  className,
-  onUploaded,
-}: {
-  className?: string
-  onUploaded: (id: string) => void
-}) {
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { clipStartSeconds: '0' } })
-  const errors = form.formState.errors
+function useUploadForm(onUploaded: (id: string) => void) {
+  const form = useForm({
+    resolver: zodResolver(uploadSchema),
+    defaultValues: { clipStartSeconds: '0' },
+  })
   const upload = useMutation({ mutationFn: uploadSong })
-  function submit(values: z.output<typeof schema>) {
+  function send(values: UploadValues, done: () => void) {
     if (upload.isPending) return
-    const body = new FormData()
-    body.set('song', values.song[0]!)
-    for (const name of ['title', 'artist', 'genre', 'clipStartSeconds'] as const)
-      body.set(name, values[name])
-    upload.mutate(body, {
+    upload.mutate(uploadBody(values), {
       onSuccess: (song) => {
         form.reset()
+        done()
         onUploaded(song.id)
       },
     })
   }
 
+  return { form, upload, send }
+}
+
+function useSongFile(form: Form) {
+  const { field } = useController({ control: form.control, name: 'song' })
+  const file = field.value
+  const local = useObjectUrl()
+  const audio = useAudio(local.urlFor(file))
+  const choose = (next: File | undefined) => {
+    local.open(next)
+    form.setValue('song', next, { shouldValidate: form.formState.isSubmitted })
+    if (!form.formState.isSubmitted) form.clearErrors('song')
+  }
+  const refuse = () => {
+    local.open(undefined)
+    form.setValue('song', undefined)
+    form.setError('song', { message: 'Choose one MP3 file' })
+  }
+
+  return { file, audio, choose, refuse, inputRef: field.ref, clear: () => local.open(undefined) }
+}
+
+function useClip(form: Form, audio: ReturnType<typeof useAudio>) {
+  const start = clipStart(useWatch({ control: form.control, name: 'clipStartSeconds' }))
+  const { playing, time, toggle, seek } = audio
+  useEffect(() => {
+    if (playing && (start === null || time >= start + clipSeconds)) toggle()
+  }, [playing, time, start, toggle])
+  const field = form.register('clipStartSeconds', {
+    onChange: (event: { target: { value: string } }) => {
+      const next = clipStart(event.target.value)
+      if (playing && next !== null) seek(next)
+    },
+  })
+  const play = () => {
+    if (!playing && start !== null) seek(start)
+    toggle()
+  }
+  const fits = (values: UploadValues) => {
+    if (!clipOverruns(Number(values.clipStartSeconds), audio.duration)) return true
+    form.setError('clipStartSeconds', { message: 'The clip must end before the song does' })
+    return false
+  }
+
+  return { start, playing, play, field, fits }
+}
+
+type UploadFormProps = { className?: string; onUploaded: (id: string) => void }
+
+export function UploadForm({ className, onUploaded }: UploadFormProps) {
+  const { form, upload, send } = useUploadForm(onUploaded)
+  const errors = form.formState.errors
+  const song = useSongFile(form)
+  const clip = useClip(form, song.audio)
+
   return (
     <Card title="Song details" className={className}>
-      <form noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-5">
-        <Field
-          label="MP3 file"
-          {...form.register('song')}
-          type="file"
-          accept="audio/mpeg,.mp3"
-          hint="Up to 30 MB, with at least 12 seconds after the clip start."
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((values) => clip.fits(values) && send(values, song.clear))}
+        className="grid gap-5"
+      >
+        <FileWell
+          file={song.file}
+          length={song.audio.duration}
+          hint={`Up to 30 MB, with at least ${clipSeconds} seconds after the clip start.`}
           error={errors.song?.message}
+          onChoose={song.choose}
+          onRefuse={song.refuse}
+          inputRef={song.inputRef}
         />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field
-            label="Title"
-            {...form.register('title')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.title?.message}
-          />
-          <Field
-            label="Artist"
-            {...form.register('artist')}
-            maxLength={255}
-            autoComplete="off"
-            error={errors.artist?.message}
-          />
-          <Field
-            label="Genre"
-            {...form.register('genre')}
-            maxLength={50}
-            autoComplete="off"
-            error={errors.genre?.message}
-          />
-          <Field
-            label="Clip start (seconds)"
-            {...form.register('clipStartSeconds')}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            className="font-mono"
-            error={errors.clipStartSeconds?.message}
-          />
-        </div>
-        <FormError message={upload.error?.message} />
-        <Button type="submit" disabled={upload.isPending} className="w-fit">
-          {upload.isPending ? 'Uploading…' : 'Upload'}
-        </Button>
+        <SongDetailFields register={form.register} errors={errors} />
+        <Field
+          label="Clip start (seconds)"
+          {...clip.field}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
+          className="font-mono"
+          error={errors.clipStartSeconds?.message}
+        />
+        <ClipPreview
+          start={clip.start}
+          duration={song.audio.duration}
+          playing={clip.playing}
+          onToggle={clip.play}
+        />
+        <FormFooter
+          error={upload.error?.message}
+          pending={upload.isPending}
+          pendingLabel="Uploading…"
+          className="w-fit"
+        >
+          Upload
+        </FormFooter>
       </form>
     </Card>
   )

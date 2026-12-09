@@ -86,7 +86,7 @@ func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
 		}()
 	}
 	close(start)
-	statuses := map[string]int{}
+	statuses := map[LineupStatus]int{}
 	for range 2 {
 		r := <-results
 		if r.err != nil {

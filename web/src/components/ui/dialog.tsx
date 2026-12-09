@@ -36,12 +36,12 @@ export function DialogContent({
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
-  return <Primitive.Title className={cn('text-2xl', className)} {...props} />
+  return <Primitive.Title className={cn('dialog-title', className)} {...props} />
 }
 
 export function DialogDescription({
   className,
   ...props
 }: ComponentProps<typeof Primitive.Description>) {
-  return <Primitive.Description className={cn('text-dim', className)} {...props} />
+  return <Primitive.Description className={cn('text-muted', className)} {...props} />
 }

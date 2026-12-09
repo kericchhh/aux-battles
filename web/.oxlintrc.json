@@ -3,28 +3,126 @@
   "plugins": ["react", "typescript", "oxc", "jsx-a11y", "import"],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error",
+    "perf": "error"
   },
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "react/only-export-components": [
-      "warn",
+      "error",
       {
         "allowConstantExport": true
       }
     ],
     "react/react-in-jsx-scope": "off",
+    "react/no-array-index-key": "error",
     "import/no-unassigned-import": "off",
+    "import/no-cycle": "error",
     "jsx-a11y/prefer-tag-over-role": "off",
-    "jsx-a11y/media-has-caption": "off"
+    "jsx-a11y/media-has-caption": "off",
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 250,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 50,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "eslint/complexity": ["error", 10],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-params": ["error", 4],
+    "eslint/max-nested-callbacks": ["error", 3],
+    "eslint/require-await": "error",
+    "eslint/no-promise-executor-return": "error",
+    "eslint/no-negated-condition": "error",
+    "eslint/no-nested-ternary": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-useless-return": "error",
+    "eslint/prefer-template": "error",
+    "eslint/eqeqeq": "error",
+    "eslint/no-console": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-imports": "error",
+    "oxc/no-map-spread": "error"
   },
-  "ignorePatterns": ["dist"],
+  "ignorePatterns": ["dist", "src/api/types.gen.ts"],
   "overrides": [
     {
       "files": ["src/components/ui/**"],
       "rules": {
         "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": ["src/components/**", "src/lib/**", "src/hooks/**", "src/api/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/**", "@/routes/**", "@/router"],
+                "message": "Shared code must not depend on features or routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/**", "../**"],
+                "message": "A feature imports its own files relatively and never another feature."
+              },
+              {
+                "group": ["@/routes/**", "@/router"],
+                "message": "Features must not depend on routes."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx", "e2e/**", "src/test/**"],
+      "rules": {
+        "eslint/no-restricted-imports": "off",
+        "eslint/max-lines": [
+          "error",
+          {
+            "max": 400,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        "typescript/no-non-null-assertion": "off"
+      }
+    },
+    {
+      "files": ["src/features/auth/desk-scene/**"],
+      "rules": {
+        "eslint/max-lines": "off",
+        "eslint/max-lines-per-function": "off",
+        "eslint/complexity": "off",
+        "eslint/max-params": "off"
       }
     }
   ]

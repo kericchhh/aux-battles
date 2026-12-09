@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { battleEventsUrl, battleKey, battleQuery, isActive } from '@/api/battles'
+import { battleEventsUrl, battleKeys, battleQuery, isActive } from '@/api/battles'
 
 const pollMs = 3000
 const livePollMs = 30_000
@@ -24,7 +24,7 @@ export function useLiveBattle(battleId: string) {
     const source = new EventSource(battleEventsUrl(battleId))
     source.addEventListener('changed', () => {
       setLive(true)
-      void queryClient.invalidateQueries({ queryKey: battleKey(battleId) })
+      void queryClient.invalidateQueries({ queryKey: battleKeys.detail(battleId) })
     })
     source.onerror = () => setLive(source.readyState === EventSource.OPEN)
     return () => {

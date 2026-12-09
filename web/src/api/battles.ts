@@ -1,92 +1,30 @@
 import { queryOptions } from '@tanstack/react-query'
 
-import { api } from './client'
+import { api, apiUrl } from './client'
+import type {
+  Battle,
+  BattleRef,
+  BattleStatus,
+  BattleSummary,
+  GuessResult,
+  LineupResult,
+  Player,
+  Stage,
+  Stats,
+} from './types.gen'
 
-export type BattleStatus = 'PENDING' | 'SELECTING' | 'ONGOING' | 'FINISHED' | 'CANCELLED'
-export type Stage = 'DRUM' | 'BASS' | 'MELODY' | 'FULL'
-export type Outcome = 'WIN' | 'LOSS' | 'DRAW'
-export type EndReason = 'COMPLETED' | 'FORFEIT' | 'TIMEOUT'
-export type Player = { username: string }
-export type SongInfo = { title: string; artist: string }
-
-export type RoundView = {
-  id: string
-  number: number
-  status: 'WAITING' | 'GUESSING' | 'FINISHED'
-  myStage: Stage
-  myPoints: number
-  myFinished: boolean
-  opponentFinished: boolean
-  myAttempts: number
-  stageEndsAt: string | null
-}
-
-export type CompletedRound = {
-  number: number
-  myPoints: number
-  opponentPoints: number
-  mySong: SongInfo
-  opponentSong: SongInfo
-}
-
-export type Battle = {
-  id: string
-  status: BattleStatus
-  inviteCode: string
-  currentRound: number
-  rounds: number
-  guessSeconds: number | null
-  me: Player
-  opponent: Player | null
-  opponentJoined: boolean
-  myLineupLocked: boolean
-  opponentLineupLocked: boolean
-  outcome: Outcome | null
-  endReason: EndReason | null
-  myScore: number
-  opponentScore: number
-  round: RoundView | null
-  completedRounds: CompletedRound[]
-  serverTime: string
-}
-
-export type BattleSummary = {
-  id: string
-  status: BattleStatus
-  rounds: number
-  currentRound: number
-  opponent: Player | null
-  inviteCode: string | null
-  myScore: number
-  opponentScore: number
-  outcome: Outcome | null
-  endReason: EndReason | null
-  lastActivityAt: string
-}
-
-export type Stats = {
-  played: number
-  wins: number
-  losses: number
-  draws: number
-  bestScore: number
-  averageScore: number
-}
-
-export type GuessResult = {
-  battleId: string
-  roundId: string
-  attempt: number
-  correct: boolean
-  result: 'CORRECT' | 'INCORRECT' | 'TIMED_OUT'
-  basePoints: number
-  streakBonus: number
-  pointsAwarded: number
-  stage: Stage
-  playerFinished: boolean
-  roundFinished: boolean
-  battleStatus: BattleStatus
-}
+export type {
+  Battle,
+  BattleStatus,
+  BattleSummary,
+  CompletedRound,
+  GuessResult,
+  Outcome,
+  Player,
+  RoundView,
+  Stage,
+  Stats,
+} from './types.gen'
 
 export const maxRounds = 7
 export const timerOptions = [null, 30, 15] as const
@@ -95,39 +33,43 @@ export type GuessSeconds = (typeof timerOptions)[number]
 export const isActive = (status: BattleStatus) =>
   status === 'PENDING' || status === 'SELECTING' || status === 'ONGOING'
 
-export const battleKey = (id: string) => ['battles', id] as const
+export const battleKeys = {
+  list: ['battles', 'list'] as const,
+  detail: (id: string) => ['battles', 'detail', id] as const,
+  stats: ['stats'] as const,
+}
 
 export const battleQuery = (id: string) =>
   queryOptions({
-    queryKey: battleKey(id),
+    queryKey: battleKeys.detail(id),
     queryFn: () => api<Battle>(`/battles/${encodeURIComponent(id)}`),
   })
 
 export const battlesQuery = queryOptions({
-  queryKey: ['battles'],
+  queryKey: battleKeys.list,
   queryFn: () => api<BattleSummary[]>('/battles'),
   refetchInterval: 15_000,
 })
 
 export const statsQuery = queryOptions({
-  queryKey: ['stats'],
+  queryKey: battleKeys.stats,
   queryFn: () => api<Stats>('/users/me/stats'),
 })
 
 export const createBattle = (body: { rounds: number; guessSeconds: GuessSeconds }) =>
-  api<{ id: string; inviteCode: string }>('/battles', {
+  api<BattleRef>('/battles', {
     method: 'POST',
     body: JSON.stringify(body),
   })
 
 export const joinBattle = (inviteCode: string) =>
-  api<{ id: string }>('/battles/join', {
+  api<BattleRef>('/battles/join', {
     method: 'POST',
     body: JSON.stringify({ inviteCode }),
   })
 
 export const lockLineup = (battleId: string, songIds: string[]) =>
-  api<{ battleId: string; status: string }>(`/battles/${encodeURIComponent(battleId)}/lineup`, {
+  api<LineupResult>(`/battles/${encodeURIComponent(battleId)}/lineup`, {
     method: 'PUT',
     body: JSON.stringify({ songIds }),
   })
@@ -144,10 +86,10 @@ export const submitGuess = (roundId: string, guess: string, expectedAttempt: num
   })
 
 export const battleEventsUrl = (battleId: string) =>
-  `/api/battles/${encodeURIComponent(battleId)}/events`
+  apiUrl(`/battles/${encodeURIComponent(battleId)}/events`)
 
 export const roundAudioUrl = (roundId: string, stage: Stage) =>
-  `/api/rounds/${encodeURIComponent(roundId)}/audio?v=${stage}`
+  apiUrl(`/rounds/${encodeURIComponent(roundId)}/audio?v=${stage}`)
 
 export function opponentName(battle: { opponent: Player | null }, fallback = 'your opponent') {
   return battle.opponent?.username ?? fallback

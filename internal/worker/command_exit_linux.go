@@ -2,11 +2,15 @@ package worker
 
 import "syscall"
 
+const (
+	waitForPID                = 1
+	nilSiginfoPermitted       = 0
+	leaveChildWaitableForExec = syscall.WNOWAIT
+)
+
 func waitCommandExit(pid int) error {
 	for {
-		// Linux permits a nil siginfo pointer. WNOWAIT leaves the child
-		// waitable so os/exec can collect its status after group cleanup.
-		_, _, err := syscall.Syscall6(syscall.SYS_WAITID, 1, uintptr(pid), 0, syscall.WEXITED|syscall.WNOWAIT, 0, 0)
+		_, _, err := syscall.Syscall6(syscall.SYS_WAITID, waitForPID, uintptr(pid), nilSiginfoPermitted, syscall.WEXITED|leaveChildWaitableForExec, 0, 0)
 		if err == syscall.EINTR {
 			continue
 		}

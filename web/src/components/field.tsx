@@ -1,38 +1,37 @@
-import { useId, type ComponentProps } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 
+import { FieldNotes } from '@/components/field-notes'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { describedBy } from '@/lib/described-by'
 
-type FieldProps = ComponentProps<typeof Input> & {
-  label: string
-  error?: string
-  hint?: string
-}
+type Notes = { hint?: ReactNode; error?: string }
 
-export function Field({ label, error, hint, ...props }: FieldProps) {
-  const id = useId()
-  const hintId = hint ? `${id}-hint` : undefined
-  const errorId = error ? `${id}-error` : undefined
+type FieldShellProps = Notes & { id: string; label: string; children: ReactNode }
 
+export function FieldShell({ id, label, hint, error, children }: FieldShellProps) {
   return (
     <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
+      {children}
+      <FieldNotes id={id} hint={hint} error={error} />
+    </div>
+  )
+}
+
+type FieldProps = ComponentProps<typeof Input> & Notes & { label: string }
+
+export function Field({ label, error, hint, ...props }: FieldProps) {
+  const id = useId()
+
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
       <Input
         id={id}
         aria-invalid={error ? true : undefined}
-        aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+        aria-describedby={describedBy(id, { hint, error })}
         {...props}
       />
-      {hint && (
-        <p id={hintId} className="text-sm text-dim">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} className="animate-rise text-sm text-alarm">
-          {error}
-        </p>
-      )}
-    </div>
+    </FieldShell>
   )
 }

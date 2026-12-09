@@ -44,9 +44,11 @@ func (s *server) createBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	s.writeJSON(w, r, http.StatusCreated, struct {
-		ID string `json:"id"`
-	}{ID: id.String()})
+	s.writeJSON(w, r, http.StatusCreated, battleRef{ID: id.String()})
+}
+
+type battleRef struct {
+	ID string `json:"id"`
 }
 
 func (s *server) joinBattle(w http.ResponseWriter, r *http.Request) {
@@ -65,9 +67,7 @@ func (s *server) joinBattle(w http.ResponseWriter, r *http.Request) {
 		s.writeBattleError(w, r, err)
 		return
 	}
-	s.writeJSON(w, r, http.StatusOK, struct {
-		ID string `json:"id"`
-	}{ID: id.String()})
+	s.writeJSON(w, r, http.StatusOK, battleRef{ID: id.String()})
 }
 
 func (s *server) listBattles(w http.ResponseWriter, r *http.Request) {

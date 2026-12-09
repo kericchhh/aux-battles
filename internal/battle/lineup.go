@@ -11,8 +11,8 @@ import (
 )
 
 type LineupResult struct {
-	BattleID string `json:"battleId"`
-	Status   string `json:"status"`
+	BattleID string       `json:"battleId"`
+	Status   LineupStatus `json:"status"`
 }
 
 func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupResult, error) {
@@ -29,7 +29,7 @@ func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, 
 		}
 		seen[id] = true
 	}
-	status := "WAITING_ON_OPPONENT"
+	status := LineupWaiting
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
@@ -98,7 +98,7 @@ func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, 
 		if err := one(q.StartBattle(ctx, battleID)); err != nil {
 			return fmt.Errorf("start battle: %w", err)
 		}
-		status = "BATTLE_STARTED"
+		status = LineupStarted
 		return nil
 	})
 	if err != nil {
@@ -116,27 +116,41 @@ func (l *Lobby) checkLineupSongs(ctx context.Context, q *dbgen.Queries, songIDs 
 		return ErrSongNotFound
 	}
 	for _, song := range songs {
-		if normalizeTitle(song.Title) == "" {
-			return invalidInput("a selected song has an unmatchable title")
-		}
-		if song.Status != "READY" {
-			return ErrSongNotReady
-		}
-		if err := ctx.Err(); err != nil {
+		if err := l.checkLineupSong(ctx, song); err != nil {
 			return err
 		}
-		for _, path := range []pgtype.Text{song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath} {
-			if !path.Valid || path.String == "" {
-				return withCause(ErrAudioUnavailable, fmt.Errorf("song %s has an empty audio path", song.ID.String()))
-			}
-			file, _, err := l.media.OpenAudio(path.String)
-			if err != nil {
-				return withCause(ErrAudioUnavailable, fmt.Errorf("song %s: %w", song.ID.String(), err))
-			}
-			if err := file.Close(); err != nil {
-				return fmt.Errorf("close selected song audio: %w", err)
-			}
+	}
+	return nil
+}
+
+func (l *Lobby) checkLineupSong(ctx context.Context, song dbgen.GetLineupSongsRow) error {
+	if normalizeTitle(song.Title) == "" {
+		return invalidInput("a selected song has an unmatchable title")
+	}
+	if song.Status != "READY" {
+		return ErrSongNotReady
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, path := range []pgtype.Text{song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath} {
+		if err := l.checkSongAudio(song.ID, path); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func (l *Lobby) checkSongAudio(songID pgtype.UUID, path pgtype.Text) error {
+	if !path.Valid || path.String == "" {
+		return withCause(ErrAudioUnavailable, fmt.Errorf("song %s has an empty audio path", songID.String()))
+	}
+	file, _, err := l.media.OpenAudio(path.String)
+	if err != nil {
+		return withCause(ErrAudioUnavailable, fmt.Errorf("song %s: %w", songID.String(), err))
+	}
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("close selected song audio: %w", err)
 	}
 	return nil
 }

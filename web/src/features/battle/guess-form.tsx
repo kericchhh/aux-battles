@@ -2,16 +2,23 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
-import { battleKey, guessKey, submitGuess, type RoundView } from '@/api/battles'
+import { z } from 'zod/mini'
+import { battleKeys, guessKey, submitGuess, type RoundView } from '@/api/battles'
 import { isApiError } from '@/api/client'
 import { Field } from '@/components/field'
-import { FormError } from '@/components/form-error'
-import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/form-footer'
 import { guessFeedback, rejectedFeedback, type Feedback } from './feedback'
 
+const maxGuess = 255
+
 const schema = z.object({
-  guess: z.string().trim().min(1, 'Type a song title to guess').max(255, 'At most 255 characters'),
+  guess: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, 'Type a song title to guess'),
+      z.maxLength(maxGuess, `At most ${maxGuess} characters`),
+    ),
 })
 type GuessFormProps = {
   battleId: string
@@ -29,13 +36,13 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
     onSuccess: (result) => {
       setLastAttempt(result.attempt)
       onFeedback(guessFeedback(result))
-      form.reset()
+      form.reset(undefined, { keepFieldsRef: true })
       form.setFocus('guess')
     },
     onError: (error) => {
       if (isApiError(error, 409)) onFeedback(rejectedFeedback(attempt - 1, error.message))
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKey(battleId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: battleKeys.detail(battleId) }),
   })
   return (
     <form
@@ -43,20 +50,26 @@ export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
       onSubmit={form.handleSubmit(({ guess }) => {
         if (!send.isPending) send.mutate(guess)
       })}
-      className="grid gap-4"
+      className="guess-bar"
     >
-      <Field
-        label="Song title"
-        {...form.register('guess')}
-        maxLength={255}
-        autoComplete="off"
-        spellCheck={false}
-        error={form.formState.errors.guess?.message}
-      />
-      <FormError message={send.error && !isApiError(send.error, 409) ? send.error.message : null} />
-      <Button type="submit" disabled={send.isPending}>
-        {send.isPending ? 'Checking…' : 'Guess'}
-      </Button>
+      <fieldset className="grid min-w-0 gap-4">
+        <legend className="sr-only">Your guess</legend>
+        <Field
+          label="Song title"
+          {...form.register('guess')}
+          maxLength={maxGuess}
+          autoComplete="off"
+          spellCheck={false}
+          error={form.formState.errors.guess?.message}
+        />
+        <FormFooter
+          error={send.error && !isApiError(send.error, 409) ? send.error.message : null}
+          pending={send.isPending}
+          pendingLabel="Checking…"
+        >
+          Guess
+        </FormFooter>
+      </fieldset>
     </form>
   )
 }

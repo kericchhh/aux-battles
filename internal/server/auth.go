@@ -201,6 +201,20 @@ func (s *server) currentUser(r *http.Request) (dbgen.GetValidSessionRow, error) 
 	return user, err
 }
 
+type userRole string
+
+const (
+	roleUser  userRole = "USER"
+	roleAdmin userRole = "ADMIN"
+)
+
+type currentUserResponse struct {
+	ID       string   `json:"id"`
+	Username string   `json:"username"`
+	Email    string   `json:"email"`
+	Role     userRole `json:"role"`
+}
+
 func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
@@ -214,16 +228,11 @@ func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "could not get user")
 		return
 	}
-	s.writeJSON(w, r, http.StatusOK, struct {
-		ID       string `json:"id"`
-		Username string `json:"username"`
-		Email    string `json:"email"`
-		Role     string `json:"role"`
-	}{
+	s.writeJSON(w, r, http.StatusOK, currentUserResponse{
 		ID:       user.ID.String(),
 		Username: user.Username,
 		Email:    user.Email,
-		Role:     user.Role,
+		Role:     userRole(user.Role),
 	})
 }
 

@@ -1,10 +1,10 @@
-import { createBrowserRouter, Outlet } from 'react-router'
+import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 import { PageLoader } from '@/components/page-loader'
 import { ErrorPage } from '@/routes/error-page'
 import { NotFound } from '@/routes/not-found'
 import { AdminOnly, GuestOnly, RequireAuth } from '@/routes/require-auth'
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     errorElement: <ErrorPage />,
     HydrateFallback: PageLoader,
@@ -17,12 +17,19 @@ export const router = createBrowserRouter([
         ),
         children: [
           {
-            path: '/sign-in',
-            lazy: async () => ({ Component: (await import('@/routes/sign-in')).SignIn }),
-          },
-          {
-            path: '/register',
-            lazy: async () => ({ Component: (await import('@/routes/register')).Register }),
+            lazy: async () => ({
+              Component: (await import('@/features/auth/auth-layout')).AuthLayout,
+            }),
+            children: [
+              {
+                path: '/sign-in',
+                lazy: async () => ({ Component: (await import('@/routes/sign-in')).SignIn }),
+              },
+              {
+                path: '/register',
+                lazy: async () => ({ Component: (await import('@/routes/register')).Register }),
+              },
+            ],
           },
         ],
       },
@@ -58,4 +65,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
-])
+]
+
+export const router = createBrowserRouter(routes)

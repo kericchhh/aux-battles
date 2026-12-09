@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ListMusic, LogOut } from 'lucide-react'
-import { Link, Outlet, useNavigate } from 'react-router'
+import { LogOut } from 'lucide-react'
+import { lazy, Suspense, ViewTransition, type ReactNode } from 'react'
+import { NavLink, Outlet, useMatch, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { signOut, type User } from '@/api/auth'
@@ -8,10 +9,20 @@ import { HowToPlay } from '@/components/game/how-to-play'
 import { Brand } from '@/components/layout/brand'
 import { Button } from '@/components/ui/button'
 
-export function AppShell({ user }: { user: User }) {
+const AdminMenu = lazy(() =>
+  import('@/components/layout/admin-menu').then((mod) => ({ default: mod.AdminMenu })),
+)
+
+const links = [
+  { to: '/', label: 'Play', admin: false },
+  { to: '/admin/songs', label: 'Songs', admin: true },
+  { to: '/upload', label: 'Upload', admin: true },
+]
+
+function useSignOut() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const logout = useMutation({
+  return useMutation({
     mutationFn: signOut,
     onSuccess: () => {
       queryClient.clear()
@@ -19,47 +30,89 @@ export function AppShell({ user }: { user: User }) {
     },
     onError: () => toast.error('Could not sign out. Try again.'),
   })
+}
+
+function UserControls({ user }: { user: User }) {
+  const logout = useSignOut()
+  return (
+    <>
+      <span className="avatar" aria-hidden>
+        {user.username.slice(0, 1)}
+      </span>
+      <span className="appbar-user">{user.username}</span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Sign out"
+        title="Sign out"
+        data-nudge
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+      >
+        <LogOut aria-hidden />
+      </Button>
+    </>
+  )
+}
+
+export function PageMain({ children }: { children: ReactNode }) {
+  return (
+    <main id="main" tabIndex={-1} className="page shell flex-1">
+      {children}
+    </main>
+  )
+}
+
+function AppBar({ user }: { user: User }) {
+  const admin = user.role === 'ADMIN'
+  const visible = links.filter((link) => admin || !link.admin)
+
+  return (
+    <header className="appbar" data-admin={admin || undefined}>
+      <div className="shell flex min-h-16 items-center gap-1">
+        <Brand />
+        <nav aria-label="Main" className="nav">
+          {visible.map((link) => (
+            <NavLink key={link.to} to={link.to} end className="nav-link">
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          {admin && (
+            <Suspense>
+              <AdminMenu links={visible} />
+            </Suspense>
+          )}
+          <HowToPlay />
+          <UserControls user={user} />
+        </div>
+      </div>
+    </header>
+  )
+}
+
+export function AppShell({ user }: { user: User }) {
+  const ownBar = useMatch('/battles/:battleId') !== null
+  const page = (
+    <ViewTransition>
+      <Outlet />
+    </ViewTransition>
+  )
 
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="topbar">
-        <div className="shell flex h-16 items-center gap-4">
-          <Brand />
-          <div className="ml-auto flex items-center gap-2">
-            {user.role === 'ADMIN' && (
-              <Button variant="ghost" asChild>
-                <Link to="/admin/songs">
-                  <ListMusic aria-hidden />
-                  <span className="hidden sm:inline">Songs</span>
-                  <span className="sr-only sm:hidden">Manage songs</span>
-                </Link>
-              </Button>
-            )}
-            <HowToPlay />
-            <span className="avatar" aria-hidden>
-              {user.username.slice(0, 1)}
-            </span>
-            <span className="hidden sm:inline">{user.username}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Sign out"
-              title="Sign out"
-              data-nudge
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-            >
-              <LogOut aria-hidden />
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main id="main" tabIndex={-1} className="shell flex-1 py-8 outline-none sm:py-12">
-        <Outlet />
-      </main>
+      {ownBar ? (
+        page
+      ) : (
+        <>
+          <AppBar user={user} />
+          <PageMain>{page}</PageMain>
+        </>
+      )}
     </div>
   )
 }

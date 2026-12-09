@@ -1,8 +1,8 @@
 export function ScoreLine({ mine, theirs }: { mine: number; theirs: number }) {
   return (
-    <span className="font-mono tabular">
+    <span className="score-line">
       <span aria-hidden>
-        {mine}–{theirs}
+        <b>{mine}</b>–<em>{theirs}</em>
       </span>
       <span className="sr-only">
         You {mine}, them {theirs}

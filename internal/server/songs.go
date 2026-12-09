@@ -121,11 +121,24 @@ func decodeSongCursor(raw string) (time.Time, pgtype.UUID, error) {
 	return createdAt, id, nil
 }
 
+type songStatus string
+
+const (
+	songProcessing songStatus = "PROCESSING"
+	songReady      songStatus = "READY"
+	songFailed     songStatus = "FAILED"
+)
+
+type queuedSong struct {
+	ID     string     `json:"id"`
+	Status songStatus `json:"status"`
+}
+
 type songStatusResponse struct {
 	ID              string      `json:"id"`
 	Title           string      `json:"title"`
 	Artist          string      `json:"artist"`
-	Status          string      `json:"status"`
+	Status          songStatus  `json:"status"`
 	ProcessingError pgtype.Text `json:"processingError"`
 }
 
@@ -146,7 +159,7 @@ func (s *server) getSongStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.writeJSON(w, r, http.StatusOK, songStatusResponse{
-		ID: song.ID, Title: song.Title, Artist: song.Artist, Status: song.Status, ProcessingError: song.ProcessingError,
+		ID: song.ID, Title: song.Title, Artist: song.Artist, Status: songStatus(song.Status), ProcessingError: song.ProcessingError,
 	})
 }
 
@@ -194,7 +207,5 @@ func (s *server) uploadSong(w http.ResponseWriter, r *http.Request) {
 	}
 	s.loggerFor(r.Context()).Info("song queued", "song_id", song.ID)
 
-	s.writeJSON(w, r, http.StatusAccepted, map[string]string{
-		"id": song.ID, "status": song.Status,
-	})
+	s.writeJSON(w, r, http.StatusAccepted, queuedSong{ID: song.ID, Status: songStatus(song.Status)})
 }

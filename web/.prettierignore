@@ -1,2 +1,4 @@
 dist
 pnpm-lock.yaml
+src/api/types.gen.ts
+.impeccable

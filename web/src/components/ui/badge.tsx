@@ -1,9 +1,12 @@
-import type { ComponentProps } from 'react'
+import type { ReactNode } from 'react'
 
-import { cn } from '@/lib/utils'
+import { Led, type LedTone } from './led'
 
-type BadgeProps = ComponentProps<'span'> & { tone?: 'idle' | 'live' | 'win' | 'alarm' }
-
-export function Badge({ tone = 'idle', className, ...props }: BadgeProps) {
-  return <span data-tone={tone} className={cn('badge', className)} {...props} />
+export function Badge({ tone = 'gray', children }: { tone?: LedTone; children: ReactNode }) {
+  return (
+    <span className="badge">
+      <Led tone={tone} lit={tone !== 'gray'} />
+      {children}
+    </span>
+  )
 }

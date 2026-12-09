@@ -1,10 +1,9 @@
+import { Pending } from '@/components/pending'
+
 export function PageLoader({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" className="grid min-h-[50dvh] place-items-center">
-      <span className="flex items-center gap-3 text-dim">
-        <span className="status-dot" aria-hidden />
-        {label}…
-      </span>
+    <div className="grid min-h-[50dvh] place-items-center">
+      <Pending>{label}…</Pending>
     </div>
   )
 }

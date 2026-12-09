@@ -65,7 +65,6 @@ type Job struct {
 	AttemptCount     int32
 }
 
-// Outcome describes how a worker iteration ended.
 type Outcome string
 
 const (
