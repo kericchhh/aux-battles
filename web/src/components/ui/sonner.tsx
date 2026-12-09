@@ -1,8 +1,9 @@
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
+import { Led } from '@/components/ui/led'
 
 const icons = {
-  success: <span className="led" data-tone="green" data-lit aria-hidden />,
-  error: <span className="led" data-tone="red" data-lit aria-hidden />,
+  success: <Led tone="green" lit />,
+  error: <Led tone="red" lit />,
 }
 
 export function Toaster(props: ToasterProps) {

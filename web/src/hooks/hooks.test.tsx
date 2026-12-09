@@ -7,35 +7,9 @@ import { useAudioPreview } from './use-audio-preview'
 import { useCountdown } from './use-countdown'
 import { useDebounced } from './use-debounced'
 import { useLiveBattle } from './use-live-battle'
+import { stubLocalAudio } from '@/test/audio'
 import { battle } from '@/test/fixtures'
 import { json, mockFetch } from '@/test/render'
-
-class TestAudio extends EventTarget {
-  static instances: TestAudio[] = []
-  paused = true
-  ended = false
-  error: object | null = null
-  currentTime = 0
-  duration = 12
-  preload = ''
-  play = vi.fn(() => {
-    this.paused = false
-    this.dispatchEvent(new Event('play'))
-    return Promise.resolve()
-  })
-  pause = vi.fn(() => {
-    this.paused = true
-    this.dispatchEvent(new Event('pause'))
-  })
-  removeAttribute = vi.fn()
-  load = vi.fn()
-  src: string
-  constructor(src: string) {
-    super()
-    this.src = src
-    TestAudio.instances.push(this)
-  }
-}
 
 class TestSource extends EventTarget {
   static OPEN = 1
@@ -54,55 +28,45 @@ class TestSource extends EventTarget {
 afterEach(() => vi.useRealTimers())
 
 it('does not reload unchanged audio when autoplay changes and releases downloads on cleanup', () => {
-  TestAudio.instances = []
-  vi.stubGlobal('Audio', TestAudio)
+  const audio = stubLocalAudio()
   const { result, rerender, unmount } = renderHook(({ auto }) => useAudio('/stem', auto), {
     initialProps: { auto: true },
   })
-  const element = TestAudio.instances[0]!
+  const [element] = audio.elements()
   act(() => {
-    element.currentTime = 4
-    element.dispatchEvent(new Event('timeupdate'))
+    element!.currentTime = 4
+    element!.dispatchEvent(new Event('timeupdate'))
   })
   rerender({ auto: false })
-  expect(TestAudio.instances).toHaveLength(1)
+  expect(audio.elements()).toHaveLength(1)
   expect(result.current.time).toBe(4)
-  act(() => {
-    element.error = {}
-    element.dispatchEvent(new Event('error'))
-  })
+  audio.fail(element!)
   expect(result.current.failed).toBe(true)
   unmount()
-  expect(element.pause).toHaveBeenCalled()
-  expect(element.removeAttribute).toHaveBeenCalledWith('src')
-  expect(element.load).toHaveBeenCalled()
+  expect(audio.pause.mock.contexts).toContain(element)
+  expect(element!.hasAttribute('src')).toBe(false)
+  expect(audio.load.mock.contexts).toContain(element)
 })
 
 it('stops the previous preview and reports audio errors', () => {
-  TestAudio.instances = []
-  vi.stubGlobal('Audio', TestAudio)
+  const audio = stubLocalAudio()
   const { result } = renderHook(() => useAudioPreview((id) => `/songs/${id}`, ['first', 'second']))
   act(() => result.current.toggle('first'))
-  const first = TestAudio.instances[0]!
+  const [first] = audio.elements()
   act(() => result.current.toggle('second'))
-  expect(first.pause).toHaveBeenCalled()
-  expect(first.removeAttribute).toHaveBeenCalledWith('src')
-  const second = TestAudio.instances[1]!
-  act(() => {
-    second.error = {}
-    second.dispatchEvent(new Event('error'))
-  })
+  expect(audio.pause.mock.contexts).toContain(first)
+  expect(first!.hasAttribute('src')).toBe(false)
+  audio.fail(audio.elements()[1]!)
   expect(result.current.playing).toBeNull()
   expect(result.current.failed).toBe('second')
   act(() => result.current.toggle('second'))
-  expect(TestAudio.instances).toHaveLength(3)
-  expect(TestAudio.instances[2]!.play).toHaveBeenCalledOnce()
+  const third = audio.elements()[2]
+  expect(audio.play.mock.contexts.filter((context) => context === third)).toHaveLength(1)
   expect(result.current.failed).toBeNull()
 })
 
 it('stops a preview whose song leaves the list', () => {
-  TestAudio.instances = []
-  vi.stubGlobal('Audio', TestAudio)
+  const audio = stubLocalAudio()
   const { result, rerender } = renderHook(
     ({ ids }) => useAudioPreview((id) => `/songs/${id}`, ids),
     { initialProps: { ids: ['first'] } },
@@ -110,7 +74,7 @@ it('stops a preview whose song leaves the list', () => {
   act(() => result.current.toggle('first'))
   rerender({ ids: [] })
   expect(result.current.playing).toBeNull()
-  expect(TestAudio.instances[0]!.pause).toHaveBeenCalled()
+  expect(audio.pause.mock.contexts).toContain(audio.elements()[0])
 })
 
 it('uses the server clock and cancels countdown/debounce timers on unmount', async () => {

@@ -1,16 +1,8 @@
 import type { ReactNode } from 'react'
+import { AlertDialog } from 'radix-ui'
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { ModalSurface } from '@/components/ui/modal-surface'
 
 export type ConfirmCopy = { title: string; description: string; confirm: string; cancel: string }
 
@@ -18,16 +10,23 @@ type ConfirmContentProps = ConfirmCopy & { onConfirm: () => void }
 
 function ConfirmContent({ title, description, confirm, cancel, onConfirm }: ConfirmContentProps) {
   return (
-    <AlertDialogContent>
-      <AlertDialogTitle>{title}</AlertDialogTitle>
-      <AlertDialogDescription>{description}</AlertDialogDescription>
-      <AlertDialogFooter>
-        <AlertDialogCancel>{cancel}</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={onConfirm}>
-          {confirm}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
+    <AlertDialog.Portal>
+      <AlertDialog.Overlay className="dialog-overlay" />
+      <AlertDialog.Content asChild>
+        <ModalSurface>
+          <AlertDialog.Title className="confirm-title">{title}</AlertDialog.Title>
+          <AlertDialog.Description className="text-muted">{description}</AlertDialog.Description>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button variant="secondary" asChild>
+              <AlertDialog.Cancel>{cancel}</AlertDialog.Cancel>
+            </Button>
+            <Button variant="destructive" asChild>
+              <AlertDialog.Action onClick={onConfirm}>{confirm}</AlertDialog.Action>
+            </Button>
+          </div>
+        </ModalSurface>
+      </AlertDialog.Content>
+    </AlertDialog.Portal>
   )
 }
 
@@ -44,14 +43,14 @@ export function ConfirmButton({
   ...content
 }: ConfirmButtonProps) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
+    <AlertDialog.Root>
+      <AlertDialog.Trigger asChild>
         <Button variant="destructive" disabled={disabled} aria-describedby={describedBy}>
           {children}
         </Button>
-      </AlertDialogTrigger>
+      </AlertDialog.Trigger>
       <ConfirmContent {...content} />
-    </AlertDialog>
+    </AlertDialog.Root>
   )
 }
 
@@ -62,8 +61,8 @@ type ConfirmDialogProps = ConfirmContentProps & {
 
 export function ConfirmDialog({ open, onOpenChange, ...content }: ConfirmDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <ConfirmContent {...content} />
-    </AlertDialog>
+    </AlertDialog.Root>
   )
 }

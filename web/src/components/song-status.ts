@@ -1,8 +1,8 @@
 import type { SongState } from '@/api/types.gen'
-import type { Tone } from '@/components/ui/badge'
+import type { LedTone } from '@/components/ui/led'
 
 export const songStatus = {
-  PROCESSING: { label: 'Processing', tone: 'live' },
-  READY: { label: 'Ready', tone: 'win' },
-  FAILED: { label: 'Failed', tone: 'alarm' },
-} as const satisfies Record<SongState, { label: string; tone: Tone }>
+  PROCESSING: { label: 'Processing', tone: 'amber' },
+  READY: { label: 'Ready', tone: 'green' },
+  FAILED: { label: 'Failed', tone: 'red' },
+} as const satisfies Record<SongState, { label: string; tone: LedTone }>

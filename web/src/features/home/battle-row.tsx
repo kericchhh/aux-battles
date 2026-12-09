@@ -6,13 +6,14 @@ import { ScoreLine } from '@/components/score-line'
 import { CountOf } from '@/components/count-of'
 import { countLabel } from '@/lib/format'
 import { stepState } from '@/lib/step-state'
+import { Led } from '@/components/ui/led'
 
 const ledTones = { WIN: 'green', LOSS: 'red', DRAW: 'gray' } as const
 
 function StatusLed({ battle }: { battle: BattleSummary }) {
-  if (battle.outcome) return <span className="led" data-tone={ledTones[battle.outcome]} data-lit />
-  if (battle.status === 'CANCELLED') return <span className="led" data-tone="gray" />
-  return <span className="led" data-lit />
+  if (battle.outcome) return <Led tone={ledTones[battle.outcome]} lit />
+  if (battle.status === 'CANCELLED') return <Led tone="gray" />
+  return <Led lit />
 }
 
 function Title({ battle }: { battle: BattleSummary }) {

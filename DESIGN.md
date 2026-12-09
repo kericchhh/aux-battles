@@ -61,22 +61,6 @@ typography:
     lineHeight: 0.84
     letterSpacing: "-0.04em"
     textTransform: uppercase
-  display-flash:
-    fontFamily: Archivo
-    fontWeight: 900
-    fontVariation: "'wdth' 125"
-    fontSize: "clamp(34px, 13cqi, 86px)"
-    lineHeight: 0.86
-    letterSpacing: "-0.03em"
-    textTransform: uppercase
-  display-stage:
-    fontFamily: Archivo
-    fontWeight: 900
-    fontVariation: "'wdth' 125"
-    fontSize: "clamp(34px, 14cqi, 70px)"
-    lineHeight: 0.84
-    letterSpacing: "-0.03em"
-    textTransform: uppercase
   display-entry:
     fontFamily: Archivo
     fontWeight: 900
@@ -93,12 +77,6 @@ typography:
     lineHeight: 0.9
     letterSpacing: "-0.03em"
     textTransform: uppercase
-  song-title:
-    fontFamily: Archivo
-    fontWeight: 800
-    fontSize: "clamp(32px, 11cqi, 44px)"
-    lineHeight: 1.02
-    letterSpacing: "-0.02em"
   lede:
     fontFamily: Archivo
     fontWeight: 400
@@ -164,14 +142,6 @@ typography:
     fontWeight: 600
     fontSize: 15px
     lineHeight: 1
-  key-wide:
-    fontFamily: Archivo
-    fontWeight: 800
-    fontVariation: "'wdth' 112"
-    fontSize: 16px
-    lineHeight: 1
-    letterSpacing: "0.04em"
-    textTransform: uppercase
   wordmark:
     fontFamily: Archivo
     fontWeight: 700
@@ -181,22 +151,9 @@ typography:
     letterSpacing: "-0.01em"
   value-countdown:
     fontFamily: Chivo Mono
-    fontWeight: 700
-    fontSize: 168px
+    fontWeight: 400
+    fontSize: 96px
     lineHeight: 1
-    fontFeature: tnum
-  value-total:
-    fontFamily: Chivo Mono
-    fontWeight: 600
-    fontSize: 52px
-    lineHeight: 1
-    fontFeature: tnum
-  value-lg:
-    fontFamily: Chivo Mono
-    fontWeight: 600
-    fontSize: 24px
-    lineHeight: 1
-    fontFeature: tnum
   value-md:
     fontFamily: Chivo Mono
     fontWeight: 600
@@ -212,10 +169,9 @@ typography:
   value-code:
     fontFamily: Chivo Mono
     fontWeight: 400
-    fontSize: 22px
-    lineHeight: 1
-    letterSpacing: "0.32em"
-    textTransform: uppercase
+    fontSize: 30px
+    lineHeight: 1.2
+    letterSpacing: "0.3em"
 rounded:
   xs: 1px
   sm: 4px
@@ -249,11 +205,6 @@ components:
   key-danger:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.red}"
-  key-square:
-    height: 52px
-    width: 52px
-  key-wide:
-    height: 58px
   latch:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.muted}"
@@ -319,7 +270,7 @@ components:
 
 ## Overview
 
-**Creative North Star:** It plays like a real mixing desk. Each stage of a round solos one stem, and the interface behaves like the console doing it: a channel lights up, its fader springs up, the meters move with the music and the prize rolls down on a tape counter.
+**Creative North Star:** It plays like a real mixing desk. Each stage of a round solos one stem, and the interface behaves like the console doing it: a channel lights up, its fader springs up, the meters move with the music and the scores roll on tape counters.
 
 **Product context:** a two-player song-guessing game. You hear your opponent's song one stem at a time, drums first, then bass, melody and the full mix, and earlier correct guesses score more. The web client covers sign-in and register, the lobby, upload, battles from the waiting room to the results, and admin song management.
 
@@ -340,7 +291,7 @@ components:
 
 ## Colors
 
-**Strategy:** Committed. Graphite neutrals carry the interface, amber is the one dominant light, and cyan, green and red are signal lights with one meaning each. Amber fills a whole surface only on primary keys, the ticker band and the first info card.
+**Strategy:** Committed. Graphite neutrals carry the interface, amber is the one dominant light, and cyan, green and red are signal lights with one meaning each. Amber fills a whole surface only on primary keys and the first info card.
 
 **Light or dark:** dark only. The scene is a studio after hours, and lights only read as lights on a dark console. There is no light theme and no theme switch; `color-scheme` is `dark` and `theme-color` is `room`.
 
@@ -378,22 +329,21 @@ Contrast, WCAG AA, measured on `panel` unless noted:
 
 ## Typography
 
-Two variable families from the same foundry, Omnibus-Type, bundled with the app through Fontsource. They replace Geist and Geist Mono.
-- **Archivo** sets every word. Its weight (100 to 900) and width (62 to 125%) axes are both loaded.
+Two variable families from the same foundry, Omnibus-Type, bundled with the app through Fontsource. - **Archivo** sets every word. Its weight (100 to 900) and width (62 to 125%) axes are both loaded.
 - **Chivo Mono** sets every value: scores, points, the timer, codes, durations and counts.
 
 **Width is volume.** Archivo's width axis carries the hierarchy, like the print on a console:
 - 75%: legends, plates and tape, condensed capitals like the print under a fader.
 - 87.5%: navigation, latching keys and tabs.
 - 100%: app text, keys and song titles.
-- 112%: the wordmark and wide keys.
+- 112%: the wordmark.
 - 125%: display type, always heavy and uppercase.
 
 Set width with `font-stretch`; the Fontsource face maps it to the `wdth` axis.
 
 **Display type** is for five words or fewer: a page title, a stage, a result, a moment. Never song titles or sentences. It sits on the same two hard shadows as a key, in the shades of its tone: `-s1` at 0.03em and `-s2` at 0.06em below the glyphs. Display sizes use container units clamped by the token, so a title fills the component it sits in, not the viewport.
 
-**Case:** all copy is sentence case in the source. Display type, legends, plates, tape, navigation and wide keys are uppercased in CSS, so screen readers and copied text get normal case. Usernames keep their own case and spacing, even inside a legend. One-line ledes, captions and status lines have no final full stop; errors and multi-sentence text keep theirs.
+**Case:** all copy is sentence case in the source. Display type, legends, plates, tape and navigation are uppercased in CSS, so screen readers and copied text get normal case. Usernames keep their own case and spacing, even inside a legend. One-line ledes, captions and status lines have no final full stop; errors and multi-sentence text keep theirs.
 
 **Values** always use Chivo Mono with tabular figures and roll on a tape counter when they change (see Components). Counts inside a sentence, such as "Round 2 of 3" or "Guess 1 of 4", set only their figures in mono.
 
@@ -409,7 +359,7 @@ No pixel, dot-matrix or segment-display fonts anywhere, including the timer and 
 - **Battle screens** replace the app bar with the game bar: you on the left, the round and the timer in the middle, the opponent on the right, and a menu with how to play and forfeit. On phones the guess field is pinned to the bottom of the screen.
 - **Lobby order:** host or join, then ongoing battles, then finished battles with stats, then the three info cards. A new player with no battles sees the info cards right after the actions.
 - **Sign in and register** split the screen: the 3D desk stage on the left (1.15fr) and the form on a screwed metal panel on the right (1fr). On phones the stage becomes a band at least 340px tall above the form. There is no hard edge between them: the desk fades into `room` over its last 160px, and the panel's metal fades in from transparent (over 16 to 120px from the left on wide screens, and over the top 48px on phones), with screws only on its outer corners.
-- **Intentional breaks:** the amber ticker band is rotated −1.4° and bleeds past the gutters, and each tape label sits a little crooked (between −1.5° and 1°). Nothing else is rotated.
+- **Intentional breaks:** each tape label sits a little crooked (between −1.5° and 1°). Nothing else is rotated.
 
 ## Elevation & Depth
 
@@ -439,7 +389,7 @@ A nested corner uses the outer radius minus the gap. Drawn hardware keeps its ow
 Every control has a touch target of at least 44px.
 
 **Keys** (buttons): a face on a dark base with two hard shadows.
-- Default: a `raised` face with `ink` text. Square icon keys and wide keys use their own sizes; wide keys set uppercase 112% type.
+- Default: a `raised` face with `ink` text. Square icon keys use their own size.
 - Hover: the face turns `hover`, or `amber-hi` on a primary key. A primary key also runs one light glint across its face (700ms).
 - Active: the face drops 4px in 90ms.
 - Focus-visible: a 2px `amber` outline at a 3px offset.
@@ -450,7 +400,7 @@ Every control has a touch target of at least 44px.
 
 **Ghost and icon keys** are for secondary actions: no face until hover, `muted` text that turns `ink`.
 
-**Inputs** are inset `groove` wells with a visible `edge` border and 16px text, so iOS does not zoom. Hover brightens the border to `edge-hover`; focus turns it `amber` and adds the focus outline; an invalid field gets a `red` border and an error line (a red dot and the message) linked with `aria-describedby`; disabled is 50% opacity. The join code field uses `value-code`. The rounds stepper shows its value in amber mono between two square keys, with one LED per round below.
+**Inputs** are inset `groove` wells with a visible `edge` border and 16px text, so iOS does not zoom. Hover brightens the border to `edge-hover`; focus turns it `amber` and adds the focus outline; an invalid field gets a `red` border and an error line (a red dot and the message) linked with `aria-describedby`; disabled is 50% opacity. The invite code in the waiting room uses `value-code`; the join field types its code in mono capitals. The rounds stepper shows its value in amber mono between two square keys, with one LED per round below.
 
 **Modules** (cards) are brushed metal panels with a screw in each corner, the module shadow and an engraved plate for a heading: condensed capitals followed by a rule that fades out. A module never sits inside another module.
 
@@ -474,9 +424,7 @@ Every control has a touch target of at least 44px.
 
 The spotlight beam slides to the soloed strip on the spring. The desk comes in a small size for the game and a large one for sign-in and the info cards.
 
-**Meters** have 12 segments per channel: 7 green, 3 amber and 2 red at the top. They show real left and right levels from Web Audio on the playing clip, with peak hold. Meters and the timer update outside React renders.
-
-**The master fader** sets real playback volume through a Web Audio gain node. It is keyboard operable (a range input underneath) and remembered per device.
+**Meters** have 12 segments per channel: 7 green, 3 amber and 2 red at the top. They show a smoothed synthetic left and right signal while the clip plays, with peak hold. Meters and the timer update outside React renders.
 
 **The game bar** is a 60px brushed-metal bar that replaces the app bar on a battle. It shows your name with your score in amber on the left, the opponent's score and name in cyan on the right, and the round ("Round 2 of 3") and timer in the middle. Before the battle starts the middle reads "Waiting" or "Pick songs", and after it ends it shows the result word; scores appear only while the battle is playing, since the results show them. The timer turns red for the last 10 seconds. Your side flashes green on a correct guess. A menu key on the right holds Back to battles, How to play and, while the battle can be forfeited, Forfeit. Below a 340px container each side stacks its name over its score.
 
@@ -493,8 +441,6 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 **Dialogs and menus** are `panel` with the floating shadow and `lg` corners.
 
 **The VU meter** (stats) is a needle on a `vu-face` dial with a red zone. The needle swings on a slow spring, over 1.6 seconds.
-
-**The ticker band** is an amber band of condensed capitals scrolling slowly, at most one per page. It stops with the pause key and stands still under reduced motion.
 
 **The wordmark** is "aux/battles" with a muted slash, in Archivo at 112% width. **The mark** is two fader slots on a panel tile, the left cap amber and high, the right cap ink and low. The mark is also the favicon.
 
@@ -516,19 +462,18 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 
 ## Motion
 
-- **Approach:** expressive in the battle, intentional in the app chrome. Every animation shows a state change. The only motion that is pure atmosphere is the sign-in desk, the ticker and the info card demos, and all three stop with the pause key.
-- **Tools:** Motion (`motion/react`) is wired in `main.tsx` through `LazyMotion` with lazily loaded features (`lib/motion-features.ts`) and `MotionConfig reducedMotion="user"`. It is used only for the feedback word's exit; the battle moments are CSS animations in `styles/moments.css`; React Router view transitions for page changes; plain CSS for hover, focus and press. Meters, the timer and the 3D desk run on `requestAnimationFrame` outside React renders.
+- **Approach:** expressive in the battle, intentional in the app chrome. Every animation shows a state change. The only motion that is pure atmosphere is the sign-in desk and the info card demos, and both stop with the pause key.
 - **Easing:**
   - out, `cubic-bezier(0.16, 1, 0.3, 1)`, to enter and exit;
   - move, `cubic-bezier(0.65, 0, 0.35, 1)`, for things that travel across the screen;
   - spring, stiffness 190, damping 15 and mass 1, which settles in about 620ms with a small overshoot. It drives faders, the spotlight, counters and rising letters. In CSS it is a `linear()` curve sampled from the same spring, with `cubic-bezier(0.34, 1.4, 0.64, 1)` as the fallback;
-  - linear for constant motion: the ticker and the playhead.
+  - linear for constant motion: the playhead.
   - Never ease-in on UI.
 - **Durations:** press 90ms; hover and color 150ms; LEDs 180ms; small state changes 200 to 250ms; the notice flash 600ms; sections power on over 800ms with a 90ms stagger; faders and the spotlight about 620ms; counters 760ms. Battle moments run 1 to 2 seconds, but the state they show is applied at once: input never waits for an animation.
 - **The authored moments:**
   - Countdown: amber numerals 3, 2, 1, each scaling in over 760ms. Then the desk powers on: the meters sweep to the top and back, and the faders drive to their marks.
-  - Stage change: the spotlight walks to the next channel, its fader springs up and the prize rolls down.
-  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, and your side of the game bar flashes green as your score rolls.
+  - Stage change: the spotlight walks to the next channel and its fader springs up.
+  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, and your side of the game bar flashes green.
   - Wrong guess: a red edge flash and a short shake (420ms), the word drops in, then the stage change.
   - Round reveal: the song card flips in around its vertical axis (950ms), then the title, the artist and both results rise into place.
   - Results: the headline rises letter by letter, the totals spin up on their counters and each round stands up as a pair of meters. The rematch key arrives last. No confetti.
@@ -560,7 +505,7 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 
 ## Implementation
 
-- Tokens live in `web/src/styles/theme.css` under the names in this file: `colors.amber` becomes `--color-amber`, `rounded.sm` becomes `--radius-sm`, and so on. The current token names (`paper`, `dim`, `accent`, `alarm`, and `ink` as a background) are retired.
+- Tokens live in `web/src/styles/theme.css` under the names in this file: `colors.amber` becomes `--color-amber`, `rounded.sm` becomes `--radius-sm`, and so on.
 - The font tokens are `--font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif` (from `@fontsource-variable/archivo/wdth.css`) and `--font-mono: 'Chivo Mono Variable', ui-monospace, monospace` (from `@fontsource-variable/chivo-mono`).
 - Shadows, the metal and screw finishes and the easing curves are tokens in `theme.css` too, not repeated per component.
 - The Radix and shadcn primitives keep their behavior and are restyled with these tokens.

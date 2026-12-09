@@ -46,8 +46,9 @@ review and one pull request. Slices are approved one at a time.
 - The e2e database guard only checks that `E2E_DATABASE_URL` is set.
 - A failed admin-menu chunk shows the error page.
 - The current-page underline disappears in forced-colors mode.
-- DESIGN.md doesn't list `.confirm-title` or the avatar's 340 and 374 px widths.
+- DESIGN.md doesn't list `.confirm-title`.
 - No tests cover the app shell.
+- A real master volume fader (a Web Audio gain node, remembered per device); the desk fader is drawn only.
 
 ## Constraints that shaped the work
 

@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type RefCallback } from 'react'
 
-import { FieldNotes } from '@/components/field-notes'
+import { FieldShell } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { describedBy } from '@/lib/described-by'
 import { clock, megabytes } from '@/lib/format'
 
@@ -118,8 +117,7 @@ export function FileWell({
   }, [file])
 
   return (
-    <div className="grid content-start gap-2">
-      <Label htmlFor={id}>MP3 file</Label>
+    <FieldShell id={id} label="MP3 file" hint={hint} error={error}>
       <div role="group" aria-label="Drop an MP3 file" className="file-well" {...drop}>
         <FilePick
           id={id}
@@ -144,7 +142,6 @@ export function FileWell({
           <p className="file-well-prompt">or drop an MP3 here</p>
         )}
       </div>
-      <FieldNotes id={id} hint={hint} error={error} />
-    </div>
+    </FieldShell>
   )
 }

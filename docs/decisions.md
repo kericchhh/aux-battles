@@ -49,12 +49,9 @@ a zero-clone threshold, knip for unused code, tests and the build. CI runs the
 same command, and every reviewer runs it before reading the diff. Repeated
 "no duplicates" and "one job per function" corrections now fail the build
 instead of relying on review. knip 6 is used because knip 5 needs the
-TypeScript JS API, which TypeScript 7 removed. Exceptions: the 3D desk scene
+TypeScript JS API, which TypeScript 7 removed. The one exception: the 3D desk scene
 is exempt from the size limits until it is split (tracked in
-[work/frontend-rework.md](work/frontend-rework.md)), and jscpd skips
-`alert-dialog.tsx`, whose wrapper mirrors `dialog.tsx` over a different Radix
-primitive. knip ignores the `motion` dependency, which stays installed
-until its first component (see the DESIGN.md Decisions Log).
+[work/frontend-rework.md](work/frontend-rework.md)).
 
 ## 2026-12-08: Shared context lives in the repo
 
@@ -96,7 +93,6 @@ against a real API and a disposable database. Visual checks stay manual, at
 
 Every existing screen is redesigned in slices on `feat/frontend-rework`, with
 layout and UX changes allowed and routes and API unchanged. Motion
-(`motion/react`) is the only animation library, wired in with its first
-component (see the 2026-12-08 row in the DESIGN.md Decisions Log), and three.js is
+(`motion/react`) is the only animation library, and three.js is
 lazy-loaded for the sign-in and register desk only. Status is in
 [work/frontend-rework.md](work/frontend-rework.md).

@@ -73,16 +73,14 @@
     hyphens: none;
 
     &[data-tone='WIN'] {
+      --s1: var(--color-green-s1);
+      --s2: var(--color-green-s2);
       color: var(--color-green);
-      text-shadow:
-        0 0.03em 0 var(--color-green-s1),
-        0 0.06em 0 var(--color-green-s2);
     }
     &[data-tone='LOSS'] {
+      --s1: var(--color-red-s1);
+      --s2: var(--color-red-s2);
       color: var(--color-red);
-      text-shadow:
-        0 0.03em 0 var(--color-red-s1),
-        0 0.06em 0 var(--color-red-s2);
     }
   }
   .bridge > [data-side='me'] dd {

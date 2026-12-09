@@ -10,6 +10,7 @@ import {
 } from '@/test/battle'
 import { battle, miss, playedRound, round } from '@/test/fixtures'
 import { axeViolations, json, mockApi } from '@/test/render'
+import { stubLocalAudio } from '@/test/audio'
 
 async function guess(title: string) {
   await userEvent.type(await screen.findByLabelText('Song title'), title)
@@ -119,20 +120,6 @@ describe('BattlePage round', () => {
 
     expect(await screen.findByText('round audio is unavailable')).toBeInTheDocument()
     expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
-  })
-
-  it('counts down using the server clock', async () => {
-    const serverNow = Date.now() - 60_000
-    renderBattle(
-      battle({
-        guessSeconds: 30,
-        serverTime: new Date(serverNow).toISOString(),
-        round: { ...round, stageEndsAt: new Date(serverNow + 20_000).toISOString() },
-      }),
-    )
-
-    const timer = await screen.findByRole('timer')
-    expect(timer.textContent).toMatch(/^0:(19|20)$/)
   })
 
   it('reveals the previous round', async () => {
@@ -271,42 +258,17 @@ describe('BattlePage round', () => {
   })
 
   it('says when the stem audio cannot be loaded', async () => {
-    const created: HTMLAudioElement[] = []
-    const RealAudio = globalThis.Audio
-    vi.stubGlobal(
-      'Audio',
-      class extends RealAudio {
-        constructor(src?: string) {
-          super(src)
-          created.push(this)
-        }
-      },
-    )
+    const audio = stubLocalAudio()
     renderBattle(battle())
     await screen.findByRole('group', { name: 'Listen to the drums stem' })
 
-    const audio = created.at(-1)!
-    Object.defineProperty(audio, 'error', { value: { code: 4 } })
-    act(() => void audio.dispatchEvent(new Event('error')))
+    audio.fail(audio.elements().at(-1)!)
 
     expect(await screen.findByText('This audio could not be loaded.')).toBeInTheDocument()
   })
 
   it('presses the play key while the stem plays', async () => {
-    const RealAudio = globalThis.Audio
-    vi.stubGlobal(
-      'Audio',
-      class extends RealAudio {
-        constructor(src?: string) {
-          super(src)
-          this.play = () => {
-            Object.defineProperties(this, { paused: { value: false }, error: { value: null } })
-            this.dispatchEvent(new Event('play'))
-            return Promise.resolve()
-          }
-        }
-      },
-    )
+    stubLocalAudio()
     renderBattle(battle())
 
     const key = await screen.findByRole('button', { name: 'Play' })

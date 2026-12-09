@@ -1,10 +1,10 @@
 import { Minus, Plus } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 
-import { FieldNotes } from '@/components/field-notes'
+import { FieldShell } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { describedBy } from '@/lib/described-by'
+import { Led } from '@/components/ui/led'
 
 type StepperProps = {
   label: string
@@ -31,8 +31,7 @@ export function Stepper({
   const set = (next: number) => onChange(Math.min(max, Math.max(min, next)))
 
   return (
-    <div className="grid content-start gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <FieldShell id={id} label={label} hint={hint}>
       <div className="stepper">
         <StepButton
           label={decreaseLabel}
@@ -60,8 +59,7 @@ export function Stepper({
         </StepButton>
         <StepLeds value={value} max={max} />
       </div>
-      <FieldNotes id={id} hint={hint} />
-    </div>
+    </FieldShell>
   )
 }
 
@@ -93,7 +91,7 @@ function StepLeds({ value, max }: { value: number; max: number }) {
   return (
     <span className="stepper-leds" aria-hidden>
       {Array.from({ length: max }, (_, step) => (
-        <span key={`step-${step + 1}`} className="led" data-lit={step < value || undefined} />
+        <Led key={`step-${step + 1}`} lit={step < value} />
       ))}
     </span>
   )

@@ -1,14 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect } from 'react'
 import { useController, useForm, useWatch } from 'react-hook-form'
 
 import { uploadSong } from '@/api/songs'
+import { Field } from '@/components/field'
 import { FormFooter } from '@/components/form-footer'
 import { SongDetailFields } from '@/components/song-detail-fields'
 import { Card } from '@/components/ui/card'
 import { useAudio } from '@/hooks/use-audio'
 import { useObjectUrl } from '@/hooks/use-object-url'
-import { ClipPreview, ClipStartField } from './clip-preview'
+import { ClipPreview } from './clip-preview'
 import { FileWell } from './file-well'
 import {
   clipOverruns,
@@ -18,7 +20,6 @@ import {
   uploadSchema,
   type UploadValues,
 } from './upload-schema'
-import { useClipPreview } from './use-clip-preview'
 
 type Form = ReturnType<typeof useUploadForm>['form']
 
@@ -63,26 +64,32 @@ function useSongFile(form: Form) {
 
 function useClip(form: Form, audio: ReturnType<typeof useAudio>) {
   const start = clipStart(useWatch({ control: form.control, name: 'clipStartSeconds' }))
-  const preview = useClipPreview(audio, start)
+  const { playing, time, toggle, seek } = audio
+  useEffect(() => {
+    if (playing && (start === null || time >= start + clipSeconds)) toggle()
+  }, [playing, time, start, toggle])
   const field = form.register('clipStartSeconds', {
-    onChange: (event: { target: { value: string } }) => preview.restart(event.target.value),
+    onChange: (event: { target: { value: string } }) => {
+      const next = clipStart(event.target.value)
+      if (playing && next !== null) seek(next)
+    },
   })
+  const play = () => {
+    if (!playing && start !== null) seek(start)
+    toggle()
+  }
   const fits = (values: UploadValues) => {
     if (!clipOverruns(Number(values.clipStartSeconds), audio.duration)) return true
     form.setError('clipStartSeconds', { message: 'The clip must end before the song does' })
     return false
   }
 
-  return { start, preview, field, fits }
+  return { start, playing, play, field, fits }
 }
 
-export function UploadForm({
-  className,
-  onUploaded,
-}: {
-  className?: string
-  onUploaded: (id: string) => void
-}) {
+type UploadFormProps = { className?: string; onUploaded: (id: string) => void }
+
+export function UploadForm({ className, onUploaded }: UploadFormProps) {
   const { form, upload, send } = useUploadForm(onUploaded)
   const errors = form.formState.errors
   const song = useSongFile(form)
@@ -105,15 +112,22 @@ export function UploadForm({
           inputRef={song.inputRef}
         />
         <SongDetailFields register={form.register} errors={errors} />
-        <ClipStartField field={clip.field} error={errors.clipStartSeconds?.message} />
-        {song.file && clip.start !== null && song.audio.duration > 0 && (
-          <ClipPreview
-            start={clip.start}
-            duration={song.audio.duration}
-            playing={clip.preview.playing}
-            onToggle={clip.preview.toggle}
-          />
-        )}
+        <Field
+          label="Clip start (seconds)"
+          {...clip.field}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
+          className="font-mono"
+          error={errors.clipStartSeconds?.message}
+        />
+        <ClipPreview
+          start={clip.start}
+          duration={song.audio.duration}
+          playing={clip.playing}
+          onToggle={clip.play}
+        />
         <FormFooter
           error={upload.error?.message}
           pending={upload.isPending}

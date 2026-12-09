@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react'
 
 import { FieldNotes } from '@/components/field-notes'
 import { describedBy } from '@/lib/described-by'
+import { Led } from '@/components/ui/led'
 
 type SegmentedProps<T> = {
   legend: string
@@ -30,7 +31,7 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
               className="sr-only"
             />
             <span className="latch-face">
-              <span className="led" aria-hidden />
+              <Led />
               {option.label}
             </span>
           </label>

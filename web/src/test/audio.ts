@@ -32,6 +32,13 @@ export function stubLocalAudio() {
     this.dispatchEvent(new Event('pause'))
   })
 
+  const load = vi.spyOn(HTMLMediaElement.prototype, 'load')
+
+  function fail(element: HTMLMediaElement) {
+    Object.defineProperty(element, 'error', { value: { code: 4 } })
+    act(() => void element.dispatchEvent(new Event('error')))
+  }
+
   function loadMetadata(seconds: number) {
     vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(seconds)
     vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(1)
@@ -51,5 +58,5 @@ export function stubLocalAudio() {
     })
   }
 
-  return { play, pause, loadMetadata, track, playTo }
+  return { play, pause, load, elements: () => [...media], fail, loadMetadata, track, playTo }
 }

@@ -125,3 +125,9 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+
+@utility extrude {
+  text-shadow:
+    0 0.03em 0 var(--s1, var(--color-amber-s1)),
+    0 0.06em 0 var(--s2, var(--color-amber-s2));
+}

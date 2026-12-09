@@ -4,6 +4,7 @@ import { stages } from '@/components/game/stages'
 import { stepState } from '@/lib/step-state'
 import { SEGMENTS, STAGE_SIGNALS } from './meter-signal'
 import { type MeterMotion, useMeters } from './use-meters'
+import { Led } from '@/components/ui/led'
 
 const FULL = stages.length - 1
 const SEGMENT_ROWS = Array.from({ length: SEGMENTS }, (_, i) => SEGMENTS - 1 - i)
@@ -48,7 +49,7 @@ function Strip({ step, index, stage, done }: StripProps) {
         {master ? 'Master' : step.label}
       </span>
       <span className="strip-solo">
-        <span className="led" data-lit={on || undefined} />
+        <Led lit={on} />
         <span className="strip-legend legend" aria-hidden={!master || undefined}>
           {master ? 'Full mix' : 'Solo'}
         </span>

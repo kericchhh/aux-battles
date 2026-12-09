@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { ErrorText } from '@/components/error-text'
+import { Pending } from '@/components/pending'
 
 type DataStateProps = {
   query: { isPending: boolean; isError: boolean; data?: unknown }
@@ -11,7 +12,7 @@ type DataStateProps = {
 }
 
 export function DataState({ query, loading, error, empty, children }: DataStateProps) {
-  if (query.isPending) return <p className="text-muted">{loading}</p>
+  if (query.isPending) return <Pending>{loading}</Pending>
   if (query.isError && query.data === undefined) {
     return <ErrorText>{error}</ErrorText>
   }
