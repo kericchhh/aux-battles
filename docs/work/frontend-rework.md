@@ -16,7 +16,7 @@ a slice changes state.
 | 4b | Battle motion moments and Motion wiring | Done, `7483905` |
 | G | Guardrails: source checks, import boundaries, golangci-lint, title fuzzing, commit and agent hooks | Done, `f3d3e7f` |
 | 5 | Songs, upload, admin | Done, `e9d08d2` |
-| 6 | Polish: impeccable fixes (game bar, results, flat LEDs), then unslop and a branch-wide simplification review | In progress |
+| 6 | Polish: impeccable fixes (game bar, results, flat LEDs), then unslop and a branch-wide simplification review | Done, `438f3e8`…`ac6c811` |
 
 Slice 6: an impeccable pass (critique, audit, fixes), then an unslop pass in
 polish mode with DESIGN.md as the direction, a branch-wide simplification
