@@ -82,6 +82,8 @@ Agents can read the code, so most changes need no doc change.
   request is the record of what changed and when.
 - Lists of fields, functions or files, and summaries of pull requests, drift;
   link to the source instead.
+- A change to a feature updates its file in `.claude/skills/verify/features/`
+  in the same change.
 - `docs/agent-notes.md` holds tooling gotchas; `docs/runbooks/` holds what to
   do when an alert fires.
 - Write and edit every Markdown doc, this file included, with the

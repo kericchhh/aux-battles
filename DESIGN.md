@@ -160,7 +160,7 @@ components:
 
 aux/battles is a two-player song-guessing game: you hear your opponent's song one stem at a time (drums, bass, melody, full mix), and earlier correct guesses score more. The interface is the booth, not the gear. Surfaces are flat concrete greys separated by 1px hairlines, the structure shows (crosshair marks at panel corners, hairline columns between the four channels), and light is rationed: amber marks what is live or yours, and a single haze beam falls on the playing channel.
 
-The chrome (home, upload, songs, admin) is calm and dense. The battle is the loudest part: the beam walks across the channels, numbers roll, and correct and wrong guesses get authored moments. The anti-reference is the previous "studio console" system (`docs/work/KER-29-shots/before-*.png`): indicator lamps, brushed metal, corner fasteners, paper name strips, a needle dial, extruded title shadows and rounded corners. None of it comes back.
+The chrome (home, upload, songs, admin) is calm and dense. The battle is the loudest part: the beam walks across the channels, numbers roll, and correct and wrong guesses get authored moments. The anti-reference is the previous "studio console" system: indicator lamps, brushed metal, corner fasteners, paper name strips, a needle dial, extruded title shadows and rounded corners. None of it comes back.
 
 **Key Characteristics:**
 - Concrete neutrals with no blue tint, depth from fill steps and hairlines only.
