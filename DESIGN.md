@@ -343,7 +343,7 @@ Set width with `font-stretch`; the Fontsource face maps it to the `wdth` axis.
 
 **Display type** is for five words or fewer: a page title, a stage, a result, a moment. Never song titles or sentences. It sits on the same two hard shadows as a key, in the shades of its tone: `-s1` at 0.03em and `-s2` at 0.06em below the glyphs. Display sizes use container units clamped by the token, so a title fills the component it sits in, not the viewport.
 
-**Case:** all copy is sentence case in the source. Display type, legends, plates, tape and navigation are uppercased in CSS, so screen readers and copied text get normal case. Usernames keep their own case and spacing, even inside a legend. One-line ledes, captions and status lines have no final full stop; errors and multi-sentence text keep theirs.
+**Case:** all copy is plain sentence case in the source, with personality only in game moments. Display type, legends, plates, tape and navigation are uppercased in CSS, so screen readers and copied text get normal case. Usernames keep their own case and spacing, even inside a legend. One-line ledes, captions and status lines have no final full stop; errors and multi-sentence text keep theirs.
 
 **Values** always use Chivo Mono with tabular figures and roll on a tape counter when they change (see Components). Counts inside a sentence, such as "Round 2 of 3" or "Guess 1 of 4", set only their figures in mono.
 
@@ -477,7 +477,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
   - Wrong guess: a red edge flash and a short shake (420ms), the word drops in, then the stage change.
   - Round reveal: the song card flips in around its vertical axis (950ms), then the title, the artist and both results rise into place.
   - Results: the headline rises letter by letter, the totals spin up on their counters and each round stands up as a pair of meters. The rematch key arrives last. No confetti.
-- **Reduced motion:** every moment keeps its colors and numbers and drops the movement. The green sweep becomes a green wash and the red edge flash stays, both fading over their normal duration without movement. Counters jump to their final value, loops stop, and the 3D desk shows a still frame.
+- **Reduced motion:** every moment keeps its colors and numbers and drops the movement. The green sweep becomes a green wash and the red edge flash stays, both fading over their normal duration without movement. Counters jump to their final value, loops stop, and the 3D desk shows a still frame. The round-start count-in is skipped and the first stem plays at once, so nothing waits on a timer.
 - **Frame budget:** 60fps or better. In browser checks at 375px and 1280px, no frame takes over 50ms and at least 95% of frames land within one refresh.
 
 ## 3D desk
@@ -509,6 +509,7 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 - The font tokens are `--font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif` (from `@fontsource-variable/archivo/wdth.css`) and `--font-mono: 'Chivo Mono Variable', ui-monospace, monospace` (from `@fontsource-variable/chivo-mono`).
 - Shadows, the metal and screw finishes and the easing curves are tokens in `theme.css` too, not repeated per component.
 - The Radix and shadcn primitives keep their behavior and are restyled with these tokens.
+- Battle moments are CSS animations in `web/src/styles/moments.css`, using only transform and opacity and the easing tokens. Motion is used only where CSS falls short, the feedback word's exit, which needs `AnimatePresence`. It is wired in `main.tsx` with `LazyMotion`, its features in their own chunk, and `MotionConfig reducedMotion="user"`.
 
 ## Decisions Log
 

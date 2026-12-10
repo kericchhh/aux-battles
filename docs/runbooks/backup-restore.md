@@ -97,7 +97,7 @@ archives the database's WAL continuously and takes a full backup every day at
 03:00 UTC, kept for 14 days, so the database can be restored to any moment
 in that window. The `media-backup` CronJob copies new song files every hour
 and never deletes them from the backup. Both go to the `aux-backups` bucket
-in the [backup store](../kubernetes.md#set-up), which runs outside the
+in the [backup store](../operations/01_kubernetes.md#set-up), which runs outside the
 cluster. It is still on the same machine, and the one access key can delete
 everything in the bucket, so keep a copy elsewhere if the data matters.
 
@@ -237,7 +237,7 @@ backup store and its volume are not.
    under `recovery`. Set `serverName` in `restore/db-drill.yaml` to the new
    name too. Commit and merge.
 
-2. Rebuild the cluster as in [Set up](../kubernetes.md#set-up), skipping the
+2. Rebuild the cluster as in [Set up](../operations/01_kubernetes.md#set-up), skipping the
    backup store's secrets. Argo CD creates `db` from the backup, then deploys
    the app.
 

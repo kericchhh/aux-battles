@@ -6,15 +6,15 @@ merged pull request is a deploy.
 
 | Path | Contents |
 | --- | --- |
-| [`deploy/k8s/k3d.yaml`](../deploy/k8s/k3d.yaml) | Cluster config: one node, Traefik's Gateway on `localhost:8088` |
-| [`deploy/k8s/traefik-config.yaml`](../deploy/k8s/traefik-config.yaml) | Switches on Traefik's Gateway API support; k3d copies it into new clusters |
-| [`deploy/k8s/database/`](../deploy/k8s/database) | Namespace, the CloudNativePG `Cluster`, its `PodMonitor`, backup store, daily backup and backup alerts |
-| [`deploy/k8s/restore/`](../deploy/k8s/restore) | Manifests for the [restore drill and recovery](runbooks/backup-restore.md#on-kubernetes), applied by hand |
-| [`deploy/backup-store/`](../deploy/backup-store) | [Garage](https://garagehq.deuxfleurs.fr), the S3 backup store, run with Docker Compose outside the cluster |
-| [`deploy/k8s/chart/aux-battles/`](../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations, the `HTTPRoute` and the song backup |
-| [`deploy/k8s/argocd/root.yaml`](../deploy/k8s/argocd/root.yaml) | Root Application that deploys everything in `apps/` |
-| [`deploy/k8s/argocd/apps/`](../deploy/k8s/argocd/apps) | Applications for the app, the CloudNativePG operator, backup plugin and database, cert-manager, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
-| [`deploy/k8s/secrets/`](../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login, the Telegram bot and the backup store's access key |
+| [`deploy/k8s/k3d.yaml`](../../deploy/k8s/k3d.yaml) | Cluster config: one node, Traefik's Gateway on `localhost:8088` |
+| [`deploy/k8s/traefik-config.yaml`](../../deploy/k8s/traefik-config.yaml) | Switches on Traefik's Gateway API support; k3d copies it into new clusters |
+| [`deploy/k8s/database/`](../../deploy/k8s/database) | Namespace, the CloudNativePG `Cluster`, its `PodMonitor`, backup store, daily backup and backup alerts |
+| [`deploy/k8s/restore/`](../../deploy/k8s/restore) | Manifests for the [restore drill and recovery](../runbooks/backup-restore.md#on-kubernetes), applied by hand |
+| [`deploy/backup-store/`](../../deploy/backup-store) | [Garage](https://garagehq.deuxfleurs.fr), the S3 backup store, run with Docker Compose outside the cluster |
+| [`deploy/k8s/chart/aux-battles/`](../../deploy/k8s/chart/aux-battles) | Helm chart for the API, worker, web client, migrations, the `HTTPRoute` and the song backup |
+| [`deploy/k8s/argocd/root.yaml`](../../deploy/k8s/argocd/root.yaml) | Root Application that deploys everything in `apps/` |
+| [`deploy/k8s/argocd/apps/`](../../deploy/k8s/argocd/apps) | Applications for the app, the CloudNativePG operator, backup plugin and database, cert-manager, kube-prometheus-stack, the Grafana dashboard, Sealed Secrets and the sealed Secrets |
+| [`deploy/k8s/secrets/`](../../deploy/k8s/secrets) | `SealedSecret`s for Grafana's admin login, the Telegram bot and the backup store's access key |
 
 PostgreSQL stays outside the chart because the migrate hook runs before any
 chart resource exists, so the database must already be there. On a new
@@ -110,7 +110,7 @@ use bash.
    wait for their Secrets and backups fail. Once `sealed-secrets` is `Healthy`,
    seal your own values. Grafana's admin password is random; the Telegram
    values are the same as `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in
-   `.env` (see [Telegram setup](observability.md#telegram-notifications)):
+   `.env` (see [Telegram setup](02_observability.md#telegram-notifications)):
 
    ```sh
    kubectl create secret generic grafana-admin -n monitoring --dry-run=client -o yaml \
@@ -158,9 +158,9 @@ Merge to `main`. Argo CD checks Git every three minutes; **Refresh** in its UI
 checks at once.
 
 To release a new app version, first tag it as in the
-[deploy runbook](runbooks/deploy.md#release) and wait for CI to publish the
+[deploy runbook](../runbooks/deploy.md#release) and wait for CI to publish the
 images. Then change `appVersion` and bump `version` in
-[`Chart.yaml`](../deploy/k8s/chart/aux-battles/Chart.yaml). The same rule
+[`Chart.yaml`](../../deploy/k8s/chart/aux-battles/Chart.yaml). The same rule
 applies as there: migrations only add, so going back to an older
 `appVersion` still works.
 
@@ -178,7 +178,7 @@ private key in the cluster can decrypt it. Each file is bound to its name and
 namespace, so it cannot be reused under another one.
 
 The controller keeps one key (key renewal is off in
-[`sealed-secrets.yaml`](../deploy/k8s/argocd/apps/sealed-secrets.yaml)), so
+[`sealed-secrets.yaml`](../../deploy/k8s/argocd/apps/sealed-secrets.yaml)), so
 back it up once after setup and keep the file out of Git, for example in a
 password manager. Without it, a rebuilt cluster cannot decrypt the committed
 files and they have to be sealed again:
@@ -204,13 +204,13 @@ sends firing and resolved alerts to Telegram:
 | Alert | Fires when |
 | --- | --- |
 | `WorkerDown` | No worker has been scrapeable for 2 minutes, including when none exists |
-| `DatabaseDown` | PostgreSQL has been down or unscrapeable for 2 minutes; see the [runbook](runbooks/database-unavailable.md#on-kubernetes) |
+| `DatabaseDown` | PostgreSQL has been down or unscrapeable for 2 minutes; see the [runbook](../runbooks/database-unavailable.md#on-kubernetes) |
 | `DatabaseBackupTooOld` | The newest database backup is more than 26 hours old |
 | `DatabaseWALArchivingFailing` | WAL has been waiting to be archived to the backup store for 10 minutes |
 | `MediaBackupTooOld` | The song files have not been backed up for more than 3 hours |
 | `SongProcessingFailing` | More than 3 processing attempts failed in 30 minutes; one bad upload makes 3 |
 
-The backup alerts link to the [backup runbook](runbooks/backup-restore.md#on-kubernetes).
+The backup alerts link to the [backup runbook](../runbooks/backup-restore.md#on-kubernetes).
 
 The always-firing `Watchdog` alert is routed to a `null` receiver.
 
@@ -249,4 +249,4 @@ docker compose -f deploy/backup-store/compose.yaml up -d --wait
 
 Deleting the cluster deletes the database, songs and the sealing key, but not
 the backups. Restore the key from your backup before handing over to Argo CD,
-and the data as in [recover after losing the cluster](runbooks/backup-restore.md#recover-after-losing-the-cluster).
+and the data as in [recover after losing the cluster](../runbooks/backup-restore.md#recover-after-losing-the-cluster).
