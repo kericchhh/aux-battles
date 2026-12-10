@@ -22,7 +22,7 @@ import {
   TINY_KEYS_Z,
   WIDTH,
 } from './look'
-import { brush, grime, printer } from './textures'
+import { grime, printer } from './textures'
 
 type Printer = ReturnType<typeof printer>
 
@@ -30,10 +30,6 @@ const ringRadius = (size: number) => 0.11 * size + 0.006
 
 function base(g: CanvasRenderingContext2D, inks: Inks, s: number, width: number) {
   const { height } = g.canvas
-  if (!inks.base) {
-    brush(g)
-    return
-  }
   g.fillStyle = inks.base
   g.fillRect(0, 0, width, height)
   const random = seeded(3)
@@ -56,11 +52,11 @@ function faderScale(p: Printer, inks: Inks, x: number, wide: number) {
   }
 }
 
-function printChannel(p: Printer, inks: Inks, x: number, dirty: boolean) {
+function printChannel(p: Printer, inks: Inks, x: number) {
   for (const knob of CHANNEL_KNOBS) {
     const kx = x + knob.dx
     const r = ringRadius(knob.size)
-    if (dirty) p.halo(kx, knob.z, r + 0.03, 0.22)
+    p.halo(kx, knob.z, r + 0.03, 0.22)
     p.ring(kx, knob.z, r, inks.faint)
     if (!knob.label) continue
     const ink = inks[knob.ink ?? 'ink']
@@ -71,16 +67,16 @@ function printChannel(p: Printer, inks: Inks, x: number, dirty: boolean) {
   for (const key of TINY_KEYS) p.text(key.label, x + key.dx, TINY_KEYS_Z + 0.07, 0.02, inks.ink)
   p.text('SOLO', x - 0.1, KEYS_Z + 0.085, 0.022, inks.ink)
   p.text('MUTE', x + 0.1, KEYS_Z + 0.085, 0.022, inks.ink)
-  if (dirty) p.halo(x, FADER.z + 0.25 * FADER.travel, 0.16, 0.12)
+  p.halo(x, FADER.z + 0.25 * FADER.travel, 0.16, 0.12)
   faderScale(p, inks, x, 1)
 }
 
-function printMaster(p: Printer, inks: Inks, dirty: boolean) {
+function printMaster(p: Printer, inks: Inks) {
   const mx = MASTER.x
   for (const knob of MASTER_KNOBS) {
     const kx = mx + knob.dx
     const r = ringRadius(knob.size)
-    if (dirty) p.halo(kx, knob.z, r + 0.04, 0.22)
+    p.halo(kx, knob.z, r + 0.04, 0.22)
     p.ring(kx, knob.z, r, inks.faint, knob.size > 1 ? 21 : 11)
     if (knob.label) p.text(knob.label, kx, knob.z + r + 0.05, 0.028, inks.ink)
   }
@@ -112,8 +108,7 @@ export function drawPanel(g: CanvasRenderingContext2D, inks: Inks) {
   const { width } = g.canvas
   const s = width / WIDTH
   base(g, inks, s, width)
-  const dirty = Boolean(inks.base)
-  const wear = dirty ? seeded(5) : undefined
+  const wear = seeded(5)
   const p = printer(
     g,
     s,
@@ -121,8 +116,8 @@ export function drawPanel(g: CanvasRenderingContext2D, inks: Inks) {
     (z) => (z - PANEL_Z0) * s,
     wear,
   )
-  for (const channel of CHANNELS) printChannel(p, inks, channel.x, dirty)
-  printMaster(p, inks, dirty)
+  for (const channel of CHANNELS) printChannel(p, inks, channel.x)
+  printMaster(p, inks)
 }
 
 export function drawBridge(g: CanvasRenderingContext2D, inks: Inks) {

@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { VuMeter } from '@/components/vu-meter'
+import { LevelMeter } from '@/components/level-meter'
 
 type SignalLostProps = {
   label: string
@@ -17,13 +17,13 @@ export function SignalLost({ label, title, detail, action, reload }: SignalLostP
   return (
     <section aria-labelledby={titleId} className="card-pop signal-lost">
       <div className="signal-lost-strip">
-        <span className="tape">{label}</span>
+        <span className="bracket">{label}</span>
       </div>
       <h1 id={titleId} className="page-title" data-size="result">
         {title}
       </h1>
       <p className="lede">{detail}</p>
-      <VuMeter label="Signal" value={0} readout="0%" />
+      <LevelMeter label="Signal" value={0} readout="0%" />
       <Button asChild className="w-fit">
         <Link to="/" reloadDocument={reload}>
           {action}

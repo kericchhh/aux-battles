@@ -11,7 +11,7 @@
     @apply grid grid-cols-4 gap-1;
   }
   .stem-cell {
-    @apply grid gap-2 rounded-md bg-groove px-3 py-3 text-muted transition-colors duration-150 sm:px-4;
+    @apply grid gap-2 bg-groove px-3 py-3 text-muted transition-colors duration-150 sm:px-4;
 
     &[data-state='past'] {
       @apply bg-raised text-ink;
@@ -28,7 +28,7 @@
     @apply flex h-3 items-end gap-0.5;
 
     & i {
-      @apply h-full w-0.5 origin-bottom rounded-full bg-current;
+      @apply h-full w-0.5 origin-bottom bg-current;
       scale: 1 0.35;
     }
     &[data-playing] i {
@@ -47,11 +47,7 @@
   }
 
   .player {
-    @apply flex items-center gap-3 rounded-md bg-groove py-1 pr-4 pl-1;
-  }
-  .transport[aria-pressed='true'] .btn-face {
-    translate: 0 var(--key-travel);
-    background: var(--key-face-hover);
+    @apply flex items-center gap-3 bg-groove py-1 pr-4 pl-1;
   }
   .guess-bar {
     --bleed: 22px;
@@ -63,8 +59,8 @@
       z-index: 10;
       margin-inline: calc(-1 * var(--bleed));
       padding: 12px var(--bleed) calc(12px + env(safe-area-inset-bottom));
-      background: var(--metal);
-      box-shadow: var(--shadow-module);
+      border-top: 1px solid var(--color-seam);
+      background: var(--color-panel);
     }
   }
   .page-title[data-size='result'] {
@@ -73,13 +69,9 @@
     hyphens: none;
 
     &[data-tone='WIN'] {
-      --s1: var(--color-green-s1);
-      --s2: var(--color-green-s2);
       color: var(--color-green);
     }
     &[data-tone='LOSS'] {
-      --s1: var(--color-red-s1);
-      --s2: var(--color-red-s2);
       color: var(--color-red);
     }
   }
@@ -195,15 +187,16 @@
       @apply truncate;
     }
     &[data-size='sm'] div {
-      gap: 6px;
-      padding: 8px 10px;
+      gap: 4px;
+      padding: 8px 12px;
+      background: var(--color-groove);
     }
     &[data-size='sm'] dd {
       font-size: 18px;
     }
   }
   .round-result {
-    @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-md bg-groove px-4 py-3;
+    @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 bg-groove px-4 py-3;
     @apply sm:grid-cols-[auto_minmax(0,1fr)_minmax(12rem,auto)];
 
     & > .bridge {
@@ -220,14 +213,14 @@
       center / 100% 4px no-repeat;
 
     &::-webkit-slider-thumb {
-      @apply size-3 appearance-none rounded-full bg-ink;
+      @apply size-3 appearance-none bg-ink;
     }
     &::-moz-range-track,
     &::-moz-range-progress {
       background: transparent;
     }
     &::-moz-range-thumb {
-      @apply size-3 rounded-full border-0 bg-ink;
+      @apply size-3 border-0 bg-ink;
     }
   }
   .player-time {

@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Color, Matrix4, Quaternion, Vector3 } from 'three'
 
 import {
   signal,
@@ -58,6 +58,10 @@ export function createMotion(
   const upright = new Quaternion()
   let bus: Signal = GROUPS[0] ?? 'drums'
   let shadowKey = Number.NaN
+  const capBase = new Color(LOOK.fader)
+  const capLit = new Color(LOOK.amber)
+  const capTint = new Color()
+  const masterIndex = channels.length + GROUP_FADERS.length
 
   function snap() {
     for (const channel of channels) {
@@ -101,7 +105,6 @@ export function createMotion(
     GROUP_FADERS.forEach((group, i) => {
       key += placeCap(channels.length + i, MASTER.x + group.dx, group.v, 1, true)
     })
-    const masterIndex = channels.length + GROUP_FADERS.length
     key += placeCap(masterIndex, MASTER.x, master.fader.v, MASTER_CAP, false)
     caps.masterLine.position.set(MASTER.x, CAP_LINE_Y, FADER.z + master.fader.v * FADER.travel)
     if (Math.abs(key - shadowKey) < 1e-5) return
@@ -167,10 +170,13 @@ export function createMotion(
     }
     placeCaps()
     const ease = dt ? 1 - Math.exp(-dt / 0.07) : 0
-    for (const strip of [...channels, master]) {
+    const strips = [...channels, master]
+    strips.forEach((strip, i) => {
       strip.lit += (strip.litTarget - strip.lit) * ease
-      strip.solo.material.emissiveIntensity = strip.lit * LOOK.glow.gain
-    }
+      const index = strip === master ? masterIndex : i
+      caps.bodies.setColorAt(index, capTint.lerpColors(capBase, capLit, strip.lit))
+    })
+    if (caps.bodies.instanceColor) caps.bodies.instanceColor.needsUpdate = true
     meters(dt, t, still)
     placeBeam(t)
   }

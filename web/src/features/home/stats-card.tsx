@@ -4,7 +4,7 @@ import { statsQuery, type Stats } from '@/api/battles'
 import { ErrorText } from '@/components/error-text'
 import { ReadoutBridge } from '@/components/readout-bridge'
 import { Card } from '@/components/ui/card'
-import { VuMeter } from '@/components/vu-meter'
+import { LevelMeter } from '@/components/level-meter'
 
 const readouts: [keyof Stats, string][] = [
   ['played', 'Played'],
@@ -32,7 +32,7 @@ export function StatsCard({ className }: { className?: string }) {
   return (
     <Card title="Your stats" className={className}>
       <div className="stats-panel">
-        <VuMeter label="Win rate" value={winRate} readout={`${Math.round(winRate * 100)}%`} />
+        <LevelMeter label="Win rate" value={winRate} readout={`${Math.round(winRate * 100)}%`} />
         <ReadoutBridge
           items={readouts.map(([key, label]) => ({ key, label, value: stats.data[key] }))}
         />

@@ -10,8 +10,6 @@ export type Paint = (
   color?: boolean,
 ) => Texture
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
-
 export function paintTexture(
   width: number,
   height: number,
@@ -27,41 +25,6 @@ export function paintTexture(
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = color ? SRGBColorSpace : NoColorSpace
   return texture
-}
-
-export function brush(g: CanvasRenderingContext2D) {
-  const { width, height } = g.canvas
-  const image = g.createImageData(width, height)
-  const { data } = image
-  const random = seeded(29)
-  const { roughness, metalness } = LOOK.surface
-  const metal = Math.round(metalness * 255)
-  let drift = 0
-  for (let x = 0; x < width; x += 1) {
-    drift = drift * 0.96 + (random() - 0.5) * 0.03
-    const column = roughness + drift + (random() - 0.5) * 0.09
-    for (let y = 0; y < height; y += 1) {
-      const i = (y * width + x) * 4
-      data[i] = 255
-      data[i + 1] = clamp01(column + (random() - 0.5) * 0.05) * 255
-      data[i + 2] = metal
-      data[i + 3] = 255
-    }
-  }
-  g.putImageData(image, 0, 0)
-  const glossy = Math.round(roughness * 0.6 * 255)
-  const dull = Math.round(Math.min(1, roughness * 1.5) * 255)
-  for (let k = 0; k < 26; k += 1) {
-    const cx = random() * width
-    const cy = random() * height
-    const r = (0.015 + random() * 0.06) * width
-    const tone = k % 3 ? glossy : dull
-    const smudge = g.createRadialGradient(cx, cy, 0, cx, cy, r)
-    smudge.addColorStop(0, `rgb(255 ${tone} ${metal} / 0.5)`)
-    smudge.addColorStop(1, `rgb(255 ${tone} ${metal} / 0)`)
-    g.fillStyle = smudge
-    g.fillRect(cx - r, cy - r, r * 2, r * 2)
-  }
 }
 
 export function grime(g: CanvasRenderingContext2D, seed: number) {
@@ -161,64 +124,33 @@ export function drawSoftDot(g: CanvasRenderingContext2D, size: number, stops: [n
   g.fillRect(0, 0, size, size)
 }
 
-export function drawWood(g: CanvasRenderingContext2D) {
+export function drawConcrete(g: CanvasRenderingContext2D) {
   const { width, height } = g.canvas
   const random = seeded(11)
-  const fill = g.createLinearGradient(0, 0, 0, height)
-  fill.addColorStop(0, LOOK.wood.light)
-  fill.addColorStop(0.5, LOOK.wood.dark)
-  fill.addColorStop(1, LOOK.wood.light)
-  g.fillStyle = fill
+  const { base, light, seam, pore } = LOOK.concrete
+  g.fillStyle = base
   g.fillRect(0, 0, width, height)
-  g.strokeStyle = LOOK.wood.grain
-  for (let k = 0; k < 90; k += 1) {
-    const y0 = random() * height
-    const amp = 2 + random() * 8
-    const freq = 0.004 + random() * 0.01
-    g.lineWidth = 0.6 + random() * 2.2
+  g.fillStyle = light
+  for (let k = 0; k < 900; k += 1) {
+    g.globalAlpha = 0.08 + random() * 0.12
+    g.fillRect(random() * width, random() * height, 2 + random() * 18, 1 + random() * 6)
+  }
+  g.globalAlpha = 1
+  g.fillStyle = pore
+  for (let k = 0; k < 500; k += 1) {
+    const r = 0.6 + random() * 1.8
     g.beginPath()
-    for (let x = 0; x <= width; x += 8) {
-      const y = y0 + Math.sin(x * freq + k) * amp
-      if (x === 0) g.moveTo(x, y)
-      else g.lineTo(x, y)
-    }
+    g.arc(random() * width, random() * height, r, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.strokeStyle = seam
+  g.lineWidth = 2
+  for (let y = height / 4; y < height; y += height / 4) {
+    g.beginPath()
+    g.moveTo(0, y)
+    g.lineTo(width, y)
     g.stroke()
   }
-}
-
-export function drawPebbleNormals(g: CanvasRenderingContext2D) {
-  const { width, height } = g.canvas
-  const random = seeded(17)
-  const cells = 24
-  const grid = Array.from({ length: cells * cells }, () => random())
-  const heightAt = (x: number, y: number) => {
-    const gx = (x / width) * cells
-    const gy = (y / height) * cells
-    const ix = Math.floor(gx)
-    const iy = Math.floor(gy)
-    const fx = gx - ix
-    const fy = gy - iy
-    const at = (cx: number, cy: number) =>
-      grid[(((cy % cells) + cells) % cells) * cells + (((cx % cells) + cells) % cells)] ?? 0
-    const sx = fx * fx * (3 - 2 * fx)
-    const sy = fy * fy * (3 - 2 * fy)
-    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx
-    const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx
-    return top + (bottom - top) * sy
-  }
-  const image = g.createImageData(width, height)
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const dx = heightAt(x + 1, y) - heightAt(x - 1, y)
-      const dy = heightAt(x, y + 1) - heightAt(x, y - 1)
-      const i = (y * width + x) * 4
-      image.data[i] = 128 - dx * 400
-      image.data[i + 1] = 128 + dy * 400
-      image.data[i + 2] = 255
-      image.data[i + 3] = 255
-    }
-  }
-  g.putImageData(image, 0, 0)
 }
 
 export const TAPE_ROWS = CHANNELS.length + 1
@@ -234,12 +166,18 @@ export function drawTapes(g: CanvasRenderingContext2D) {
     for (let i = 0; i < 60; i += 1) {
       g.fillRect(random() * 384, top + random() * 126, 10 + random() * 44, 2)
     }
-    g.fillStyle = LOOK.tape.ink
     g.font = `condensed 800 66px ${FONT}`
     g.letterSpacing = '4px'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(name.toUpperCase(), 192, top + 68, 360)
+    const label = name.toUpperCase()
+    const half = Math.min(g.measureText(label).width, 280) / 2 + 30
+    g.fillStyle = LOOK.tape.ink
+    g.fillText(label, 192, top + 68, 280)
+    g.font = `500 60px ${MONO}`
+    g.fillStyle = LOOK.tape.bracket
+    g.fillText('[', 192 - half, top + 66)
+    g.fillText(']', 192 + half, top + 66)
   })
 }
 
@@ -307,6 +245,7 @@ export function fontsReady() {
   fonts ??= Promise.race([
     Promise.all([
       document.fonts.load(`condensed 800 66px ${FONT}`),
+      document.fonts.load(`500 60px ${MONO}`),
       document.fonts.load(`700 20px ${FONT}`),
       document.fonts.load(`500 22px ${MONO}`),
     ]),

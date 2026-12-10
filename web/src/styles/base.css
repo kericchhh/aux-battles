@@ -4,7 +4,7 @@
     scrollbar-color: var(--color-raised) var(--color-room);
   }
   html {
-    background: var(--color-room);
+    background: var(--grain), var(--color-room);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

@@ -25,7 +25,7 @@ export function Card({
       <div className="card-header">
         <div className="grid gap-1">
           <h2 id={id} className="card-title">
-            {title}
+            <span className="bracket">{title}</span>
           </h2>
           {description && <p className="text-muted">{description}</p>}
         </div>

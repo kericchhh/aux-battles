@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
 
-import { Led, type LedTone } from './led'
+export type Tone = 'amber' | 'green' | 'red' | 'gray'
 
-export function Badge({ tone = 'gray', children }: { tone?: LedTone; children: ReactNode }) {
+export function Badge({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className="badge">
-      <Led tone={tone} lit={tone !== 'gray'} />
+    <span className="badge" data-tone={tone}>
       {children}
     </span>
   )

@@ -1,6 +1,5 @@
 import { useCycle } from '@/hooks/use-cycle'
 import { InfoCard } from './info-card'
-import { Led } from '@/components/ui/led'
 
 const TYPE_MS = 70
 const HOLD_FRAMES = 26
@@ -49,7 +48,6 @@ function MatchDemo({ live }: { live: boolean }) {
         {example.typed.slice(0, frame.chars)}
       </span>
       <span className="match" data-show={matched || undefined}>
-        <Led tone="green" lit />
         <span>
           <b>{example.title}</b> <span className="text-muted">{example.rule}</span>
         </span>

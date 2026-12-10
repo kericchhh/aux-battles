@@ -1,10 +1,9 @@
 import { Minus, Plus } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { FieldShell } from '@/components/field'
 import { Button } from '@/components/ui/button'
 import { describedBy } from '@/lib/described-by'
-import { Led } from '@/components/ui/led'
 
 type StepperProps = {
   label: string
@@ -57,7 +56,7 @@ export function Stepper({
         >
           <Plus aria-hidden />
         </StepButton>
-        <StepLeds value={value} max={max} />
+        <StepBar value={value} max={max} />
       </div>
     </FieldShell>
   )
@@ -87,13 +86,9 @@ function StepButton({ label, controls, disabled, onStep, children }: StepButtonP
   )
 }
 
-function StepLeds({ value, max }: { value: number; max: number }) {
+function StepBar({ value, max }: { value: number; max: number }) {
   return (
-    <span className="stepper-leds" aria-hidden>
-      {Array.from({ length: max }, (_, step) => (
-        <Led key={`step-${step + 1}`} lit={step < value} />
-      ))}
-    </span>
+    <span className="stepper-bar" style={{ '--fill': value / max } as CSSProperties} aria-hidden />
   )
 }
 

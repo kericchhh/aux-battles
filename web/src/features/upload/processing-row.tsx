@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 
 import type { SongStatus } from '@/api/songs'
 import { songStatus } from '@/components/song-status'
-import { Led } from '@/components/ui/led'
 
 type Row = Pick<SongStatus, 'title' | 'artist' | 'processingError'> & {
   status: SongStatus['status'] | null
@@ -15,14 +14,11 @@ export function ProcessingRow({ song }: { song: Row }) {
 
   return (
     <li className="row processing-row">
-      <span className="row-led">
-        <Led tone={tone} lit={tone !== 'gray'} />
-      </span>
       <span className="row-main">
         <span className="row-title">{song.title}</span>
         <span className="row-sub">{song.artist}</span>
       </span>
-      <span role="status" className="row-status">
+      <span role="status" className="row-status" data-tone={tone}>
         {label}
       </span>
       {song.status === 'FAILED' && (
