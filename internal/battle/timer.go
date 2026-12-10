@@ -27,14 +27,14 @@ func expireStages(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen
 			return expired, false, nil
 		}
 		userID, _ := sides(isHost, b.HostID, b.GuestID)
-		attempts, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: r.ID, UserID: userID})
+		guesses, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: r.ID, UserID: userID})
 		if err != nil {
 			return expired, false, fmt.Errorf("count round guesses: %w", err)
 		}
-		if attempts >= maxAttempts {
+		if guesses >= maxGuesses {
 			return expired, false, errors.New("round has inconsistent player progress")
 		}
-		result, updated, err := recordAttempt(ctx, q, b, r, isHost, attemptInput{number: attempts + 1, timedOut: true}, deadline)
+		result, updated, err := recordGuess(ctx, q, b, r, isHost, guessInput{number: guesses + 1, timedOut: true}, deadline)
 		if err != nil {
 			return expired, false, err
 		}
@@ -46,12 +46,12 @@ func expireStages(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen
 	}
 }
 
-func (l *Lobby) ExpireStages(ctx context.Context) (int, error) {
+func (s *Service) ExpireStages(ctx context.Context) (int, error) {
 	expired := 0
 	var skip []pgtype.UUID
 	var failures []error
 	for {
-		battleID, n, err := l.expireNextStage(ctx, skip)
+		battleID, n, err := s.expireNextStage(ctx, skip)
 		expired += n
 		if !battleID.Valid {
 			return expired, errors.Join(append(failures, err)...)
@@ -63,10 +63,10 @@ func (l *Lobby) ExpireStages(ctx context.Context) (int, error) {
 	}
 }
 
-func (l *Lobby) expireNextStage(ctx context.Context, skip []pgtype.UUID) (pgtype.UUID, int, error) {
+func (s *Service) expireNextStage(ctx context.Context, skip []pgtype.UUID) (pgtype.UUID, int, error) {
 	var id pgtype.UUID
 	expired := 0
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		row, err := q.LockNextExpiredStage(ctx, dbgen.LockNextExpiredStageParams{SkipIds: skip, GraceSeconds: guessGrace.Seconds()})
 		if errors.Is(err, pgx.ErrNoRows) {

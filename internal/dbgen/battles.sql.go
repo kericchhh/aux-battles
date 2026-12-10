@@ -304,7 +304,7 @@ func (q *Queries) JoinBattle(ctx context.Context, arg JoinBattleParams) (JoinBat
 
 const listBattleRounds = `-- name: ListBattleRounds :many
 SELECT r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, r.deleted_host_title, r.deleted_host_artist, r.deleted_guest_title, r.deleted_guest_artist, (SELECT count(*) FROM guesses g
-    WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS my_attempts,
+    WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS my_guesses,
     coalesce(hs.title, r.deleted_host_title, '') AS host_title,
     coalesce(hs.artist, r.deleted_host_artist, '') AS host_artist,
     coalesce(gs.title, r.deleted_guest_title, '') AS guest_title,
@@ -340,7 +340,7 @@ type ListBattleRoundsRow struct {
 	DeletedHostArtist   pgtype.Text
 	DeletedGuestTitle   pgtype.Text
 	DeletedGuestArtist  pgtype.Text
-	MyAttempts          int32
+	MyGuesses           int32
 	HostTitle           string
 	HostArtist          string
 	GuestTitle          string
@@ -375,7 +375,7 @@ func (q *Queries) ListBattleRounds(ctx context.Context, arg ListBattleRoundsPara
 			&i.DeletedHostArtist,
 			&i.DeletedGuestTitle,
 			&i.DeletedGuestArtist,
-			&i.MyAttempts,
+			&i.MyGuesses,
 			&i.HostTitle,
 			&i.HostArtist,
 			&i.GuestTitle,
@@ -461,20 +461,20 @@ func (q *Queries) ListBattlesForUser(ctx context.Context, arg ListBattlesForUser
 	return items, nil
 }
 
-const lockBattleForParticipant = `-- name: LockBattleForParticipant :one
+const lockBattleForPlayer = `-- name: LockBattleForPlayer :one
 SELECT id, host_id, guest_id, invite_code, status, round_count, current_round, winner_id, created_at, last_activity_at, end_reason, guess_seconds FROM battles
 WHERE id = $1::uuid
   AND (host_id = $2::uuid OR guest_id = $2::uuid)
 FOR UPDATE
 `
 
-type LockBattleForParticipantParams struct {
+type LockBattleForPlayerParams struct {
 	ID     pgtype.UUID
 	UserID pgtype.UUID
 }
 
-func (q *Queries) LockBattleForParticipant(ctx context.Context, arg LockBattleForParticipantParams) (Battle, error) {
-	row := q.db.QueryRow(ctx, lockBattleForParticipant, arg.ID, arg.UserID)
+func (q *Queries) LockBattleForPlayer(ctx context.Context, arg LockBattleForPlayerParams) (Battle, error) {
+	row := q.db.QueryRow(ctx, lockBattleForPlayer, arg.ID, arg.UserID)
 	var i Battle
 	err := row.Scan(
 		&i.ID,
@@ -554,11 +554,11 @@ FOR UPDATE SKIP LOCKED
 
 type LockNextInactiveBattleParams struct {
 	LobbyTimeoutSeconds float64
-	GameTimeoutSeconds  float64
+	PlayTimeoutSeconds  float64
 }
 
 func (q *Queries) LockNextInactiveBattle(ctx context.Context, arg LockNextInactiveBattleParams) (Battle, error) {
-	row := q.db.QueryRow(ctx, lockNextInactiveBattle, arg.LobbyTimeoutSeconds, arg.GameTimeoutSeconds)
+	row := q.db.QueryRow(ctx, lockNextInactiveBattle, arg.LobbyTimeoutSeconds, arg.PlayTimeoutSeconds)
 	var i Battle
 	err := row.Scan(
 		&i.ID,

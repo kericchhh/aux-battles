@@ -30,14 +30,14 @@ function DeskLoader({ progress }: { progress: number }) {
   )
 }
 
-export function DeskStage() {
+export function DeskHero() {
   const pause = usePause()
   const { paused, reduced } = pause
   const stage = useDemoStage(pause.moving)
   const { hostRef, mode, progress } = useDeskScene({ stage, paused, reduced })
 
   return (
-    <header className="desk-stage" data-mode={mode}>
+    <header className="desk-hero" data-mode={mode}>
       <div className="desk-console" aria-hidden>
         <div ref={hostRef} className="desk-canvas" />
         <DeskLoader progress={progress} />

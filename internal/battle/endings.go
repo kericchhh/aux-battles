@@ -13,14 +13,14 @@ import (
 
 const (
 	lobbyTimeout = 15 * time.Minute
-	gameTimeout  = 5 * time.Minute
+	playTimeout  = 5 * time.Minute
 )
 
-func (l *Lobby) Forfeit(ctx context.Context, userID, battleID pgtype.UUID) (View, error) {
+func (s *Service) Forfeit(ctx context.Context, userID, battleID pgtype.UUID) (View, error) {
 	var view View
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
-		b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
+		b, err := q.LockBattleForPlayer(ctx, dbgen.LockBattleForPlayerParams{ID: battleID, UserID: userID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -49,10 +49,10 @@ func (l *Lobby) Forfeit(ctx context.Context, userID, battleID pgtype.UUID) (View
 	return view, err
 }
 
-func (l *Lobby) ExpireInactive(ctx context.Context) (int, error) {
+func (s *Service) ExpireInactive(ctx context.Context) (int, error) {
 	ended := 0
 	for {
-		done, err := l.expireNextInactive(ctx)
+		done, err := s.expireNextInactive(ctx)
 		if err != nil || done {
 			return ended, err
 		}
@@ -60,13 +60,13 @@ func (l *Lobby) ExpireInactive(ctx context.Context) (int, error) {
 	}
 }
 
-func (l *Lobby) expireNextInactive(ctx context.Context) (bool, error) {
+func (s *Service) expireNextInactive(ctx context.Context) (bool, error) {
 	done := false
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		b, err := q.LockNextInactiveBattle(ctx, dbgen.LockNextInactiveBattleParams{
 			LobbyTimeoutSeconds: lobbyTimeout.Seconds(),
-			GameTimeoutSeconds:  gameTimeout.Seconds(),
+			PlayTimeoutSeconds:  playTimeout.Seconds(),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			done = true

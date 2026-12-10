@@ -48,7 +48,7 @@ export type RoundView = {
   myPoints: number
   myFinished: boolean
   opponentFinished: boolean
-  myAttempts: number
+  myGuesses: number
   stageEndsAt: string | null
 }
 
@@ -111,7 +111,7 @@ export type Stats = {
 export type GuessResult = {
   battleId: string
   roundId: string
-  attempt: number
+  number: number
   correct: boolean
   result: Verdict
   basePoints: number

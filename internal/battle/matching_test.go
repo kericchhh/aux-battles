@@ -69,16 +69,16 @@ func TestTitleMatching(t *testing.T) {
 }
 
 func TestGuessRejectsInvalidInputBeforeDatabase(t *testing.T) {
-	l := New(nil, media.New(""))
+	s := New(nil, media.New(""))
 	id := pgtype.UUID{Valid: true}
 	for _, tc := range []struct {
-		guess   string
-		attempt int32
+		guess  string
+		number int32
 	}{
 		{"", 1}, {"!!!", 1}, {"\u0301", 1}, {strings.Repeat("a", 256), 1}, {"title", 0}, {"title", 5},
 	} {
-		if _, err := l.SubmitGuess(context.Background(), id, id, tc.guess, tc.attempt); !errors.Is(err, ErrInvalidInput) {
-			t.Errorf("guess=%q attempt=%d error=%v", tc.guess, tc.attempt, err)
+		if _, err := s.SubmitGuess(context.Background(), id, id, tc.guess, tc.number); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("guess=%q number=%d error=%v", tc.guess, tc.number, err)
 		}
 	}
 }

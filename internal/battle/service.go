@@ -18,25 +18,25 @@ import (
 
 const MaxRounds = 7
 
-type Lobby struct {
+type Service struct {
 	pool  *pgxpool.Pool
 	media media.Store
 }
 
-func New(pool *pgxpool.Pool, store media.Store) *Lobby { return &Lobby{pool: pool, media: store} }
+func New(pool *pgxpool.Pool, store media.Store) *Service { return &Service{pool: pool, media: store} }
 
-func (l *Lobby) Create(ctx context.Context, userID pgtype.UUID, rounds, guessSeconds int32) (pgtype.UUID, error) {
-	return l.create(ctx, userID, rounds, guessSeconds, newInviteCode)
+func (s *Service) Create(ctx context.Context, userID pgtype.UUID, rounds, guessSeconds int32) (pgtype.UUID, error) {
+	return s.create(ctx, userID, rounds, guessSeconds, newInviteCode)
 }
 
-func (l *Lobby) create(ctx context.Context, userID pgtype.UUID, rounds, guessSeconds int32, generate func() (string, error)) (pgtype.UUID, error) {
+func (s *Service) create(ctx context.Context, userID pgtype.UUID, rounds, guessSeconds int32, generate func() (string, error)) (pgtype.UUID, error) {
 	if rounds < 1 || rounds > MaxRounds {
 		return pgtype.UUID{}, invalidInput("rounds must be between 1 and 7")
 	}
 	if guessSeconds != 0 && guessSeconds != 15 && guessSeconds != 30 {
 		return pgtype.UUID{}, invalidInput("guessSeconds must be 15, 30 or null")
 	}
-	q := dbgen.New(l.pool)
+	q := dbgen.New(s.pool)
 	for range 5 {
 		code, err := generate()
 		if err != nil {
@@ -68,13 +68,13 @@ func newInviteCode() (string, error) {
 	return string(code[:]), nil
 }
 
-func (l *Lobby) Join(ctx context.Context, userID pgtype.UUID, code string) (pgtype.UUID, error) {
+func (s *Service) Join(ctx context.Context, userID pgtype.UUID, code string) (pgtype.UUID, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if !validInviteCode(code) {
 		return pgtype.UUID{}, invalidInput("invite code must contain six letters or digits")
 	}
 	var id pgtype.UUID
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		id, err = joinBattle(ctx, dbgen.New(tx), userID, code)
 		return err
@@ -147,7 +147,7 @@ type RoundView struct {
 	MyPoints         int32       `json:"myPoints"`
 	MyFinished       bool        `json:"myFinished"`
 	OpponentFinished bool        `json:"opponentFinished"`
-	MyAttempts       int32       `json:"myAttempts"`
+	MyGuesses        int32       `json:"myGuesses"`
 	StageEndsAt      *time.Time  `json:"stageEndsAt"`
 }
 
@@ -164,9 +164,9 @@ type Song struct {
 	Artist string `json:"artist"`
 }
 
-func (l *Lobby) Get(ctx context.Context, userID, id pgtype.UUID) (View, error) {
+func (s *Service) Get(ctx context.Context, userID, id pgtype.UUID) (View, error) {
 	var view View
-	err := pgx.BeginTxFunc(ctx, l.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		var err error
 		view, err = loadView(ctx, dbgen.New(tx), userID, id)
 		return err
@@ -186,7 +186,7 @@ func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (Vi
 	if err != nil {
 		return View{}, fmt.Errorf("read battle rounds: %w", err)
 	}
-	view := participantView(row.Battle, battlePlayers{host: row.HostUsername, guest: row.GuestUsername}, rounds, userID)
+	view := playerView(row.Battle, battlePlayers{host: row.HostUsername, guest: row.GuestUsername}, rounds, userID)
 	view.ServerTime = row.ServerTime.Time
 	return view, nil
 }
@@ -196,7 +196,7 @@ type battlePlayers struct {
 	guest pgtype.Text
 }
 
-func participantView(b dbgen.Battle, players battlePlayers, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
+func playerView(b dbgen.Battle, players battlePlayers, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
 	isHost := b.HostID == userID
 	v := View{ID: b.ID.String(), Status: Status(b.Status), InviteCode: b.InviteCode, CurrentRound: b.CurrentRound, Rounds: b.RoundCount,
 		OpponentJoined: b.GuestID.Valid,
@@ -244,7 +244,7 @@ func (v *View) addRound(b dbgen.Battle, r dbgen.ListBattleRoundsRow, isHost bool
 }
 
 func currentRoundView(b dbgen.Battle, r dbgen.ListBattleRoundsRow, mine, theirs playerRound) *RoundView {
-	round := &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: RoundStatus(r.Status), MyStage: Stage(mine.stage), MyPoints: mine.points, MyFinished: mine.finished, OpponentFinished: theirs.finished, MyAttempts: r.MyAttempts}
+	round := &RoundView{ID: r.ID.String(), Number: r.RoundNumber, Status: RoundStatus(r.Status), MyStage: Stage(mine.stage), MyPoints: mine.points, MyFinished: mine.finished, OpponentFinished: theirs.finished, MyGuesses: r.MyGuesses}
 	if deadline, ok := stageDeadline(b, mine.side); ok {
 		round.StageEndsAt = &deadline
 	}
@@ -293,26 +293,26 @@ type Summary struct {
 	LastActivityAt time.Time  `json:"lastActivityAt"`
 }
 
-func (l *Lobby) List(ctx context.Context, userID pgtype.UUID) ([]Summary, error) {
-	rows, err := dbgen.New(l.pool).ListBattlesForUser(ctx, dbgen.ListBattlesForUserParams{UserID: userID, MaxBattles: maxListedBattles})
+func (s *Service) List(ctx context.Context, userID pgtype.UUID) ([]Summary, error) {
+	rows, err := dbgen.New(s.pool).ListBattlesForUser(ctx, dbgen.ListBattlesForUserParams{UserID: userID, MaxBattles: maxListedBattles})
 	if err != nil {
 		return nil, fmt.Errorf("list battles: %w", err)
 	}
 	battles := make([]Summary, 0, len(rows))
 	for _, r := range rows {
-		s := Summary{ID: r.ID.String(), Status: Status(r.Status), Rounds: r.RoundCount, CurrentRound: r.CurrentRound,
+		summary := Summary{ID: r.ID.String(), Status: Status(r.Status), Rounds: r.RoundCount, CurrentRound: r.CurrentRound,
 			MyScore: r.MyScore, OpponentScore: r.OpponentScore, Outcome: outcome(r.Status, r.WinnerID, userID),
 			LastActivityAt: r.LastActivityAt.Time}
 		if r.OpponentUsername.Valid {
-			s.Opponent = &Player{Username: r.OpponentUsername.String}
+			summary.Opponent = &Player{Username: r.OpponentUsername.String}
 		}
 		if r.Status == "PENDING" && r.HostID == userID {
-			s.InviteCode = &r.InviteCode
+			summary.InviteCode = &r.InviteCode
 		}
 		if r.EndReason.Valid {
-			s.EndReason = new(EndReason(r.EndReason.String))
+			summary.EndReason = new(EndReason(r.EndReason.String))
 		}
-		battles = append(battles, s)
+		battles = append(battles, summary)
 	}
 	return battles, nil
 }

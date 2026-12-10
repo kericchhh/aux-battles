@@ -18,7 +18,7 @@ async function guess(title: string) {
 }
 
 describe('BattlePage round', () => {
-  it('announces a wrong guess and sends the expected attempt', async () => {
+  it('announces a wrong guess and sends the expected guess number', async () => {
     const { fetch, container } = renderBattle(battle(), {
       'POST /rounds/r1/guess': () => json(miss),
     })
@@ -33,7 +33,7 @@ describe('BattlePage round', () => {
     expect(announced('Not it.')).toHaveLength(1)
     expect(requestBody(fetch, 'POST', '/guess')).toEqual({
       guess: 'Wrong song',
-      expectedAttempt: 1,
+      expectedGuess: 1,
     })
     const field = screen.getByLabelText('Song title')
     expect(field).toHaveValue('')
@@ -46,7 +46,7 @@ describe('BattlePage round', () => {
     mockApi({
       'GET /battles/b1': () => json(view),
       'POST /rounds/r1/guess': () => {
-        view = battle({ guessSeconds: 15, round: { ...round, myAttempts: 1, myStage: 'BASS' } })
+        view = battle({ guessSeconds: 15, round: { ...round, myGuesses: 1, myStage: 'BASS' } })
         return json(miss)
       },
     })
@@ -55,20 +55,20 @@ describe('BattlePage round', () => {
     await guess('Wrong song')
     expect(await screen.findByText('Not it. Bass unlocked.')).toBeInTheDocument()
 
-    view = battle({ guessSeconds: 15, round: { ...round, myAttempts: 2, myStage: 'MELODY' } })
+    view = battle({ guessSeconds: 15, round: { ...round, myGuesses: 2, myStage: 'MELODY' } })
     await queryClient.invalidateQueries()
 
     expect(await screen.findByText('Time ran out. Melody unlocked.')).toBeInTheDocument()
   })
 
-  it('scores a correct guess at once and moves focus to the stage', async () => {
+  it('scores a correct guess at once and moves focus to the battle panel', async () => {
     let view = battle()
     mockApi({
       'GET /battles/b1': () => json(view),
       'POST /rounds/r1/guess': () => {
         view = battle({
           myScore: 100,
-          round: { ...round, myFinished: true, myPoints: 100, myAttempts: 1 },
+          round: { ...round, myFinished: true, myPoints: 100, myGuesses: 1 },
         })
         return json({
           ...miss,
@@ -162,7 +162,7 @@ describe('BattlePage round', () => {
     view = battle({
       guessSeconds: 15,
       myScore: 100,
-      round: { ...round, myAttempts: 1, myPoints: 100, myFinished: true },
+      round: { ...round, myGuesses: 1, myPoints: 100, myFinished: true },
     })
     await queryClient.invalidateQueries()
 
@@ -171,7 +171,7 @@ describe('BattlePage round', () => {
   })
 
   it('shows each channel with its points and marks the current stem', async () => {
-    renderBattle(battle({ round: { ...round, myStage: 'BASS', myAttempts: 1 } }))
+    renderBattle(battle({ round: { ...round, myStage: 'BASS', myGuesses: 1 } }))
 
     const current = await screen.findByRole('listitem', { current: 'step' })
     expect(current).toHaveTextContent(/Bass.*75/)
@@ -183,7 +183,7 @@ describe('BattlePage round', () => {
   it('marks no channel once your round is finished', async () => {
     renderBattle(
       battle({
-        round: { ...round, myStage: 'BASS', myAttempts: 2, myFinished: true, myPoints: 75 },
+        round: { ...round, myStage: 'BASS', myGuesses: 2, myFinished: true, myPoints: 75 },
       }),
     )
 
@@ -224,7 +224,7 @@ describe('BattlePage round', () => {
     mockApi({
       'GET /battles/b1': () => json(view),
       'POST /rounds/r1/guess': () => {
-        view = battle({ round: { ...round, myAttempts: 1, myStage: 'BASS' } })
+        view = battle({ round: { ...round, myGuesses: 1, myStage: 'BASS' } })
         return json(miss)
       },
     })
@@ -251,7 +251,7 @@ describe('BattlePage round', () => {
   })
 
   it('does not count in again partway through a round', async () => {
-    renderBattle(battle({ round: { ...round, myStage: 'BASS', myAttempts: 1 } }))
+    renderBattle(battle({ round: { ...round, myStage: 'BASS', myGuesses: 1 } }))
 
     await screen.findByLabelText('Song title')
     expect(screen.queryByText(/starts in/)).not.toBeInTheDocument()

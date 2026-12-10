@@ -74,7 +74,7 @@ func TestRoundGameplayHTTP(t *testing.T) {
 		t.Fatalf("join=%d %s", joined.Code, joined.Body.String())
 	}
 	for _, cookie := range cookies[:2] {
-		songID := readyLineupTrack(t, pool, root)
+		songID := readyLineupSong(t, pool, root)
 		response := authTestRequest(handler, http.MethodPut, battlePath+"/lineup", fmt.Sprintf(`{"songIds":[%q]}`, songID), cookie)
 		if response.Code != 200 {
 			t.Fatalf("lineup=%d %s", response.Code, response.Body.String())
@@ -98,12 +98,12 @@ func TestRoundGameplayHTTP(t *testing.T) {
 		{"GET", "/rounds/invalid/audio", "", cookies[0], 400},
 		{"POST", "/rounds/invalid/guess", `{}`, cookies[0], 400},
 		{"GET", path + "/audio", "", cookies[2], 404},
-		{"POST", path + "/guess", `{"guess":"Cleared fixture","expectedAttempt":1}`, cookies[2], 404},
+		{"POST", path + "/guess", `{"guess":"Cleared fixture","expectedGuess":1}`, cookies[2], 404},
 		{"GET", "/rounds/00000000-0000-4000-8000-000000000001/audio", "", cookies[0], 404},
-		{"POST", path + "/guess", `{"guess":"!!!","expectedAttempt":1}`, cookies[0], 400},
-		{"POST", path + "/guess", `{"guess":"title","expectedAttempt":null}`, cookies[0], 400},
-		{"POST", path + "/guess", `{"guess":"title","expectedAttempt":1.5}`, cookies[0], 400},
-		{"POST", path + "/guess", `{"guess":"title","expectedAttempt":1,"userId":"spoofed"}`, cookies[0], 400},
+		{"POST", path + "/guess", `{"guess":"!!!","expectedGuess":1}`, cookies[0], 400},
+		{"POST", path + "/guess", `{"guess":"title","expectedGuess":null}`, cookies[0], 400},
+		{"POST", path + "/guess", `{"guess":"title","expectedGuess":1.5}`, cookies[0], 400},
+		{"POST", path + "/guess", `{"guess":"title","expectedGuess":1,"userId":"spoofed"}`, cookies[0], 400},
 	} {
 		got := authTestRequest(handler, tc.method, tc.path, tc.body, tc.cookie)
 		if got.Code != tc.status {
@@ -118,8 +118,8 @@ func TestRoundGameplayHTTP(t *testing.T) {
 	if audio.Code != 206 || audio.Body.String() != "audio" || audio.Header().Get("Content-Type") != "audio/mpeg" || audio.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("audio=%d %s headers=%v", audio.Code, audio.Body.String(), audio.Header())
 	}
-	for attempt, guess := range []string{"wrong", "wrong", "Cleared fixture"} {
-		body := fmt.Sprintf(`{"guess":%q,"expectedAttempt":%d}`, guess, attempt+1)
+	for number, guess := range []string{"wrong", "wrong", "Cleared fixture"} {
+		body := fmt.Sprintf(`{"guess":%q,"expectedGuess":%d}`, guess, number+1)
 		response = authTestRequest(handler, "POST", path+"/guess", body, cookies[0])
 		if response.Code != 200 {
 			t.Fatalf("guess=%d %s", response.Code, response.Body.String())
@@ -135,7 +135,7 @@ func TestRoundGameplayHTTP(t *testing.T) {
 	if scored.PointsAwarded != 50 || scored.BasePoints != 50 || scored.StreakBonus != 0 || !scored.Correct {
 		t.Fatalf("melody score=%+v", scored)
 	}
-	response = authTestRequest(handler, "POST", path+"/guess", `{"guess":"Cleared fixture","expectedAttempt":1}`, cookies[1])
+	response = authTestRequest(handler, "POST", path+"/guess", `{"guess":"Cleared fixture","expectedGuess":1}`, cookies[1])
 	if response.Code != 200 {
 		t.Fatalf("last guess=%d %s", response.Code, response.Body.String())
 	}

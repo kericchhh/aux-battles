@@ -1,4 +1,4 @@
--- name: LockRoundBattleForParticipant :one
+-- name: LockRoundBattleForPlayer :one
 SELECT b.* FROM battles b JOIN rounds r ON r.battle_id = b.id
 WHERE r.id = sqlc.arg(round_id)::uuid
   AND (b.host_id = sqlc.arg(user_id)::uuid OR b.guest_id = sqlc.arg(user_id)::uuid)
@@ -21,7 +21,7 @@ SELECT count(*)::integer FROM guesses WHERE round_id = $1 AND user_id = $2;
 SELECT title FROM songs WHERE id = $1 AND status = 'READY' FOR SHARE;
 
 -- name: InsertRoundGuess :execrows
-INSERT INTO guesses(round_id, user_id, attempt, guess, correct, points_awarded, timed_out)
+INSERT INTO guesses(round_id, user_id, number, guess, correct, points_awarded, timed_out)
 VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: UpdateRoundPlayerProgress :one
@@ -47,7 +47,7 @@ UPDATE rounds SET status = 'GUESSING', host_stage_started_at = now(), guest_stag
 WHERE battle_id = $1 AND round_number = $2 AND status = 'WAITING'
   AND host_song_id IS NOT NULL AND guest_song_id IS NOT NULL;
 
--- name: GetRoundAudioForParticipant :one
+-- name: GetRoundAudioForPlayer :one
 SELECT b.status AS battle_status, b.current_round, r.round_number, r.status AS round_status,
     s.status AS song_status,
     COALESCE(CASE (CASE WHEN b.host_id = sqlc.arg(user_id)::uuid THEN r.host_stage ELSE r.guest_stage END)
@@ -69,4 +69,4 @@ SELECT count(*)::integer FROM guesses WHERE round_id = $1 AND NOT timed_out;
 
 -- name: GuessTimedOut :one
 SELECT coalesce(bool_or(timed_out), false)::boolean FROM guesses
-WHERE round_id = $1 AND user_id = $2 AND attempt = $3;
+WHERE round_id = $1 AND user_id = $2 AND number = $3;

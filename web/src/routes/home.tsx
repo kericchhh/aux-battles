@@ -34,18 +34,18 @@ export function Home() {
   const battles = useQuery(battlesQuery)
 
   return (
-    <div className="lobby" data-paused={pause.paused || undefined}>
+    <div className="home" data-paused={pause.paused || undefined}>
       <PageHeader
         title="Play"
         description="Name your opponent’s song from as few stems as you can"
         action={<PauseKey pause={pause} />}
       />
-      <div className="lobby-grid">
-        <div className="lobby-col">
-          <StartCard className="lobby-start" />
-          <StatsCard className="lobby-stats" />
+      <div className="home-grid">
+        <div className="home-col">
+          <StartCard className="home-start" />
+          <StatsCard className="home-stats" />
         </div>
-        <div className="lobby-col">
+        <div className="home-col">
           <BattlesColumn battles={battles} moving={pause.moving} />
         </div>
       </div>

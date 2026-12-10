@@ -11,8 +11,8 @@ import (
 )
 
 func TestEndingsMigrationBackfillsAndRejectsUnsafeRollback(t *testing.T) {
-	l, ctx, _ := lobbyFixture(t)
-	tx, err := l.pool.Begin(ctx)
+	s, ctx, _ := serviceFixture(t)
+	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

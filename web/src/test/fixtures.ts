@@ -8,7 +8,7 @@ export const round: RoundView = {
   myPoints: 0,
   myFinished: false,
   opponentFinished: false,
-  myAttempts: 0,
+  myGuesses: 0,
   stageEndsAt: null,
 }
 
@@ -47,7 +47,7 @@ export const playedRound: CompletedRound = {
 export const miss: GuessResult = {
   battleId: 'b1',
   roundId: 'r1',
-  attempt: 1,
+  number: 1,
   correct: false,
   result: 'INCORRECT',
   basePoints: 0,

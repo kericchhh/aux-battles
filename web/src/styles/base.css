@@ -99,7 +99,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.moment, .gamebar-side),
+  *:not(.moment, .battlebar-side),
   ::before,
   ::after {
     transition: none !important;

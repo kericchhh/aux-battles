@@ -10,7 +10,7 @@ import { PageMain } from '@/components/layout/app-shell'
 import { PageHeader } from '@/components/page-header'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
-import { GameBar } from '@/features/battle/game-bar'
+import { BattleBar } from '@/features/battle/battle-bar'
 import { LineupPicker } from '@/features/battle/lineup-picker'
 import { Results } from '@/features/battle/results'
 import { RoundPlay } from '@/features/battle/round-play'
@@ -69,7 +69,7 @@ function BattleScreen({ battleId }: { battleId: string }) {
 
   return (
     <>
-      <GameBar battle={battle.data} receivedAt={battle.dataUpdatedAt} />
+      <BattleBar battle={battle.data} receivedAt={battle.dataUpdatedAt} />
       <PageMain>
         {battle.isPending && <PageLoader label="Loading battle" />}
         {!battle.data && battle.error && <BattleMissing error={battle.error} />}
@@ -77,7 +77,7 @@ function BattleScreen({ battleId }: { battleId: string }) {
           <div className="grid gap-6">
             <h1 className="sr-only">Battle</h1>
             <LiveMessage kind="status">{refreshText(battle.error)}</LiveMessage>
-            <BattleStage battle={battle.data} />
+            <BattlePanel battle={battle.data} />
           </div>
         )}
       </PageMain>
@@ -85,21 +85,21 @@ function BattleScreen({ battleId }: { battleId: string }) {
   )
 }
 
-function battlePhase(battle: Battle) {
+function battleAnnouncement(battle: Battle) {
   if (battle.status === 'PENDING') return { key: 'waiting', label: 'Waiting for an opponent' }
-  if (battle.status === 'SELECTING') return selectingPhase(battle)
+  if (battle.status === 'SELECTING') return selectingAnnouncement(battle)
   if (battle.status !== 'ONGOING')
     return { key: battle.status, label: 'Battle ended. Results are ready.' }
-  return roundPhase(battle)
+  return roundAnnouncement(battle)
 }
 
-function selectingPhase(battle: Battle) {
+function selectingAnnouncement(battle: Battle) {
   return battle.myLineupLocked
     ? { key: 'locked', label: 'Lineup locked. Waiting for the first round.' }
     : { key: 'picking', label: 'Pick your song lineup' }
 }
 
-function roundPhase(battle: Battle) {
+function roundAnnouncement(battle: Battle) {
   const round = battle.round
   return {
     key: `${round?.id}:${round?.myFinished}`,
@@ -109,21 +109,21 @@ function roundPhase(battle: Battle) {
   }
 }
 
-function BattleStage({ battle }: { battle: Battle }) {
-  const phase = battlePhase(battle)
-  const previous = useRef(phase.key)
+function BattlePanel({ battle }: { battle: Battle }) {
+  const announcement = battleAnnouncement(battle)
+  const previous = useRef(announcement.key)
   const region = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    if (previous.current !== phase.key) {
+    if (previous.current !== announcement.key) {
       const active = document.activeElement
       if (active === document.body || region.current?.contains(active))
         region.current?.focus({ preventScroll: true })
     }
-    previous.current = phase.key
-  }, [phase.key])
+    previous.current = announcement.key
+  }, [announcement.key])
   return (
-    <section ref={region} tabIndex={-1} aria-label={phase.label} className="outline-none">
-      <Announce>{phase.label}</Announce>
+    <section ref={region} tabIndex={-1} aria-label={announcement.label} className="outline-none">
+      <Announce>{announcement.label}</Announce>
       <BattleBody battle={battle} />
     </section>
   )

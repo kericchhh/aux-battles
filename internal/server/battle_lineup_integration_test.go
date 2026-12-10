@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func readyLineupTrack(t *testing.T, pool *pgxpool.Pool, root string) string {
+func readyLineupSong(t *testing.T, pool *pgxpool.Pool, root string) string {
 	t.Helper()
 	var id string
 	if err := pool.QueryRow(context.Background(), `INSERT INTO songs(title,artist,genre,duration_seconds) VALUES('Cleared fixture','Test','Test',12) RETURNING id::text`).Scan(&id); err != nil {

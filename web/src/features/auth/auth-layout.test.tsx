@@ -15,16 +15,16 @@ describe('auth layout route', () => {
   it('keeps the same desk while moving between sign-in and register', async () => {
     const { container } = renderGuest('/sign-in')
     await heading('Sign in')
-    const desk = container.querySelector('.desk-stage')
+    const desk = container.querySelector('.desk-hero')
     expect(desk).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'Create an account' }))
     await heading('Create an account')
-    expect(container.querySelector('.desk-stage')).toBe(desk)
+    expect(container.querySelector('.desk-hero')).toBe(desk)
 
     await userEvent.click(screen.getByRole('link', { name: 'Sign in' }))
     await heading('Sign in')
-    expect(container.querySelector('.desk-stage')).toBe(desk)
+    expect(container.querySelector('.desk-hero')).toBe(desk)
   })
 
   it('offers a skip link to the form as the first stop', async () => {

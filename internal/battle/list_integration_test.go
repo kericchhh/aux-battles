@@ -7,45 +7,45 @@ import (
 )
 
 func TestListShowsOnlyOwnBattlesActiveFirst(t *testing.T) {
-	l, ctx, u := lobbyFixture(t)
-	finished, err := l.Create(ctx, u[0], 1, 0)
+	s, ctx, u := serviceFixture(t)
+	finished, err := s.Create(ctx, u[0], 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Forfeit(ctx, u[0], finished); err != nil {
+	if _, err := s.Forfeit(ctx, u[0], finished); err != nil {
 		t.Fatal(err)
 	}
-	joined, err := l.Create(ctx, u[1], 2, 0)
+	joined, err := s.Create(ctx, u[1], 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var code string
-	if err := l.pool.QueryRow(ctx, `SELECT invite_code FROM battles WHERE id=$1`, joined).Scan(&code); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT invite_code FROM battles WHERE id=$1`, joined).Scan(&code); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Join(ctx, u[0], code); err != nil {
+	if _, err := s.Join(ctx, u[0], code); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := l.Create(ctx, u[0], 3, 0)
+	pending, err := s.Create(ctx, u[0], 3, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stranger, err := l.Create(ctx, u[2], 1, 0)
+	stranger, err := s.Create(ctx, u[2], 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.pool.Exec(ctx, `UPDATE battles SET last_activity_at = now() - interval '1 hour' WHERE id=$1`, pending); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE battles SET last_activity_at = now() - interval '1 hour' WHERE id=$1`, pending); err != nil {
 		t.Fatal(err)
 	}
 
-	list, err := l.List(ctx, u[0])
+	list, err := s.List(ctx, u[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]string, len(list))
-	for i, s := range list {
-		ids[i] = s.ID
-		if s.ID == stranger.String() {
+	for i, summary := range list {
+		ids[i] = summary.ID
+		if summary.ID == stranger.String() {
 			t.Fatal("listed another player's battle")
 		}
 	}
@@ -62,7 +62,7 @@ func TestListShowsOnlyOwnBattlesActiveFirst(t *testing.T) {
 		t.Fatalf("cancelled summary = %+v", list[2])
 	}
 
-	guestList, err := l.List(ctx, u[1])
+	guestList, err := s.List(ctx, u[1])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,13 +72,13 @@ func TestListShowsOnlyOwnBattlesActiveFirst(t *testing.T) {
 }
 
 func TestListIsCapped(t *testing.T) {
-	l, ctx, u := lobbyFixture(t)
+	s, ctx, u := serviceFixture(t)
 	for range maxListedBattles + 2 {
-		if _, err := l.Create(ctx, u[2], 1, 0); err != nil {
+		if _, err := s.Create(ctx, u[2], 1, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
-	list, err := l.List(ctx, u[2])
+	list, err := s.List(ctx, u[2])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,9 +88,9 @@ func TestListIsCapped(t *testing.T) {
 }
 
 func TestViewRevealsSongsOnlyAfterBothPlayersFinish(t *testing.T) {
-	l, users, id, _ := activeMatch(t, 2)
+	s, users, id, _ := activeBattle(t, 2)
 	ctx := t.Context()
-	view, err := l.Get(ctx, users[0], id)
+	view, err := s.Get(ctx, users[0], id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,18 +101,18 @@ func TestViewRevealsSongsOnlyAfterBothPlayersFinish(t *testing.T) {
 	if err := roundID.Scan(view.Round.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err != nil {
+	if _, err := s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, user := range users[:2] {
-		view, err := l.Get(ctx, user, id)
+		view, err := s.Get(ctx, user, id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(view.CompletedRounds) != 0 || view.MyScore != 0 || view.OpponentScore != 0 {
 			t.Fatalf("revealed before the round finished: %+v", view)
 		}
-		list, err := l.List(ctx, user)
+		list, err := s.List(ctx, user)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -120,14 +120,14 @@ func TestViewRevealsSongsOnlyAfterBothPlayersFinish(t *testing.T) {
 			t.Fatalf("listed scores before the round finished: %+v", list)
 		}
 	}
-	if _, err := l.SubmitGuess(ctx, users[1], roundID, "Host selection", 1); err != nil {
+	if _, err := s.SubmitGuess(ctx, users[1], roundID, "Host selection", 1); err != nil {
 		t.Fatal(err)
 	}
-	host, err := l.Get(ctx, users[0], id)
+	host, err := s.Get(ctx, users[0], id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	guest, err := l.Get(ctx, users[1], id)
+	guest, err := s.Get(ctx, users[1], id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestViewRevealsSongsOnlyAfterBothPlayersFinish(t *testing.T) {
 	if len(guest.CompletedRounds) != 1 || guest.CompletedRounds[0].MySong.Title != "Guest selection" || guest.CompletedRounds[0].OpponentPoints != 100 {
 		t.Fatalf("guest completed = %+v", guest.CompletedRounds)
 	}
-	list, err := l.List(ctx, users[0])
+	list, err := s.List(ctx, users[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,10 +147,10 @@ func TestViewRevealsSongsOnlyAfterBothPlayersFinish(t *testing.T) {
 }
 
 func TestListSumsScoresAcrossRounds(t *testing.T) {
-	l, users, id, _ := activeMatch(t, 2)
+	s, users, id, _ := activeBattle(t, 2)
 	ctx := t.Context()
 	for round := range 2 {
-		view, err := l.Get(ctx, users[0], id)
+		view, err := s.Get(ctx, users[0], id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,26 +158,26 @@ func TestListSumsScoresAcrossRounds(t *testing.T) {
 		if err := roundID.Scan(view.Round.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := l.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err != nil {
+		if _, err := s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err != nil {
 			t.Fatal(err)
 		}
-		attempt := int32(1)
+		number := int32(1)
 		if round == 0 {
-			if _, err := l.SubmitGuess(ctx, users[1], roundID, "wrong answer", attempt); err != nil {
+			if _, err := s.SubmitGuess(ctx, users[1], roundID, "wrong answer", number); err != nil {
 				t.Fatal(err)
 			}
-			attempt++
+			number++
 		}
-		if _, err := l.SubmitGuess(ctx, users[1], roundID, "Host selection", attempt); err != nil {
+		if _, err := s.SubmitGuess(ctx, users[1], roundID, "Host selection", number); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i, user := range users[:2] {
-		view, err := l.Get(ctx, user, id)
+		view, err := s.Get(ctx, user, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		list, err := l.List(ctx, user)
+		list, err := s.List(ctx, user)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,20 +196,20 @@ func TestListSumsScoresAcrossRounds(t *testing.T) {
 }
 
 func TestScoresIncludeInterruptedRoundAfterForfeit(t *testing.T) {
-	l, users, id, _ := activeMatch(t, 2)
+	s, users, id, _ := activeBattle(t, 2)
 	ctx := t.Context()
-	if _, err := l.SubmitGuess(ctx, users[0], roundIDFor(t, l, ctx, users[0], id), "Guest selection", 1); err != nil {
+	if _, err := s.SubmitGuess(ctx, users[0], roundIDFor(t, s, ctx, users[0], id), "Guest selection", 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Forfeit(ctx, users[1], id); err != nil {
+	if _, err := s.Forfeit(ctx, users[1], id); err != nil {
 		t.Fatal(err)
 	}
 	for i, user := range users[:2] {
-		view, err := l.Get(ctx, user, id)
+		view, err := s.Get(ctx, user, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		list, err := l.List(ctx, user)
+		list, err := s.List(ctx, user)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,36 +12,36 @@ import (
 	"github.com/kericchhh/aux-battles/internal/media"
 )
 
-func lineupFixture(t *testing.T, rounds int32) (*Lobby, context.Context, []pgtype.UUID, pgtype.UUID, string) {
+func lineupFixture(t *testing.T, rounds int32) (*Service, context.Context, []pgtype.UUID, pgtype.UUID, string) {
 	t.Helper()
-	l, ctx, users := lobbyFixture(t)
+	s, ctx, users := serviceFixture(t)
 	root := t.TempDir()
-	l = New(l.pool, media.New(root))
-	id, err := l.Create(ctx, users[0], rounds, 0)
+	s = New(s.pool, media.New(root))
+	id, err := s.Create(ctx, users[0], rounds, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := l.Get(ctx, users[0], id)
+	view, err := s.Get(ctx, users[0], id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Join(ctx, users[1], view.InviteCode); err != nil {
+	if _, err := s.Join(ctx, users[1], view.InviteCode); err != nil {
 		t.Fatal(err)
 	}
-	return l, ctx, users, id, root
+	return s, ctx, users, id, root
 }
 
-func lineupSong(t *testing.T, l *Lobby, ctx context.Context, root string, ready bool) pgtype.UUID {
+func lineupSong(t *testing.T, s *Service, ctx context.Context, root string, ready bool) pgtype.UUID {
 	t.Helper()
 	var id pgtype.UUID
-	if err := l.pool.QueryRow(ctx, `INSERT INTO songs(title,artist,genre,duration_seconds) VALUES('Cleared fixture','Test','Test',12) RETURNING id`).Scan(&id); err != nil {
+	if err := s.pool.QueryRow(ctx, `INSERT INTO songs(title,artist,genre,duration_seconds) VALUES('Cleared fixture','Test','Test',12) RETURNING id`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := l.pool.Exec(context.Background(), `DELETE FROM battles WHERE id IN (SELECT battle_id FROM rounds WHERE host_song_id=$1 OR guest_song_id=$1)`, id); err != nil {
+		if _, err := s.pool.Exec(context.Background(), `DELETE FROM battles WHERE id IN (SELECT battle_id FROM rounds WHERE host_song_id=$1 OR guest_song_id=$1)`, id); err != nil {
 			t.Error(err)
 		}
-		if _, err := l.pool.Exec(context.Background(), `DELETE FROM songs WHERE id=$1`, id); err != nil {
+		if _, err := s.pool.Exec(context.Background(), `DELETE FROM songs WHERE id=$1`, id); err != nil {
 			t.Error(err)
 		}
 	})
@@ -60,15 +60,15 @@ func lineupSong(t *testing.T, l *Lobby, ctx context.Context, root string, ready 
 		}
 		paths = append(paths, path)
 	}
-	if _, err := l.pool.Exec(ctx, `UPDATE songs SET status='READY',full_song_path=$2,drums_path=$3,bass_path=$4,melody_path=$5,vocals_path=$6 WHERE id=$1`, id, paths[0], paths[1], paths[2], paths[3], paths[4]); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE songs SET status='READY',full_song_path=$2,drums_path=$3,bass_path=$4,melody_path=$5,vocals_path=$6 WHERE id=$1`, id, paths[0], paths[1], paths[2], paths[3], paths[4]); err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
 func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
-	l, ctx, u, id, root := lineupFixture(t, 2)
-	songs := []pgtype.UUID{lineupSong(t, l, ctx, root, true), lineupSong(t, l, ctx, root, true)}
+	s, ctx, u, id, root := lineupFixture(t, 2)
+	songs := []pgtype.UUID{lineupSong(t, s, ctx, root, true), lineupSong(t, s, ctx, root, true)}
 	results := make(chan struct {
 		result LineupResult
 		err    error
@@ -78,7 +78,7 @@ func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
 		choice := []pgtype.UUID{songs[i], songs[1-i]}
 		go func() {
 			<-start
-			r, e := l.SubmitLineup(ctx, user, id, choice)
+			r, e := s.SubmitLineup(ctx, user, id, choice)
 			results <- struct {
 				result LineupResult
 				err    error
@@ -100,7 +100,7 @@ func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
 	if statuses["WAITING_ON_OPPONENT"] != 1 || statuses["BATTLE_STARTED"] != 1 {
 		t.Fatalf("results=%v", statuses)
 	}
-	rounds, err := dbgen.New(l.pool).ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: u[0]})
+	rounds, err := dbgen.New(s.pool).ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: u[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,14 +117,14 @@ func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
 		}
 	}
 	for _, user := range u[:2] {
-		v, err := l.Get(ctx, user, id)
+		v, err := s.Get(ctx, user, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v.Status != "ONGOING" || v.CurrentRound != 1 || !v.MyLineupLocked || !v.OpponentLineupLocked || v.Round == nil || v.Round.MyStage != "DRUM" || v.Round.MyAttempts != 0 {
+		if v.Status != "ONGOING" || v.CurrentRound != 1 || !v.MyLineupLocked || !v.OpponentLineupLocked || v.Round == nil || v.Round.MyStage != "DRUM" || v.Round.MyGuesses != 0 {
 			t.Fatalf("started view=%+v", v)
 		}
-		if _, err := l.SubmitLineup(ctx, user, id, songs); !errors.Is(err, ErrLineupConflict) {
+		if _, err := s.SubmitLineup(ctx, user, id, songs); !errors.Is(err, ErrLineupConflict) {
 			t.Fatalf("resubmit active battle=%v", err)
 		}
 	}
@@ -140,8 +140,8 @@ func TestLineupValidationLeavesNoPartialChoices(t *testing.T) {
 		{"empty audio", ErrAudioUnavailable}, {"symlink outside media", ErrAudioUnavailable}, {"pending battle", ErrLineupConflict},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			l, ctx, u, id, root := lineupFixture(t, 2)
-			songs := []pgtype.UUID{lineupSong(t, l, ctx, root, true), lineupSong(t, l, ctx, root, true)}
+			s, ctx, u, id, root := lineupFixture(t, 2)
+			songs := []pgtype.UUID{lineupSong(t, s, ctx, root, true), lineupSong(t, s, ctx, root, true)}
 			user := u[0]
 			switch tc.name {
 			case "outsider":
@@ -153,7 +153,7 @@ func TestLineupValidationLeavesNoPartialChoices(t *testing.T) {
 			case "missing song":
 				songs[1] = pgtype.UUID{Valid: true}
 			case "processing song":
-				songs[1] = lineupSong(t, l, ctx, root, false)
+				songs[1] = lineupSong(t, s, ctx, root, false)
 			case "missing audio", "empty audio", "symlink outside media":
 				path := filepath.Join(root, "songs", songs[1].String(), "attempt-1", "bass.mp3")
 				if err := os.Remove(path); err != nil {
@@ -175,16 +175,16 @@ func TestLineupValidationLeavesNoPartialChoices(t *testing.T) {
 				}
 			case "pending battle":
 				var err error
-				id, err = l.Create(ctx, u[0], 2, 0)
+				id, err = s.Create(ctx, u[0], 2, 0)
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, err := l.SubmitLineup(ctx, user, id, songs); !errors.Is(err, tc.want) {
+			if _, err := s.SubmitLineup(ctx, user, id, songs); !errors.Is(err, tc.want) {
 				t.Fatalf("submit=%v, want %v", err, tc.want)
 			}
 			var selected int
-			if err := l.pool.QueryRow(ctx, `SELECT count(*) FROM rounds WHERE battle_id=$1 AND (host_song_id IS NOT NULL OR guest_song_id IS NOT NULL)`, id).Scan(&selected); err != nil {
+			if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM rounds WHERE battle_id=$1 AND (host_song_id IS NOT NULL OR guest_song_id IS NOT NULL)`, id).Scan(&selected); err != nil {
 				t.Fatal(err)
 			}
 			if selected != 0 {
@@ -195,8 +195,8 @@ func TestLineupValidationLeavesNoPartialChoices(t *testing.T) {
 }
 
 func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
-	l, ctx, u, id, root := lineupFixture(t, 1)
-	songs := []pgtype.UUID{lineupSong(t, l, ctx, root, true), lineupSong(t, l, ctx, root, true)}
+	s, ctx, u, id, root := lineupFixture(t, 1)
+	songs := []pgtype.UUID{lineupSong(t, s, ctx, root, true), lineupSong(t, s, ctx, root, true)}
 	type result struct {
 		song  pgtype.UUID
 		value LineupResult
@@ -207,7 +207,7 @@ func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
 	for _, song := range songs {
 		go func() {
 			<-start
-			r, e := l.SubmitLineup(ctx, u[0], id, []pgtype.UUID{song})
+			r, e := s.SubmitLineup(ctx, u[0], id, []pgtype.UUID{song})
 			results <- result{song, r, e}
 		}()
 	}
@@ -233,17 +233,17 @@ func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
 		t.Fatalf("successes=%d conflicts=%d", successes, conflicts)
 	}
 	var saved pgtype.UUID
-	if err := l.pool.QueryRow(ctx, `SELECT host_song_id FROM rounds WHERE battle_id=$1`, id).Scan(&saved); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT host_song_id FROM rounds WHERE battle_id=$1`, id).Scan(&saved); err != nil {
 		t.Fatal(err)
 	}
 	if saved != winner {
 		t.Fatalf("saved=%v, winning submission=%v", saved, winner)
 	}
-	host, err := l.Get(ctx, u[0], id)
+	host, err := s.Get(ctx, u[0], id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	guest, err := l.Get(ctx, u[1], id)
+	guest, err := s.Get(ctx, u[1], id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,18 +253,18 @@ func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
 }
 
 func TestFailedStartRollsBackLineupAndRoundActivation(t *testing.T) {
-	l, ctx, u, id, root := lineupFixture(t, 2)
-	songs := []pgtype.UUID{lineupSong(t, l, ctx, root, true), lineupSong(t, l, ctx, root, true)}
-	if _, err := l.SubmitLineup(ctx, u[1], id, songs); err != nil {
+	s, ctx, u, id, root := lineupFixture(t, 2)
+	songs := []pgtype.UUID{lineupSong(t, s, ctx, root, true), lineupSong(t, s, ctx, root, true)}
+	if _, err := s.SubmitLineup(ctx, u[1], id, songs); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.pool.Exec(ctx, `UPDATE battles SET current_round=2 WHERE id=$1`, id); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE battles SET current_round=2 WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.SubmitLineup(ctx, u[0], id, songs); err == nil {
+	if _, err := s.SubmitLineup(ctx, u[0], id, songs); err == nil {
 		t.Fatal("submission succeeded despite invalid starting round")
 	}
-	rounds, err := dbgen.New(l.pool).ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: u[0]})
+	rounds, err := dbgen.New(s.pool).ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: u[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func TestFailedStartRollsBackLineupAndRoundActivation(t *testing.T) {
 			t.Fatalf("rollback round=%+v", r)
 		}
 	}
-	view, err := l.Get(ctx, u[0], id)
+	view, err := s.Get(ctx, u[0], id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,16 +283,16 @@ func TestFailedStartRollsBackLineupAndRoundActivation(t *testing.T) {
 }
 
 func TestLineupRejectsUnmatchableTitlesWithoutLocking(t *testing.T) {
-	l, ctx, users, id, root := lineupFixture(t, 1)
-	song := lineupSong(t, l, ctx, root, true)
+	s, ctx, users, id, root := lineupFixture(t, 1)
+	song := lineupSong(t, s, ctx, root, true)
 	for _, title := range []string{"!!!", "\u0301"} {
-		if _, err := l.pool.Exec(ctx, `UPDATE songs SET title=$2 WHERE id=$1`, song, title); err != nil {
+		if _, err := s.pool.Exec(ctx, `UPDATE songs SET title=$2 WHERE id=$1`, song, title); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := l.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); !errors.Is(err, ErrInvalidInput) {
+		if _, err := s.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("title=%q lineup error=%v", title, err)
 		}
-		view, err := l.Get(ctx, users[0], id)
+		view, err := s.Get(ctx, users[0], id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -300,10 +300,10 @@ func TestLineupRejectsUnmatchableTitlesWithoutLocking(t *testing.T) {
 			t.Fatalf("rejected lineup persisted: %+v", view)
 		}
 	}
-	if _, err := l.pool.Exec(ctx, `UPDATE songs SET title='(Untitled)' WHERE id=$1`, song); err != nil {
+	if _, err := s.pool.Exec(ctx, `UPDATE songs SET title='(Untitled)' WHERE id=$1`, song); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); err != nil {
+	if _, err := s.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); err != nil {
 		t.Fatalf("literal bracketed title rejected: %v", err)
 	}
 }

@@ -119,7 +119,7 @@ func (q *Queries) GetRoundAnswer(ctx context.Context, id pgtype.UUID) (string, e
 	return title, err
 }
 
-const getRoundAudioForParticipant = `-- name: GetRoundAudioForParticipant :one
+const getRoundAudioForPlayer = `-- name: GetRoundAudioForPlayer :one
 SELECT b.status AS battle_status, b.current_round, r.round_number, r.status AS round_status,
     s.status AS song_status,
     COALESCE(CASE (CASE WHEN b.host_id = $1::uuid THEN r.host_stage ELSE r.guest_stage END)
@@ -134,12 +134,12 @@ WHERE r.id = $2::uuid
   AND (b.host_id = $1::uuid OR b.guest_id = $1::uuid)
 `
 
-type GetRoundAudioForParticipantParams struct {
+type GetRoundAudioForPlayerParams struct {
 	UserID  pgtype.UUID
 	RoundID pgtype.UUID
 }
 
-type GetRoundAudioForParticipantRow struct {
+type GetRoundAudioForPlayerRow struct {
 	BattleStatus string
 	CurrentRound int32
 	RoundNumber  int32
@@ -148,9 +148,9 @@ type GetRoundAudioForParticipantRow struct {
 	AudioPath    string
 }
 
-func (q *Queries) GetRoundAudioForParticipant(ctx context.Context, arg GetRoundAudioForParticipantParams) (GetRoundAudioForParticipantRow, error) {
-	row := q.db.QueryRow(ctx, getRoundAudioForParticipant, arg.UserID, arg.RoundID)
-	var i GetRoundAudioForParticipantRow
+func (q *Queries) GetRoundAudioForPlayer(ctx context.Context, arg GetRoundAudioForPlayerParams) (GetRoundAudioForPlayerRow, error) {
+	row := q.db.QueryRow(ctx, getRoundAudioForPlayer, arg.UserID, arg.RoundID)
+	var i GetRoundAudioForPlayerRow
 	err := row.Scan(
 		&i.BattleStatus,
 		&i.CurrentRound,
@@ -164,31 +164,31 @@ func (q *Queries) GetRoundAudioForParticipant(ctx context.Context, arg GetRoundA
 
 const guessTimedOut = `-- name: GuessTimedOut :one
 SELECT coalesce(bool_or(timed_out), false)::boolean FROM guesses
-WHERE round_id = $1 AND user_id = $2 AND attempt = $3
+WHERE round_id = $1 AND user_id = $2 AND number = $3
 `
 
 type GuessTimedOutParams struct {
 	RoundID pgtype.UUID
 	UserID  pgtype.UUID
-	Attempt int32
+	Number  int32
 }
 
 func (q *Queries) GuessTimedOut(ctx context.Context, arg GuessTimedOutParams) (bool, error) {
-	row := q.db.QueryRow(ctx, guessTimedOut, arg.RoundID, arg.UserID, arg.Attempt)
+	row := q.db.QueryRow(ctx, guessTimedOut, arg.RoundID, arg.UserID, arg.Number)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
 }
 
 const insertRoundGuess = `-- name: InsertRoundGuess :execrows
-INSERT INTO guesses(round_id, user_id, attempt, guess, correct, points_awarded, timed_out)
+INSERT INTO guesses(round_id, user_id, number, guess, correct, points_awarded, timed_out)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertRoundGuessParams struct {
 	RoundID       pgtype.UUID
 	UserID        pgtype.UUID
-	Attempt       int32
+	Number        int32
 	Guess         string
 	Correct       bool
 	PointsAwarded int32
@@ -199,7 +199,7 @@ func (q *Queries) InsertRoundGuess(ctx context.Context, arg InsertRoundGuessPara
 	result, err := q.db.Exec(ctx, insertRoundGuess,
 		arg.RoundID,
 		arg.UserID,
-		arg.Attempt,
+		arg.Number,
 		arg.Guess,
 		arg.Correct,
 		arg.PointsAwarded,
@@ -211,20 +211,20 @@ func (q *Queries) InsertRoundGuess(ctx context.Context, arg InsertRoundGuessPara
 	return result.RowsAffected(), nil
 }
 
-const lockRoundBattleForParticipant = `-- name: LockRoundBattleForParticipant :one
+const lockRoundBattleForPlayer = `-- name: LockRoundBattleForPlayer :one
 SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds FROM battles b JOIN rounds r ON r.battle_id = b.id
 WHERE r.id = $1::uuid
   AND (b.host_id = $2::uuid OR b.guest_id = $2::uuid)
 FOR UPDATE OF b
 `
 
-type LockRoundBattleForParticipantParams struct {
+type LockRoundBattleForPlayerParams struct {
 	RoundID pgtype.UUID
 	UserID  pgtype.UUID
 }
 
-func (q *Queries) LockRoundBattleForParticipant(ctx context.Context, arg LockRoundBattleForParticipantParams) (Battle, error) {
-	row := q.db.QueryRow(ctx, lockRoundBattleForParticipant, arg.RoundID, arg.UserID)
+func (q *Queries) LockRoundBattleForPlayer(ctx context.Context, arg LockRoundBattleForPlayerParams) (Battle, error) {
+	row := q.db.QueryRow(ctx, lockRoundBattleForPlayer, arg.RoundID, arg.UserID)
 	var i Battle
 	err := row.Scan(
 		&i.ID,

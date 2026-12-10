@@ -28,19 +28,19 @@ type GuessFormProps = {
 export function GuessForm({ battleId, round, onFeedback }: GuessFormProps) {
   const queryClient = useQueryClient()
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { guess: '' } })
-  const [lastAttempt, setLastAttempt] = useState(0)
-  const attempt = Math.max(round.myAttempts, lastAttempt) + 1
+  const [lastGuess, setLastGuess] = useState(0)
+  const number = Math.max(round.myGuesses, lastGuess) + 1
   const send = useMutation({
     mutationKey: guessKey(round.id),
-    mutationFn: (title: string) => submitGuess(round.id, title, attempt),
+    mutationFn: (title: string) => submitGuess(round.id, title, number),
     onSuccess: (result) => {
-      setLastAttempt(result.attempt)
+      setLastGuess(result.number)
       onFeedback(guessFeedback(result))
       form.reset(undefined, { keepFieldsRef: true })
       form.setFocus('guess')
     },
     onError: (error) => {
-      if (isApiError(error, 409)) onFeedback(rejectedFeedback(attempt - 1, error.message))
+      if (isApiError(error, 409)) onFeedback(rejectedFeedback(number - 1, error.message))
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: battleKeys.detail(battleId) }),
   })

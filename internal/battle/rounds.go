@@ -19,14 +19,14 @@ var roundStages = [...]struct {
 }{{StageDrum, 100}, {StageBass, 75}, {StageMelody, 50}, {StageFull, 20}}
 
 const (
-	maxAttempts   = int32(len(roundStages))
+	maxGuesses    = int32(len(roundStages))
 	maxGuessRunes = 255
 )
 
 type GuessResult struct {
 	BattleID       string  `json:"battleId"`
 	RoundID        string  `json:"roundId"`
-	Attempt        int32   `json:"attempt"`
+	Number         int32   `json:"number"`
 	Correct        bool    `json:"correct"`
 	Result         Verdict `json:"result"`
 	BasePoints     int32   `json:"basePoints"`
@@ -38,16 +38,16 @@ type GuessResult struct {
 	BattleStatus   Status  `json:"battleStatus"`
 }
 
-func (l *Lobby) SubmitGuess(ctx context.Context, userID, roundID pgtype.UUID, guess string, expectedAttempt int32) (GuessResult, error) {
+func (s *Service) SubmitGuess(ctx context.Context, userID, roundID pgtype.UUID, guess string, expectedGuess int32) (GuessResult, error) {
 	guess = strings.TrimSpace(guess)
-	if !validGuess(userID, roundID, guess, expectedAttempt) {
-		return GuessResult{}, invalidInput("provide a song title and an expectedAttempt between 1 and 4")
+	if !validGuess(userID, roundID, guess, expectedGuess) {
+		return GuessResult{}, invalidInput("provide a song title and an expectedGuess between 1 and 4")
 	}
 	var result GuessResult
 	timeExpired := false
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		result, timeExpired, err = submitGuess(ctx, dbgen.New(tx), userID, roundID, guess, expectedAttempt)
+		result, timeExpired, err = submitGuess(ctx, dbgen.New(tx), userID, roundID, guess, expectedGuess)
 		return err
 	})
 	if err == nil && timeExpired {
@@ -59,19 +59,19 @@ func (l *Lobby) SubmitGuess(ctx context.Context, userID, roundID pgtype.UUID, gu
 	return result, nil
 }
 
-func validGuess(userID, roundID pgtype.UUID, guess string, expectedAttempt int32) bool {
-	return userID.Valid && roundID.Valid && expectedAttempt >= 1 && expectedAttempt <= maxAttempts &&
+func validGuess(userID, roundID pgtype.UUID, guess string, expectedGuess int32) bool {
+	return userID.Valid && roundID.Valid && expectedGuess >= 1 && expectedGuess <= maxGuesses &&
 		utf8.RuneCountInString(guess) <= maxGuessRunes && normalizeTitle(guess) != ""
 }
 
-func submitGuess(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.UUID, guess string, expectedAttempt int32) (GuessResult, bool, error) {
+func submitGuess(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.UUID, guess string, expectedGuess int32) (GuessResult, bool, error) {
 	b, r, err := lockGuessRound(ctx, q, userID, roundID)
 	if err != nil {
 		return GuessResult{}, false, err
 	}
 	isHost := b.HostID == userID
 	if !roundOpenFor(b, r, isHost) {
-		return GuessResult{}, false, rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrRoundUnavailable)
+		return GuessResult{}, false, rejectGuess(ctx, q, roundID, userID, expectedGuess, ErrRoundUnavailable)
 	}
 	now, err := q.CurrentTime(ctx)
 	if err != nil {
@@ -81,18 +81,18 @@ func submitGuess(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.U
 	if err != nil || expired > 0 {
 		return GuessResult{}, expired > 0, err
 	}
-	attempt, err := nextAttempt(ctx, q, roundID, userID, expectedAttempt)
+	number, err := nextGuessNumber(ctx, q, roundID, userID, expectedGuess)
 	if err != nil {
 		return GuessResult{}, false, err
 	}
-	a, err := scoreGuess(ctx, q, b, r, userID, attempt, guess)
+	a, err := scoreGuess(ctx, q, b, r, userID, number, guess)
 	if err != nil {
 		return GuessResult{}, false, err
 	}
 	if err := touchBattle(ctx, q, b.ID); err != nil {
 		return GuessResult{}, false, err
 	}
-	result, _, err := recordAttempt(ctx, q, b, r, isHost, a, now.Time)
+	result, _, err := recordGuess(ctx, q, b, r, isHost, a, now.Time)
 	return result, false, err
 }
 
@@ -101,7 +101,7 @@ func roundOpenFor(b dbgen.Battle, r dbgen.Round, isHost bool) bool {
 }
 
 func lockGuessRound(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.UUID) (dbgen.Battle, dbgen.Round, error) {
-	b, err := q.LockRoundBattleForParticipant(ctx, dbgen.LockRoundBattleForParticipantParams{RoundID: roundID, UserID: userID})
+	b, err := q.LockRoundBattleForPlayer(ctx, dbgen.LockRoundBattleForPlayerParams{RoundID: roundID, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return b, dbgen.Round{}, ErrNotFound
 	}
@@ -118,39 +118,39 @@ func lockGuessRound(ctx context.Context, q *dbgen.Queries, userID, roundID pgtyp
 	return b, r, nil
 }
 
-func nextAttempt(ctx context.Context, q *dbgen.Queries, roundID, userID pgtype.UUID, expectedAttempt int32) (int32, error) {
-	attempts, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: roundID, UserID: userID})
+func nextGuessNumber(ctx context.Context, q *dbgen.Queries, roundID, userID pgtype.UUID, expectedGuess int32) (int32, error) {
+	guesses, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: roundID, UserID: userID})
 	if err != nil {
 		return 0, fmt.Errorf("count round guesses: %w", err)
 	}
-	attempt := attempts + 1
-	if attempt > maxAttempts || expectedAttempt != attempt {
-		return 0, rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrStaleAttempt)
+	number := guesses + 1
+	if number > maxGuesses || expectedGuess != number {
+		return 0, rejectGuess(ctx, q, roundID, userID, expectedGuess, ErrStaleGuess)
 	}
-	return attempt, nil
+	return number, nil
 }
 
-func scoreGuess(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, userID pgtype.UUID, attempt int32, guess string) (attemptInput, error) {
+func scoreGuess(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, userID pgtype.UUID, number int32, guess string) (guessInput, error) {
 	isHost := b.HostID == userID
 	targetID := playerSide(r, isHost).target
 	if !targetID.Valid {
-		return attemptInput{}, errors.New("round has inconsistent player progress")
+		return guessInput{}, errors.New("round has inconsistent player progress")
 	}
 	title, err := q.GetRoundAnswer(ctx, targetID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return attemptInput{}, ErrRoundAudioUnavailable
+		return guessInput{}, ErrRoundAudioUnavailable
 	}
 	if err != nil {
-		return attemptInput{}, fmt.Errorf("read round answer: %w", err)
+		return guessInput{}, fmt.Errorf("read round answer: %w", err)
 	}
 	history, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: userID})
 	if err != nil {
-		return attemptInput{}, fmt.Errorf("read battle progress: %w", err)
+		return guessInput{}, fmt.Errorf("read battle progress: %w", err)
 	}
 	if len(history) != int(b.RoundCount) {
-		return attemptInput{}, errors.New("battle has an incomplete round set")
+		return guessInput{}, errors.New("battle has an incomplete round set")
 	}
-	a := attemptInput{number: attempt, guess: guess, correct: matchesTitle(guess, title)}
+	a := guessInput{number: number, guess: guess, correct: matchesTitle(guess, title)}
 	if a.correct {
 		a.streakBonus = streakBonus(history, r.RoundNumber, isHost)
 	}
@@ -171,7 +171,7 @@ func playerSide(r dbgen.Round, isHost bool) side {
 	return side{r.GuestStage, r.GuestFinished, r.HostSongID, r.GuestStageStartedAt}
 }
 
-type attemptInput struct {
+type guessInput struct {
 	number      int32
 	guess       string
 	correct     bool
@@ -179,14 +179,14 @@ type attemptInput struct {
 	streakBonus int32
 }
 
-func recordAttempt(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, isHost bool, a attemptInput, nextStageStart time.Time) (GuessResult, dbgen.Round, error) {
+func recordGuess(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, isHost bool, a guessInput, nextStageStart time.Time) (GuessResult, dbgen.Round, error) {
 	stage := playerSide(r, isHost).stage
 	if Stage(stage) != roundStages[a.number-1].name {
 		return GuessResult{}, r, errors.New("round has inconsistent player progress")
 	}
 	userID, _ := sides(isHost, b.HostID, b.GuestID)
-	result := attemptResult(b, r, a, Stage(stage))
-	if err := one(q.InsertRoundGuess(ctx, dbgen.InsertRoundGuessParams{RoundID: r.ID, UserID: userID, Attempt: a.number, Guess: a.guess,
+	result := guessResult(b, r, a, Stage(stage))
+	if err := one(q.InsertRoundGuess(ctx, dbgen.InsertRoundGuessParams{RoundID: r.ID, UserID: userID, Number: a.number, Guess: a.guess,
 		Correct: a.correct, PointsAwarded: result.PointsAwarded, TimedOut: a.timedOut})); err != nil {
 		return GuessResult{}, r, fmt.Errorf("save round guess: %w", err)
 	}
@@ -206,9 +206,9 @@ func recordAttempt(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbge
 	return result, updated, nil
 }
 
-func attemptResult(b dbgen.Battle, r dbgen.Round, a attemptInput, stage Stage) GuessResult {
-	result := GuessResult{BattleID: b.ID.String(), RoundID: r.ID.String(), Attempt: a.number, Correct: a.correct,
-		Result: VerdictIncorrect, Stage: stage, BattleStatus: Status(b.Status), PlayerFinished: a.correct || a.number == maxAttempts}
+func guessResult(b dbgen.Battle, r dbgen.Round, a guessInput, stage Stage) GuessResult {
+	result := GuessResult{BattleID: b.ID.String(), RoundID: r.ID.String(), Number: a.number, Correct: a.correct,
+		Result: VerdictIncorrect, Stage: stage, BattleStatus: Status(b.Status), PlayerFinished: a.correct || a.number == maxGuesses}
 	if a.timedOut {
 		result.Result = VerdictTimedOut
 	}
@@ -224,7 +224,7 @@ func attemptResult(b dbgen.Battle, r dbgen.Round, a attemptInput, stage Stage) G
 	return result
 }
 
-func finishRound(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, roundID pgtype.UUID, last attemptInput) (Status, error) {
+func finishRound(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, roundID pgtype.UUID, last guessInput) (Status, error) {
 	if err := one(q.FinishRound(ctx, roundID)); err != nil {
 		return "", fmt.Errorf("finish round: %w", err)
 	}
@@ -241,7 +241,7 @@ func finishRound(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, roundID 
 	return StatusCancelled, nil
 }
 
-func roundAbandoned(ctx context.Context, q *dbgen.Queries, roundID pgtype.UUID, last attemptInput) (bool, error) {
+func roundAbandoned(ctx context.Context, q *dbgen.Queries, roundID pgtype.UUID, last guessInput) (bool, error) {
 	if !last.timedOut {
 		return false, nil
 	}
@@ -252,10 +252,10 @@ func roundAbandoned(ctx context.Context, q *dbgen.Queries, roundID pgtype.UUID, 
 	return played == 0, nil
 }
 
-func rejectAttempt(ctx context.Context, q *dbgen.Queries, roundID, userID pgtype.UUID, attempt int32, reason error) error {
-	timedOut, err := q.GuessTimedOut(ctx, dbgen.GuessTimedOutParams{RoundID: roundID, UserID: userID, Attempt: attempt})
+func rejectGuess(ctx context.Context, q *dbgen.Queries, roundID, userID pgtype.UUID, number int32, reason error) error {
+	timedOut, err := q.GuessTimedOut(ctx, dbgen.GuessTimedOutParams{RoundID: roundID, UserID: userID, Number: number})
 	if err != nil {
-		return fmt.Errorf("read timed out attempt: %w", err)
+		return fmt.Errorf("read timed out guess: %w", err)
 	}
 	if timedOut {
 		return ErrTimeExpired

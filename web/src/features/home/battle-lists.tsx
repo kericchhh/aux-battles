@@ -11,12 +11,12 @@ export function BattleLists({ battles }: { battles: BattleSummary[] }) {
   return (
     <>
       {ongoing.length > 0 && (
-        <Card title="Ongoing" className="lobby-ongoing">
+        <Card title="Ongoing" className="home-ongoing">
           <BattleRows battles={ongoing} />
         </Card>
       )}
       {finished.length > 0 && (
-        <Card title="Finished" className="lobby-finished">
+        <Card title="Finished" className="home-finished">
           <BattleRows battles={finished} />
         </Card>
       )}

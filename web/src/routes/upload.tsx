@@ -13,7 +13,7 @@ export function Upload() {
     <div className="grid gap-8">
       <PageHeader
         title="Upload a song"
-        description="Only upload tracks you have permission to store, process and play in battles"
+        description="Only upload songs you have permission to store, process and play in battles"
         action={
           <Button variant="secondary" asChild>
             <Link to="/admin/songs">All songs</Link>

@@ -48,15 +48,15 @@ export function stubLocalAudio() {
     })
   }
 
-  const track = (name: string) => [...media].find((element) => element.src === `blob:${name}`)!
+  const elementFor = (name: string) => [...media].find((element) => element.src === `blob:${name}`)!
 
   function playTo(name: string, seconds: number) {
-    const element = track(name)
+    const element = elementFor(name)
     act(() => {
       element.currentTime = seconds
       element.dispatchEvent(new Event('timeupdate'))
     })
   }
 
-  return { play, pause, load, elements: () => [...media], fail, loadMetadata, track, playTo }
+  return { play, pause, load, elements: () => [...media], fail, loadMetadata, elementFor, playTo }
 }

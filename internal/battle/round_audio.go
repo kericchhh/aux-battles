@@ -11,8 +11,8 @@ import (
 	"github.com/kericchhh/aux-battles/internal/dbgen"
 )
 
-func (l *Lobby) OpenRoundAudio(ctx context.Context, userID, roundID pgtype.UUID) (*os.File, os.FileInfo, error) {
-	audio, err := dbgen.New(l.pool).GetRoundAudioForParticipant(ctx, dbgen.GetRoundAudioForParticipantParams{UserID: userID, RoundID: roundID})
+func (s *Service) OpenRoundAudio(ctx context.Context, userID, roundID pgtype.UUID) (*os.File, os.FileInfo, error) {
+	audio, err := dbgen.New(s.pool).GetRoundAudioForPlayer(ctx, dbgen.GetRoundAudioForPlayerParams{UserID: userID, RoundID: roundID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, ErrNotFound
 	}
@@ -25,7 +25,7 @@ func (l *Lobby) OpenRoundAudio(ctx context.Context, userID, roundID pgtype.UUID)
 	if audio.SongStatus.String != "READY" || audio.AudioPath == "" {
 		return nil, nil, ErrRoundAudioUnavailable
 	}
-	file, info, err := l.media.OpenAudio(audio.AudioPath)
+	file, info, err := s.media.OpenAudio(audio.AudioPath)
 	if err != nil {
 		return nil, nil, withCause(ErrRoundAudioUnavailable, err)
 	}

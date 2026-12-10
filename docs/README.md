@@ -5,6 +5,7 @@
 The current rules for each area and the reasons behind them. Read an area's
 doc before changing it.
 
+- [00 · Glossary](internals/00_glossary.md): the one word for each game and media term
 - [01 · Architecture](internals/01_architecture.md): packages, boundaries and how state moves
 - [02 · API](internals/02_api.md): routes, game rules and examples
 - [03 · Worker and media](internals/03_worker-and-media.md): song jobs, retries and media handling
