@@ -15,7 +15,7 @@ import (
 )
 
 type server struct {
-	battles       *battle.Lobby
+	battles       *battle.Service
 	media         media.Store
 	events        *live.Hub
 	queries       *dbgen.Queries

@@ -1,5 +1,5 @@
 @layer components {
-  .desk-stage {
+  .desk-hero {
     position: relative;
     display: grid;
     min-height: 340px;
@@ -57,7 +57,7 @@
       &[data-warm] {
         transition: none;
       }
-      .desk-stage[data-mode='3d'] & {
+      .desk-hero[data-mode='3d'] & {
         opacity: 1;
       }
     }
@@ -85,7 +85,7 @@
       opacity 400ms var(--ease-out),
       visibility 0s 400ms;
 
-    .desk-stage[data-mode='loading'] & {
+    .desk-hero[data-mode='loading'] & {
       opacity: 1;
       visibility: visible;
       transition: none;
@@ -135,7 +135,7 @@
       opacity 300ms var(--ease-out),
       visibility 0s;
 
-    .desk-stage:not([data-mode='flat']) & {
+    .desk-hero:not([data-mode='flat']) & {
       opacity: 0;
       visibility: hidden;
       transition:

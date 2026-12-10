@@ -57,17 +57,17 @@ func TestTimeoutEndingPenalizesOnlyTheStallingPlayer(t *testing.T) {
 	}
 }
 
-func TestParticipantViewReportsEndReason(t *testing.T) {
+func TestPlayerViewReportsEndReason(t *testing.T) {
 	var host pgtype.UUID
 	if err := host.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)
 	}
 	b := dbgen.Battle{ID: host, HostID: host, RoundCount: 1, CurrentRound: 1, Status: "ONGOING"}
-	if view := participantView(b, battlePlayers{}, nil, host); view.EndReason != nil || view.Outcome != nil {
+	if view := playerView(b, battlePlayers{}, nil, host); view.EndReason != nil || view.Outcome != nil {
 		t.Fatalf("running battle view=%+v", view)
 	}
 	b.Status, b.EndReason = "CANCELLED", pgtype.Text{String: "TIMEOUT", Valid: true}
-	view := participantView(b, battlePlayers{}, nil, host)
+	view := playerView(b, battlePlayers{}, nil, host)
 	if view.EndReason == nil || *view.EndReason != "TIMEOUT" || view.Outcome != nil {
 		t.Fatalf("cancelled battle view=%+v", view)
 	}

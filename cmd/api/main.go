@@ -99,7 +99,7 @@ type sweep struct {
 	run          func(context.Context) (int, error)
 }
 
-func runSweeps(ctx context.Context, group *errgroup.Group, queries *dbgen.Queries, battles *battle.Lobby, logger *slog.Logger) {
+func runSweeps(ctx context.Context, group *errgroup.Group, queries *dbgen.Queries, battles *battle.Service, logger *slog.Logger) {
 	pruneSessions := func(ctx context.Context) (int, error) {
 		deleted, err := queries.DeleteExpiredSessions(ctx)
 		return int(deleted), err

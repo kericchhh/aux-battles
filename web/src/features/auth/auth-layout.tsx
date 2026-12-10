@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
 
-import { DeskStage } from './desk-stage'
+import { DeskHero } from './desk-hero'
 
 export function AuthLayout() {
   return (
@@ -10,7 +10,7 @@ export function AuthLayout() {
         Skip to content
       </a>
       <div className="auth-split">
-        <DeskStage />
+        <DeskHero />
         <Outlet />
       </div>
     </div>

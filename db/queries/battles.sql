@@ -21,7 +21,7 @@ FROM generate_series(1, sqlc.arg(round_count)::integer) AS n;
 
 -- name: ListBattleRounds :many
 SELECT r.*, (SELECT count(*) FROM guesses g
-    WHERE g.round_id = r.id AND g.user_id = sqlc.arg(user_id)::uuid)::integer AS my_attempts,
+    WHERE g.round_id = r.id AND g.user_id = sqlc.arg(user_id)::uuid)::integer AS my_guesses,
     coalesce(hs.title, r.deleted_host_title, '') AS host_title,
     coalesce(hs.artist, r.deleted_host_artist, '') AS host_artist,
     coalesce(gs.title, r.deleted_guest_title, '') AS guest_title,
@@ -32,7 +32,7 @@ LEFT JOIN songs gs ON gs.id = r.guest_song_id
 WHERE r.battle_id = sqlc.arg(battle_id)::uuid
 ORDER BY r.round_number;
 
--- name: LockBattleForParticipant :one
+-- name: LockBattleForPlayer :one
 SELECT * FROM battles
 WHERE id = sqlc.arg(id)::uuid
   AND (host_id = sqlc.arg(user_id)::uuid OR guest_id = sqlc.arg(user_id)::uuid)
@@ -77,7 +77,7 @@ SELECT * FROM battles
 WHERE (status = 'PENDING'
         AND last_activity_at < now() - make_interval(secs => sqlc.arg(lobby_timeout_seconds)::float8))
    OR (status IN ('SELECTING', 'ONGOING')
-        AND last_activity_at < now() - make_interval(secs => sqlc.arg(game_timeout_seconds)::float8))
+        AND last_activity_at < now() - make_interval(secs => sqlc.arg(play_timeout_seconds)::float8))
 ORDER BY last_activity_at
 LIMIT 1
 FOR UPDATE SKIP LOCKED;

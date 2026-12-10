@@ -32,7 +32,7 @@ export function RoundPlay({ battle }: RoundPlayProps) {
 }
 
 function useRoundFeedback(battle: Battle, round: RoundView) {
-  const [seen] = useState(round.myAttempts)
+  const [seen] = useState(round.myGuesses)
   const [given, setGiven] = useState<Feedback | null>(null)
   const give = useCallback(
     (next: Feedback) =>
@@ -44,7 +44,7 @@ function useRoundFeedback(battle: Battle, round: RoundView) {
     Boolean(battle.guessSeconds) &&
     !guessing &&
     round.myPoints === 0 &&
-    round.myAttempts > Math.max(seen, given?.attempts ?? 0)
+    round.myGuesses > Math.max(seen, given?.guesses ?? 0)
   return { feedback: timedOut ? timeoutFeedback(round) : given, give }
 }
 
@@ -53,7 +53,7 @@ function RoundCard({ battle, round }: RoundPlayProps & { round: RoundView }) {
   const countIn = useCountIn(round)
   const audio = useAudio(
     roundAudioUrl(round.id, round.myStage),
-    !round.myFinished && (round.myAttempts > 0 || !countIn.countIn),
+    !round.myFinished && (round.myGuesses > 0 || !countIn.countIn),
   )
   usePlayOnCue(countIn.power === 'on', audio)
   const stem = stageOf(round.myStage)?.label.toLowerCase() ?? 'current'
@@ -66,7 +66,7 @@ function RoundCard({ battle, round }: RoundPlayProps & { round: RoundView }) {
           {round.myFinished ? (
             'Done'
           ) : (
-            <CountOf label="Guess" count={round.myAttempts + 1} total={4} />
+            <CountOf label="Guess" count={round.myGuesses + 1} total={4} />
           )}
         </p>
       }

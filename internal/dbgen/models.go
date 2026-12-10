@@ -27,7 +27,7 @@ type Guess struct {
 	ID            pgtype.UUID
 	RoundID       pgtype.UUID
 	UserID        pgtype.UUID
-	Attempt       int32
+	Number        int32
 	Guess         string
 	Correct       bool
 	PointsAwarded int32

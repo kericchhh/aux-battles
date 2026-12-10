@@ -22,10 +22,10 @@ cookie.
 | `PUT /battles/{battleId}/lineup` | Lock your ordered song choices, one per round |
 | `GET /rounds/{roundId}/audio`, `POST /rounds/{roundId}/guess` | Hear your current stem and guess the title |
 | `GET /battles/{battleId}/events` | Server-sent events; refetch the battle on each `changed` event |
-| `POST /battles/{battleId}/forfeit` | Quit; the opponent wins, or an unjoined lobby is cancelled |
+| `POST /battles/{battleId}/forfeit` | Forfeit; the opponent wins, or a lobby is cancelled |
 | `GET /healthz`, `GET /metrics` | Health check and Prometheus metrics; the web client does not expose `/metrics` |
 
-Non-participants get `404` for a battle, and conflicting or stale moves get
+Users not in a battle get `404` for it, and conflicting or stale moves get
 `409`; refetch the battle and try again.
 
 ## Example
@@ -42,7 +42,7 @@ curl -c host.cookies -H 'Content-Type: application/json' \
 ```
 
 Accounts register as `USER`. To upload songs, promote one to admin. Only
-upload tracks you have the rights to store, process and play:
+upload songs you have the rights to store, process and play:
 
 ```sh
 echo "UPDATE users SET role = 'ADMIN' WHERE lower(username) = lower('host_player');" |
@@ -62,17 +62,17 @@ curl -b guest.cookies -H 'Content-Type: application/json' \
 ```
 
 Then each player sends `{"songIds":[...]}` to the lineup route, and guesses
-with `{"guess":"Song title","expectedAttempt":1}`, where `expectedAttempt` is
-`myAttempts + 1` from the battle view.
+with `{"guess":"Song title","expectedGuess":1}`, where `expectedGuess` is
+`myGuesses + 1` from the battle view.
 
 ## Game rules
 
 - A battle has 1 to 7 rounds (default 5). Each player picks one ready song per
   round, and hears the opponent's.
-- Each wrong guess unlocks the next stem. A correct guess, or four wrong ones,
+- Each wrong guess unlocks the next stage. A correct guess, or four wrong ones,
   ends your round; the next round starts when both players finish.
 
-  | Stem | Points |
+  | Stage | Points |
   | --- | ---: |
   | Drums | 100 |
   | Bass | 75 |

@@ -109,7 +109,7 @@ func TestBattleLobbyHTTPWithPostgres(t *testing.T) {
 	for _, cookie := range cookies[:2] {
 		response := authTestRequest(handler, http.MethodGet, path, "", cookie)
 		if response.Code != http.StatusOK {
-			t.Fatalf("participant=%d", response.Code)
+			t.Fatalf("player=%d", response.Code)
 		}
 		if err := json.Unmarshal(response.Body.Bytes(), &view); err != nil {
 			t.Fatal(err)
@@ -142,7 +142,7 @@ func TestBattleLobbyHTTPWithPostgres(t *testing.T) {
 	}
 	ids := make([]string, 5)
 	for i := range ids {
-		ids[i] = readyLineupTrack(t, pool, root)
+		ids[i] = readyLineupSong(t, pool, root)
 	}
 	data, err := json.Marshal(struct {
 		SongIDs []string `json:"songIds"`

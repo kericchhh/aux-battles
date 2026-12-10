@@ -134,7 +134,7 @@ describe('Home', () => {
     await userEvent.click(pause)
 
     expect(pause).toHaveAttribute('aria-pressed', 'true')
-    expect(container.querySelector('.lobby')).toHaveAttribute('data-paused')
+    expect(container.querySelector('.home')).toHaveAttribute('data-paused')
   })
 
   it('shows player stats next to the finished battles', async () => {

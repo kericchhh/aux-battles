@@ -20,12 +20,12 @@ rollback removes the new constraint and restores the previous maximum of ten.
 ## 00004_round_scoring
 
 Migration `00004_round_scoring.sql` adds streak bonuses; apply it before running
-an API that awards them. It preserves existing scores, raises the per-round
-ceiling to 120, and permits the base-plus-bonus guess scores. Existing battle
-views can still read these scores. Rollback restores the old checks only when
-every stored score satisfies them. It refuses incompatible scores atomically
+an API that awards them. It preserves existing points, raises the per-round
+ceiling to 120, and permits base-plus-bonus points on guesses. Existing battle
+views can still read these points. Rollback restores the old checks only when
+all stored points satisfy them. It refuses incompatible points atomically
 without changing or deleting data; inspect and decide how to handle affected
-matches before retrying rollback:
+battles before retrying rollback:
 
 ```sql
 SELECT id, host_points, guest_points FROM rounds
@@ -57,7 +57,7 @@ timer, per-player stem start times, a `timed_out` flag on guesses, and triggers
 that send a `battle_events` notification when a battle or round changes.
 Existing battles have no timer, and rounds in progress get no deadline. Rollback
 drops the triggers and columns, including the timer settings and timeout flags;
-timed-out attempts remain as wrong guesses with an empty guess.
+timed-out guesses remain wrong guesses with an empty guess.
 
 ## 00008_deleted_song_titles
 
@@ -71,3 +71,14 @@ lineups lose the kept titles. Inspect those rounds before rolling back:
 SELECT id, battle_id, status FROM rounds
 WHERE deleted_host_title IS NOT NULL OR deleted_guest_title IS NOT NULL;
 ```
+
+## 00009_guess_number
+
+Migration `00009_guess_number.sql` renames `guesses.attempt` to
+`guesses.number`, with its constraints, so "attempt" means only a processing
+attempt. The renamed API fields make old and new builds incompatible in both directions:
+the Helm migration job runs before the new API pods start, so old API pods fail
+every guess until the rollout finishes, and a web client loaded before the
+deploy gets `400` on guesses until the page is reloaded. Deploy it when no
+battle is running. Rollback renames everything back and needs the previous
+API and web client.

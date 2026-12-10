@@ -2,7 +2,7 @@ import { act } from '@testing-library/react'
 
 import { renderRoute } from '@/test/render'
 import type { DeskScene } from './desk-scene'
-import { DeskStage } from './desk-stage'
+import { DeskHero } from './desk-hero'
 
 const scene = vi.hoisted(() => ({
   load: vi.fn(),
@@ -31,24 +31,24 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('DeskStage', () => {
+describe('DeskHero', () => {
   it('shows the flat desk at once and never loads the 3D scene without hardware WebGL2', async () => {
-    const { container } = renderRoute(<DeskStage />)
+    const { container } = renderRoute(<DeskHero />)
     await new Promise((resolve) => {
       setTimeout(resolve, 400)
     })
 
     expect(scene.load).not.toHaveBeenCalled()
     expect(scene.mount).not.toHaveBeenCalled()
-    expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'flat')
+    expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'flat')
     expect(container.querySelector('.desk')).toBeInTheDocument()
   })
 
   it('shows the loader and loads the 3D scene once the page is idle', async () => {
     scene.gpu.mockReturnValue(true)
-    const { container } = renderRoute(<DeskStage />)
+    const { container } = renderRoute(<DeskHero />)
 
-    expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'loading')
+    expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'loading')
     expect(scene.mount).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(scene.mount).toHaveBeenCalledOnce())
   })
@@ -56,31 +56,31 @@ describe('DeskStage', () => {
   it('falls back to the flat desk when the 3D scene fails', async () => {
     scene.gpu.mockReturnValue(true)
     scene.mount.mockRejectedValueOnce(new Error('no context'))
-    const { container } = renderRoute(<DeskStage />)
+    const { container } = renderRoute(<DeskHero />)
 
     await vi.waitFor(() =>
-      expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'flat'),
+      expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'flat'),
     )
   })
 
   it('falls back to the flat desk when the 3D scene takes too long to load', () => {
     vi.useFakeTimers()
     scene.gpu.mockReturnValue(true)
-    const { container } = renderRoute(<DeskStage />)
+    const { container } = renderRoute(<DeskHero />)
 
     act(() => vi.advanceTimersByTime(9_999))
-    expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'loading')
+    expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'loading')
     act(() => vi.advanceTimersByTime(1))
-    expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'flat')
+    expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'flat')
   })
 
   it('falls back to the flat desk when the 3D scene gives up without an error', async () => {
     scene.gpu.mockReturnValue(true)
     scene.mount.mockResolvedValueOnce(undefined)
-    const { container } = renderRoute(<DeskStage />)
+    const { container } = renderRoute(<DeskHero />)
 
     await vi.waitFor(() =>
-      expect(container.querySelector('.desk-stage')).toHaveAttribute('data-mode', 'flat'),
+      expect(container.querySelector('.desk-hero')).toHaveAttribute('data-mode', 'flat'),
     )
   })
 
@@ -94,7 +94,7 @@ describe('DeskStage', () => {
           finish = resolve
         }),
     )
-    const { unmount } = renderRoute(<DeskStage />)
+    const { unmount } = renderRoute(<DeskHero />)
     await vi.waitFor(() => expect(scene.mount).toHaveBeenCalledOnce())
     unmount()
     finish(late)

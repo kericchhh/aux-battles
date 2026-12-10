@@ -102,8 +102,8 @@ type lineupInput struct {
 }
 
 type guessInput struct {
-	Guess           string `json:"guess"`
-	ExpectedAttempt int32  `json:"expectedAttempt"`
+	Guess         string `json:"guess"`
+	ExpectedGuess int32  `json:"expectedGuess"`
 }
 
 func (s *server) joinBattle() http.HandlerFunc {
@@ -151,7 +151,7 @@ func (s *server) submitLineup() http.HandlerFunc {
 
 func (s *server) submitGuess() http.HandlerFunc {
 	return battleRoute(s, "roundId", func(q battleRequest[guessInput]) (battle.GuessResult, error) {
-		return s.battles.SubmitGuess(q.ctx, q.userID, q.id, q.in.Guess, q.in.ExpectedAttempt)
+		return s.battles.SubmitGuess(q.ctx, q.userID, q.id, q.in.Guess, q.in.ExpectedGuess)
 	})
 }
 

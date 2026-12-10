@@ -245,7 +245,7 @@ components:
   app-bar:
     backgroundColor: "{colors.panel}"
     height: 64px
-  game-bar:
+  battle-bar:
     backgroundColor: "{colors.panel}"
     height: 60px
   nav-link:
@@ -272,11 +272,11 @@ components:
 
 **Creative North Star:** It plays like a real mixing desk. Each stage of a round solos one stem, and the interface behaves like the console doing it: a channel lights up, its fader springs up, the meters move with the music and the scores roll on tape counters.
 
-**Product context:** a two-player song-guessing game. You hear your opponent's song one stem at a time, drums first, then bass, melody and the full mix, and earlier correct guesses score more. The web client covers sign-in and register, the lobby, upload, battles from the waiting room to the results, and admin song management.
+**Product context:** a two-player song-guessing game. You hear your opponent's song one stem at a time, drums first, then bass, melody and the full mix, and earlier correct guesses score more. The web client covers sign-in and register, home, upload, battles from the waiting room to the results, and admin song management.
 
 **Mode per surface:**
 - Sign in and register: Persuade. They are the branded entry; there is no landing page in front of them.
-- Lobby, upload and admin: Operate. Precise and calm, in the register of Prime Intellect.
+- Home, upload and admin: Operate. Precise and calm, in the register of Prime Intellect.
 - Battle, from the waiting room to the results: Experience. The loudest part of the app, in the register of Krillion.
 - How-to-play cards: Read.
 
@@ -298,7 +298,7 @@ components:
 Surfaces stack like the layers of a console:
 - `groove` is cut into the surface: fader slots, meters, input wells and list rows. An inset is always darker than the surface around it.
 - `room` is the page background and the 3D room.
-- `panel` is modules, channel strips, the app bar and the game bar, rendered as brushed metal from `metal-hi` to `metal-lo`.
+- `panel` is modules, channel strips, the app bar and the battle bar, rendered as brushed metal from `metal-hi` to `metal-lo`.
 - `raised` is key faces, the master strip and menus.
 - `hover` is the hover fill on keys and latches.
 
@@ -353,12 +353,12 @@ No pixel, dot-matrix or segment-display fonts anywhere, including the timer and 
 
 - **Battle screens are phone first**, from the waiting room to the results: designed at 390px and working down to 320px. **Admin and upload are desktop first.** Every screen works from 320px to wide desktop with no sideways scroll.
 - Content is at most 1240px wide. The side gutter is 16px on phones and grows to 40px on desktop.
-- Components respond to their container (`container-type: inline-size` and `@container` queries), not to the viewport. Container widths in use: 340px (compact game bar), 520px (list rows on one line), 640px (app bar navigation appears), 760px (sign-in splits into stage and form; the battle gains a side column) and 900px (the lobby becomes a 5fr / 7fr grid).
+- Components respond to their container (`container-type: inline-size` and `@container` queries), not to the viewport. Container widths in use: 340px (compact battle bar), 520px (list rows on one line), 640px (app bar navigation appears), 760px (sign-in splits into the desk hero and the form; the battle gains a side column) and 900px (home becomes a 5fr / 7fr grid).
 - Spacing follows the scale: `xs` and `sm` inside controls, `md` to `lg` between related items, `xl` between controls in a form, `2xl` between blocks on a page, `3xl` for desktop page padding and `4xl` between major sections on wide screens. Hardware internals may step by 2px.
 - **App pages** use the app bar: mark and wordmark, navigation and the avatar. Below 640px the navigation moves into a menu.
-- **Battle screens** replace the app bar with the game bar: you on the left, the round and the timer in the middle, the opponent on the right, and a menu with how to play and forfeit. On phones the guess field is pinned to the bottom of the screen.
-- **Lobby order:** host or join, then ongoing battles, then finished battles with stats, then the three info cards. A new player with no battles sees the info cards right after the actions.
-- **Sign in and register** split the screen: the 3D desk stage on the left (1.15fr) and the form on a screwed metal panel on the right (1fr). On phones the stage becomes a band at least 340px tall above the form. There is no hard edge between them: the desk fades into `room` over its last 160px, and the panel's metal fades in from transparent (over 16 to 120px from the left on wide screens, and over the top 48px on phones), with screws only on its outer corners.
+- **Battle screens** replace the app bar with the battle bar: you on the left, the round and the timer in the middle, the opponent on the right, and a menu with how to play and forfeit. On phones the guess field is pinned to the bottom of the screen.
+- **Home order:** host or join, then ongoing battles, then finished battles with stats, then the three info cards. A new player with no battles sees the info cards right after the actions.
+- **Sign in and register** split the screen: the 3D desk hero on the left (1.15fr) and the form on a screwed metal panel on the right (1fr). On phones the hero becomes a band at least 340px tall above the form. There is no hard edge between them: the desk fades into `room` over its last 160px, and the panel's metal fades in from transparent (over 16 to 120px from the left on wide screens, and over the top 48px on phones), with screws only on its outer corners.
 - **Intentional breaks:** each tape label sits a little crooked (between −1.5° and 1°). Nothing else is rotated.
 
 ## Elevation & Depth
@@ -414,7 +414,7 @@ Every control has a touch target of at least 44px.
 
 **The file well** is an inset `groove` drop area with a dashed `edge` border that holds the real file input, so keyboard and screen readers still use it. Drag-over turns the border `amber`; an invalid file turns it `red` with the field's error line. A chosen file shows its name on tape, its size and length in mono, and a "Change file" key.
 
-**The clip window** is a bar over the track length with the 12-second clip dimmed amber while idle and fully lit while playing, a Play clip transport key and a mono readout such as `0:42–0:54 of 3:31`. The preview plays from the clip start and stops by itself at the end of the clip.
+**The clip window** is a bar over the song length with the 12-second clip dimmed amber while idle and fully lit while playing, a Play clip transport key and a mono readout such as `0:42–0:54 of 3:31`. The preview plays from the clip start and stops by itself at the end of the clip.
 
 **The desk** has four channel strips: Drums, Bass, Melody and Master. Each has a tape name, its points on a counter, a solo LED with a legend, a fader and an L/R meter. Strip states:
 - next: dark, fader down;
@@ -426,7 +426,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 
 **Meters** have 12 segments per channel: 7 green, 3 amber and 2 red at the top. They show a smoothed synthetic left and right signal while the clip plays, with peak hold. Meters and the timer update outside React renders.
 
-**The game bar** is a 60px brushed-metal bar that replaces the app bar on a battle. It shows your name with your score in amber on the left, the opponent's score and name in cyan on the right, and the round ("Round 2 of 3") and timer in the middle. Before the battle starts the middle reads "Waiting" or "Pick songs", and after it ends it shows the result word; scores appear only while the battle is playing, since the results show them. The timer turns red for the last 10 seconds. Your side flashes green on a correct guess. A menu key on the right holds Back to battles, How to play and, while the battle can be forfeited, Forfeit. Below a 340px container each side stacks its name over its score.
+**The battle bar** is a 60px brushed-metal bar that replaces the app bar on a battle. It shows your name with your score in amber on the left, the opponent's score and name in cyan on the right, and the round ("Round 2 of 3") and timer in the middle. Before the battle starts the middle reads "Waiting" or "Pick songs", and after it ends it shows the result word; scores appear only while the battle is playing, since the results show them. The timer turns red for the last 10 seconds. Your side flashes green on a correct guess. A menu key on the right holds Back to battles, How to play and, while the battle can be forfeited, Forfeit. Below a 340px container each side stacks its name over its score.
 
 **The guess bar** holds the guess input, a submit key and a skip key. On phones it is pinned to the bottom of the screen, above the keyboard.
 
@@ -473,7 +473,7 @@ The spotlight beam slides to the soloed strip on the spring. The desk comes in a
 - **The authored moments:**
   - Countdown: amber numerals 3, 2, 1, each scaling in over 760ms. Then the desk powers on: the meters sweep to the top and back, and the faders drive to their marks.
   - Stage change: the spotlight walks to the next channel and its fader springs up.
-  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, and your side of the game bar flashes green.
+  - Correct guess: a green sweep crosses the screen (820ms), the word slams in, and your side of the battle bar flashes green.
   - Wrong guess: a red edge flash and a short shake (420ms), the word drops in, then the stage change.
   - Round reveal: the song card flips in around its vertical axis (950ms), then the title, the artist and both results rise into place.
   - Results: the headline rises letter by letter, the totals spin up on their counters and each round stands up as a pair of meters. The rematch key arrives last. No confetti.
@@ -487,7 +487,7 @@ The sign-in and register pages show a procedural 3D mixing desk behind the headl
 - **What it is:** three.js geometry built from primitives, lathes and extrusions, with canvas textures (printed panel legends, brushed-metal roughness, wood, vinyl grain, tape labels, VU dials) drawn at runtime. No model files and no image files. It has real console proportions: 8 channel strips in three groups (drums, bass, melody), each with gain, a 4-band EQ, aux sends, pan, filter and phase keys, solo, mute and a fader, plus a master section, 8 LED ladders and 2 VU meters. The code lives in `web/src/features/auth/desk-scene/`, split by concern, with every material, light and finish value in `look.ts`.
 - **What it shows:** a silent loop of the solo walk. The spotlight and the solo lights move across the drums, bass and melody groups and then the master, and the meters and faders follow a smoothed synthetic signal.
 - **Look:** a dark studio. One large soft key spotlight with soft shadows, a dim studio environment with softboxes for reflections, a faint cyan rim, and the amber solo light as a soft pool with a faint haze beam. Surfaces are mostly matte: brushed metal with grime and worn print, lacquered wooden end cheeks, knurled knobs and a pebbled vinyl armrest, with ambient occlusion in the gaps. AgX tone mapping with a light saturation and contrast grade, a vignette that fades to `room`, a fixed fine grain and a shallow tilt-shift depth of field. Bloom only touches the brightest points, and nothing in the scene may flash or sparkle.
-- **Loading:** the scene is its own lazy chunk, loaded after the form is interactive; three.js adds about 150 to 200 KB compressed to these two pages only. While it loads, the stage shows a 12-segment LED meter labelled "Loading the desk" that fills with real progress. The finished desk runs hidden for about 0.75 seconds to check the device keeps up, then fades in. The flat CSS desk appears only when WebGL2 is missing or only available in software, the scene fails, the context is lost, the device is too slow or loading takes more than 10 seconds; it scales with the stage. Canvas textures wait for the fonts, for at most 2.5 seconds.
+- **Loading:** the scene is its own lazy chunk, loaded after the form is interactive; three.js adds about 150 to 200 KB compressed to these two pages only. While it loads, the hero shows a 12-segment LED meter labelled "Loading the desk" that fills with real progress. The finished desk runs hidden for about 0.75 seconds to check the device keeps up, then fades in. The flat CSS desk appears only when WebGL2 is missing or only available in software, the scene fails, the context is lost, the device is too slow or loading takes more than 10 seconds; it scales with the hero. Canvas textures wait for the fonts, for at most 2.5 seconds.
 - **Performance governor:** the hidden warm-up and then every second, the scene averages its frame time. Above 22ms it steps down: pixel ratio 1, then ambient occlusion off, then bloom and depth of field off, then the flat desk, with the renderer disposed. Devices that cap the browser at 30fps therefore get the flat desk. The pixel ratio is capped at 2 below 700px wide and at 1.5 above.
 - **Pausing:** the loop runs only while the desk is on screen, the tab is visible and the page is not paused. Under reduced motion it renders one still frame.
 - **Accessibility:** the canvas is `aria-hidden`; the heading and the form carry the meaning. Pointer parallax follows a mouse only, never touch or device tilt.
@@ -529,23 +529,23 @@ Accessibility is a hard constraint: when a visual idea conflicts with it, access
 | 2026-12-07 | Menu items draw the focus outline 2px inside the item instead of 2 to 3px outside | Items sit 2px apart, so an outside ring would overlap the next item |
 | 2026-12-07 | On narrow phones the app bar drops the avatar: at 374px and below for admins, who also have the menu key, and at 340px and below for everyone | The app bar must fit without sideways scrolling |
 | 2026-12-07 | Dragging the 3D desk turns it up to about 25° each way, and it springs back on release. On touch screens a sideways drag turns it and a vertical swipe still scrolls the page | The user asked to be able to rotate the desk a little. This departs from the rule that pointer parallax follows a mouse only |
-| 2026-12-07 | An LED meter loader with real progress replaces the flat desk as the first thing on the stage; the flat desk is only a fallback | The user disliked the flat desk flashing before the 3D one |
+| 2026-12-07 | An LED meter loader with real progress replaces the flat desk as the first thing in the hero; the flat desk is only a fallback | The user disliked the flat desk flashing before the 3D one |
 | 2026-12-07 | A denser, more realistic desk (8 channels, studio lighting, matte materials, AgX, ambient occlusion, depth of field), zoomed out to show the whole console | The user asked for a more real and detailed model, better lighting and a wider view, and then for less shine and no flashing |
 | 2026-12-07 | The desk and the sign-in panel meet through a fade instead of a hard edge | The user found the cut between the model and the form blunt |
 | 2026-12-07 | Devices that cap the browser at 30fps get the flat desk | Keeps the 60fps rule |
-| 2026-12-08 | No ticker band on the lobby | The user disliked the rotated band under the page title |
-| 2026-12-08 | The lobby is two independent columns on wide screens: start and your stats on the left, ongoing and finished battles on the right. Stats are their own module. A new player sees the scoring card in the right column | The user found the first layout uneven, with space wasted under the start module |
+| 2026-12-08 | No ticker band on home | The user disliked the rotated band under the page title |
+| 2026-12-08 | Home is two independent columns on wide screens: start and your stats on the left, ongoing and finished battles on the right. Stats are their own module. A new player sees the scoring card in the right column | The user found the first layout uneven, with space wasted under the start module |
 | 2026-12-08 | Motion stays the animation library but is wired in only with its first component; until then everything animates with CSS, `requestAnimationFrame` and view transitions | No component used Motion, yet every page load fetched its features (about 20 kB gzipped) |
 | 2026-12-08 | On a wrong guess the red screen edge shakes instead of the round card | Shaking the card again on a second miss would mean remounting it, which would take focus from the guess field |
 | 2026-12-08 | The round desk's master legend reads "Full mix" instead of "Mix", although the stage list calls the fourth stage "Full" | "Full mix" names the master strip clearly for screen readers in the round |
-| 2026-12-08 | A correct guess has no points flying into your score; the game-bar scores roll on their counters when they change | The battle score only updates when both players finish a round, so the flight landed on an unchanged score |
+| 2026-12-08 | A correct guess has no points flying into your score; the battle-bar scores roll on their counters when they change | The battle score only updates when both players finish a round, so the flight landed on an unchanged score |
 | 2026-12-08 | The prize does not roll down on a stage change; the spotlight and the fader carry the change | The desk shows a fixed points ladder, so there is no prize counter to roll |
 | 2026-12-09 | Upload previews the chosen clip from its start, on the local file, and refuses a clip that ends after the song | The admin hears the clip players will get before it is processed |
 | 2026-12-09 | Each ready song on Songs has its own Play key; one song plays at a time | Admins check a song without leaving the list |
 | 2026-12-09 | The Upload processing list is filled from the server, so songs still processing survive a reload | The list used to show only uploads from the current visit |
 | 2026-12-09 | Status LEDs are flat color, no halo, no pulse or chase | User preference: simpler, calmer status lights |
-| 2026-12-09 | The game bar shows scores only while the battle is playing; before it the middle reads "Waiting" or "Pick songs", after it the result word | The results page shows the final scores loudly, so the bar would repeat them |
-| 2026-12-09 | The way home from a battle is a "Back to battles" item in the game bar menu, not a logo link; cancelling a lobby stays a key in the waiting room and the menu's Forfeit appears only from lineup picking on | Keeps the bar to the two sides, the middle and one key |
+| 2026-12-09 | The battle bar shows scores only while the battle is playing; before it the middle reads "Waiting" or "Pick songs", after it the result word | The results page shows the final scores loudly, so the bar would repeat them |
+| 2026-12-09 | The way home from a battle is a "Back to battles" item in the battle bar menu, not a logo link; cancelling a lobby stays a key in the waiting room and the menu's Forfeit appears only from lineup picking on | Keeps the bar to the two sides, the middle and one key |
 | 2026-12-09 | The result headline uses `display-result` but shrinks to fit its longest word (125cqi divided by the letter count), so "Cancelled" fits at 320px | 25cqi with a 64px floor overflows long words on small phones |
 | 2026-12-09 | A won result headline is green and a lost one red, each with its own shadow shades; a draw and a cancelled battle keep the default | One meaning per light: green for correct, red for wrong |
 | 2026-12-09 | Below a 760px auth container the sign-in desk line drops to the `display-card` size | On phones the desk line was louder than the "Sign in" heading |

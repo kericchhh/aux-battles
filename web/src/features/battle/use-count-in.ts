@@ -8,7 +8,7 @@ export const TICK = 767
 export const FROM = 3
 
 const isNewRound = (round: RoundView) =>
-  round.myStage === stages[0].id && round.myAttempts === 0 && !round.myFinished
+  round.myStage === stages[0].id && round.myGuesses === 0 && !round.myFinished
 
 const storageKey = (roundId: string) => `counted-in:${roundId}`
 

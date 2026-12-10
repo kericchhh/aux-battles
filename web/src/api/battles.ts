@@ -79,10 +79,10 @@ export const forfeitBattle = (battleId: string) =>
 
 export const guessKey = (roundId: string) => ['rounds', roundId, 'guess'] as const
 
-export const submitGuess = (roundId: string, guess: string, expectedAttempt: number) =>
+export const submitGuess = (roundId: string, guess: string, expectedGuess: number) =>
   api<GuessResult>(`/rounds/${encodeURIComponent(roundId)}/guess`, {
     method: 'POST',
-    body: JSON.stringify({ guess, expectedAttempt }),
+    body: JSON.stringify({ guess, expectedGuess }),
   })
 
 export const battleEventsUrl = (battleId: string) =>

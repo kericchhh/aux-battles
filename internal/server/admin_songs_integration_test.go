@@ -64,7 +64,7 @@ func (a *adminTest) do(method, path, body string, cookie *http.Cookie, want int)
 }
 
 func (a *adminTest) readySong(title string) string {
-	id := readyLineupTrack(a.t, a.pool, a.root)
+	id := readyLineupSong(a.t, a.pool, a.root)
 	a.exec(`UPDATE songs SET title=$2 WHERE id=$1::uuid`, id, title)
 	return id
 }
@@ -116,8 +116,8 @@ func TestDeleteSong(t *testing.T) {
 	path, guess := a.startBattle(hostSong, guestSong)
 
 	a.do(http.MethodDelete, "/admin/songs/"+hostSong, "", a.admin, http.StatusConflict)
-	a.do(http.MethodPost, guess, `{"guess":"Guest ballad","expectedAttempt":1}`, a.host, http.StatusOK)
-	a.do(http.MethodPost, guess, `{"guess":"Host anthem","expectedAttempt":1}`, a.guest, http.StatusOK)
+	a.do(http.MethodPost, guess, `{"guess":"Guest ballad","expectedGuess":1}`, a.host, http.StatusOK)
+	a.do(http.MethodPost, guess, `{"guess":"Host anthem","expectedGuess":1}`, a.guest, http.StatusOK)
 	a.do(http.MethodDelete, "/admin/songs/"+hostSong, "", a.admin, http.StatusNoContent)
 	a.do(http.MethodDelete, "/admin/songs/"+guestSong, "", a.admin, http.StatusNoContent)
 
@@ -171,7 +171,7 @@ func TestEditSong(t *testing.T) {
 		t.Fatalf("edited title = %q", song.Title)
 	}
 	var result battle.GuessResult
-	decode(t, a.do(http.MethodPost, guess, `{"guess":"fixed title","expectedAttempt":1}`, a.guest, http.StatusOK), &result)
+	decode(t, a.do(http.MethodPost, guess, `{"guess":"fixed title","expectedGuess":1}`, a.guest, http.StatusOK), &result)
 	if !result.Correct {
 		t.Fatal("guess of edited title was not accepted")
 	}

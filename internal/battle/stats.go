@@ -17,8 +17,8 @@ type Stats struct {
 	AverageScore int32 `json:"averageScore"`
 }
 
-func (l *Lobby) Stats(ctx context.Context, userID pgtype.UUID) (Stats, error) {
-	row, err := dbgen.New(l.pool).GetPlayerStats(ctx, userID)
+func (s *Service) Stats(ctx context.Context, userID pgtype.UUID) (Stats, error) {
+	row, err := dbgen.New(s.pool).GetPlayerStats(ctx, userID)
 	if err != nil {
 		return Stats{}, fmt.Errorf("read player stats: %w", err)
 	}

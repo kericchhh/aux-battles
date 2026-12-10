@@ -15,14 +15,14 @@ type LineupResult struct {
 	Status   LineupStatus `json:"status"`
 }
 
-func (l *Lobby) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupResult, error) {
+func (s *Service) SubmitLineup(ctx context.Context, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupResult, error) {
 	if err := validateLineupIDs(songIDs); err != nil {
 		return LineupResult{}, err
 	}
 	var status LineupStatus
-	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
-		status, err = l.saveLineup(ctx, dbgen.New(tx), userID, battleID, songIDs)
+		status, err = s.saveLineup(ctx, dbgen.New(tx), userID, battleID, songIDs)
 		return err
 	})
 	if err != nil {
@@ -48,7 +48,7 @@ func validateLineupIDs(songIDs []pgtype.UUID) error {
 	return nil
 }
 
-func (l *Lobby) saveLineup(ctx context.Context, q *dbgen.Queries, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupStatus, error) {
+func (s *Service) saveLineup(ctx context.Context, q *dbgen.Queries, userID, battleID pgtype.UUID, songIDs []pgtype.UUID) (LineupStatus, error) {
 	b, err := lockLineupBattle(ctx, q, userID, battleID, len(songIDs))
 	if err != nil {
 		return "", err
@@ -58,7 +58,7 @@ func (l *Lobby) saveLineup(ctx context.Context, q *dbgen.Queries, userID, battle
 	if err != nil {
 		return "", err
 	}
-	if err := l.checkLineupSongs(ctx, q, songIDs); err != nil {
+	if err := s.checkLineupSongs(ctx, q, songIDs); err != nil {
 		return "", err
 	}
 	if err := setLineupSongs(ctx, q, rounds, songIDs, isHost); err != nil {
@@ -80,7 +80,7 @@ func (l *Lobby) saveLineup(ctx context.Context, q *dbgen.Queries, userID, battle
 }
 
 func lockLineupBattle(ctx context.Context, q *dbgen.Queries, userID, battleID pgtype.UUID, songCount int) (dbgen.Battle, error) {
-	b, err := q.LockBattleForParticipant(ctx, dbgen.LockBattleForParticipantParams{ID: battleID, UserID: userID})
+	b, err := q.LockBattleForPlayer(ctx, dbgen.LockBattleForPlayerParams{ID: battleID, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return b, ErrNotFound
 	}
@@ -149,7 +149,7 @@ func setRoundSong(ctx context.Context, q *dbgen.Queries, roundID, songID pgtype.
 	return q.SetGuestRoundSong(ctx, dbgen.SetGuestRoundSongParams{ID: roundID, SongID: songID})
 }
 
-func (l *Lobby) checkLineupSongs(ctx context.Context, q *dbgen.Queries, songIDs []pgtype.UUID) error {
+func (s *Service) checkLineupSongs(ctx context.Context, q *dbgen.Queries, songIDs []pgtype.UUID) error {
 	songs, err := q.GetLineupSongs(ctx, songIDs)
 	if err != nil {
 		return fmt.Errorf("read selected songs: %w", err)
@@ -158,14 +158,14 @@ func (l *Lobby) checkLineupSongs(ctx context.Context, q *dbgen.Queries, songIDs 
 		return ErrSongNotFound
 	}
 	for _, song := range songs {
-		if err := l.checkLineupSong(ctx, song); err != nil {
+		if err := s.checkLineupSong(ctx, song); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (l *Lobby) checkLineupSong(ctx context.Context, song dbgen.GetLineupSongsRow) error {
+func (s *Service) checkLineupSong(ctx context.Context, song dbgen.GetLineupSongsRow) error {
 	if normalizeTitle(song.Title) == "" {
 		return invalidInput("a selected song has an unmatchable title")
 	}
@@ -176,18 +176,18 @@ func (l *Lobby) checkLineupSong(ctx context.Context, song dbgen.GetLineupSongsRo
 		return err
 	}
 	for _, path := range []pgtype.Text{song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath} {
-		if err := l.checkSongAudio(song.ID, path); err != nil {
+		if err := s.checkSongAudio(song.ID, path); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (l *Lobby) checkSongAudio(songID pgtype.UUID, path pgtype.Text) error {
+func (s *Service) checkSongAudio(songID pgtype.UUID, path pgtype.Text) error {
 	if !path.Valid || path.String == "" {
 		return withCause(ErrAudioUnavailable, fmt.Errorf("song %s has an empty audio path", songID.String()))
 	}
-	file, _, err := l.media.OpenAudio(path.String)
+	file, _, err := s.media.OpenAudio(path.String)
 	if err != nil {
 		return withCause(ErrAudioUnavailable, fmt.Errorf("song %s: %w", songID.String(), err))
 	}

@@ -17,6 +17,7 @@ context to a file here or to the Linear issue.
 
   | Area | Read first |
   | --- | --- |
+  | Naming anything: code, API fields, copy, docs | [00_glossary.md](docs/internals/00_glossary.md) |
   | Packages, boundaries, how state moves | [01_architecture.md](docs/internals/01_architecture.md) |
   | Routes and game rules | [02_api.md](docs/internals/02_api.md) |
   | Song processing and media | [03_worker-and-media.md](docs/internals/03_worker-and-media.md) |

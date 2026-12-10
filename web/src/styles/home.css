@@ -1,38 +1,38 @@
 @layer components {
-  .lobby {
+  .home {
     display: grid;
     gap: 32px;
   }
-  .lobby-grid,
+  .home-grid,
   .info-grid {
     display: grid;
     align-items: start;
     gap: 20px;
   }
-  .lobby .card {
+  .home .card {
     container-type: inline-size;
   }
-  .lobby-col {
+  .home-col {
     display: contents;
 
     & > * {
       order: 2;
     }
   }
-  .lobby-start {
+  .home-start {
     order: 1;
   }
-  .lobby-stats {
+  .home-stats {
     order: 3;
   }
-  .lobby-finished {
+  .home-finished {
     order: 4;
   }
   @container (min-width: 900px) {
-    .lobby-grid {
+    .home-grid {
       grid-template-columns: 5fr 7fr;
     }
-    .lobby-col {
+    .home-col {
       display: grid;
       align-content: start;
       gap: 20px;

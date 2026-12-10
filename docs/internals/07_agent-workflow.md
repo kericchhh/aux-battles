@@ -81,7 +81,7 @@ the authors' reasoning stays out of the verdict.
    | Lens | Asks |
    | --- | --- |
    | Skeptic | Which inputs, states or orderings break it? Which errors are swallowed? What is claimed but unproven? Auth, database and media lifecycle. |
-   | Architect | Does it reuse what the graph shows? Is anything duplicated? Are package boundaries and one-job functions kept? |
+   | Architect | Does it reuse what the graph shows? Is anything duplicated? Are package boundaries and one-job functions kept? Does every term keep its [glossary](00_glossary.md) meaning? |
    | Minimalist | What can be deleted without losing the intent? Which abstraction has one caller? Which test repeats another? |
 
 4. A diff touching `web/` also gets the reviewer checks in the

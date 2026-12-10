@@ -48,7 +48,7 @@ async function chooseFile(clipStart = '0', user = userEvent.setup()) {
   await user.upload(screen.getByLabelText('MP3 file'), mp3('first.mp3'))
   view.audio.loadMetadata(211)
   setClipStart(clipStart)
-  return { ...view, track: view.audio.track('first.mp3') }
+  return { ...view, preview: view.audio.elementFor('first.mp3') }
 }
 
 async function fillDetails(user: User) {
@@ -169,23 +169,23 @@ describe('Upload', () => {
   })
 
   it('plays the clip from its start, restarts from a new start and stops twelve seconds later', async () => {
-    const { audio, track } = await chooseFile('42')
+    const { audio, preview } = await chooseFile('42')
 
     await userEvent.click(playClip())
 
-    expect(track.currentTime).toBe(42)
-    expect(audio.play.mock.contexts).toContain(track)
+    expect(preview.currentTime).toBe(42)
+    expect(audio.play.mock.contexts).toContain(preview)
     expect(playClip()).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('0:42–0:54 of 3:31')).toBeVisible()
 
     setClipStart('100')
 
-    expect(track.currentTime).toBe(100)
+    expect(preview.currentTime).toBe(100)
     expect(playClip()).toHaveAttribute('aria-pressed', 'true')
 
     audio.playTo('first.mp3', 112)
 
-    expect(audio.pause.mock.contexts).toContain(track)
+    expect(audio.pause.mock.contexts).toContain(preview)
     expect(playClip()).toHaveAttribute('aria-pressed', 'false')
   })
 
