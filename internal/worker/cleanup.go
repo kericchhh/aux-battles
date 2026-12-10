@@ -10,7 +10,7 @@ func (r *Runner) CleanupMedia(ctx context.Context) error {
 		return err
 	}
 	for _, path := range terminalInputs {
-		r.removeInput(path)
+		r.removeInput(r.logger, path)
 	}
 
 	removed, err := r.media.Cleanup(ctx, refs)

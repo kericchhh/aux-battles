@@ -70,38 +70,46 @@ func newInviteCode() (string, error) {
 
 func (l *Lobby) Join(ctx context.Context, userID pgtype.UUID, code string) (pgtype.UUID, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	if len(code) != 6 || strings.IndexFunc(code, func(r rune) bool { return (r < 'A' || r > 'Z') && (r < '0' || r > '9') }) >= 0 {
+	if !validInviteCode(code) {
 		return pgtype.UUID{}, invalidInput("invite code must contain six letters or digits")
 	}
 	var id pgtype.UUID
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
-		q := dbgen.New(tx)
 		var err error
-		id, err = q.GetBattleByInvite(ctx, code)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("find battle invite: %w", err)
-		}
-		joined, err := q.JoinBattle(ctx, dbgen.JoinBattleParams{ID: id, UserID: userID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrUnavailable
-		}
-		if err != nil {
-			return fmt.Errorf("claim battle guest slot: %w", err)
-		}
-		count, err := q.CreateBattleRounds(ctx, dbgen.CreateBattleRoundsParams{BattleID: id, RoundCount: joined.RoundCount})
-		if err != nil {
-			return fmt.Errorf("create battle rounds: %w", err)
-		}
-		if count != int64(joined.RoundCount) {
-			return fmt.Errorf("created %d battle rounds, expected %d", count, joined.RoundCount)
-		}
-		return nil
+		id, err = joinBattle(ctx, dbgen.New(tx), userID, code)
+		return err
 	})
 	if err != nil {
 		return pgtype.UUID{}, err
+	}
+	return id, nil
+}
+
+func validInviteCode(code string) bool {
+	return len(code) == 6 && strings.IndexFunc(code, func(r rune) bool { return (r < 'A' || r > 'Z') && (r < '0' || r > '9') }) < 0
+}
+
+func joinBattle(ctx context.Context, q *dbgen.Queries, userID pgtype.UUID, code string) (pgtype.UUID, error) {
+	id, err := q.GetBattleByInvite(ctx, code)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return id, ErrNotFound
+	}
+	if err != nil {
+		return id, fmt.Errorf("find battle invite: %w", err)
+	}
+	joined, err := q.JoinBattle(ctx, dbgen.JoinBattleParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return id, ErrUnavailable
+	}
+	if err != nil {
+		return id, fmt.Errorf("claim battle guest slot: %w", err)
+	}
+	count, err := q.CreateBattleRounds(ctx, dbgen.CreateBattleRoundsParams{BattleID: id, RoundCount: joined.RoundCount})
+	if err != nil {
+		return id, fmt.Errorf("create battle rounds: %w", err)
+	}
+	if count != int64(joined.RoundCount) {
+		return id, fmt.Errorf("created %d battle rounds, expected %d", count, joined.RoundCount)
 	}
 	return id, nil
 }
@@ -167,31 +175,28 @@ func (l *Lobby) Get(ctx context.Context, userID, id pgtype.UUID) (View, error) {
 }
 
 func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (View, error) {
-	b, err := q.GetBattleForParticipant(ctx, dbgen.GetBattleForParticipantParams{ID: id, UserID: userID})
+	row, err := q.GetBattleView(ctx, dbgen.GetBattleViewParams{ID: id, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return View{}, ErrNotFound
 	}
 	if err != nil {
 		return View{}, fmt.Errorf("read battle: %w", err)
 	}
-	players, err := q.GetBattlePlayers(ctx, id)
-	if err != nil {
-		return View{}, fmt.Errorf("read battle players: %w", err)
-	}
 	rounds, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: userID})
 	if err != nil {
 		return View{}, fmt.Errorf("read battle rounds: %w", err)
 	}
-	now, err := q.CurrentTime(ctx)
-	if err != nil {
-		return View{}, fmt.Errorf("read database time: %w", err)
-	}
-	view := participantView(b, players, rounds, userID)
-	view.ServerTime = now.Time
+	view := participantView(row.Battle, battlePlayers{host: row.HostUsername, guest: row.GuestUsername}, rounds, userID)
+	view.ServerTime = row.ServerTime.Time
 	return view, nil
 }
 
-func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
+type battlePlayers struct {
+	host  string
+	guest pgtype.Text
+}
+
+func participantView(b dbgen.Battle, players battlePlayers, rounds []dbgen.ListBattleRoundsRow, userID pgtype.UUID) View {
 	isHost := b.HostID == userID
 	v := View{ID: b.ID.String(), Status: Status(b.Status), InviteCode: b.InviteCode, CurrentRound: b.CurrentRound, Rounds: b.RoundCount,
 		OpponentJoined: b.GuestID.Valid,
@@ -211,13 +216,13 @@ func participantView(b dbgen.Battle, players dbgen.GetBattlePlayersRow, rounds [
 	return v
 }
 
-func viewPlayers(players dbgen.GetBattlePlayersRow, isHost bool) (me Player, opponent *Player) {
-	host := Player{Username: players.HostUsername}
+func viewPlayers(players battlePlayers, isHost bool) (me Player, opponent *Player) {
+	host := Player{Username: players.host}
 	if !isHost {
-		return Player{Username: players.GuestUsername.String}, &host
+		return Player{Username: players.guest.String}, &host
 	}
-	if players.GuestUsername.Valid {
-		return host, &Player{Username: players.GuestUsername.String}
+	if players.guest.Valid {
+		return host, &Player{Username: players.guest.String}
 	}
 	return host, nil
 }

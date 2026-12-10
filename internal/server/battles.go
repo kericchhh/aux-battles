@@ -1,8 +1,10 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/kericchhh/aux-battles/internal/battle"
@@ -12,8 +14,7 @@ import (
 func (s *server) battleActor(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 	user, ok := r.Context().Value(authenticatedUserKey{}).(dbgen.GetValidSessionRow)
 	if !ok || !user.ID.Valid {
-		s.loggerFor(r.Context()).Error("battle handler has no authenticated identity")
-		writeJSONError(w, http.StatusInternalServerError, "could not authenticate request")
+		s.writeServerError(w, r, "could not authenticate request", "battle handler has no authenticated identity")
 		return pgtype.UUID{}, false
 	}
 	return user.ID, true
@@ -51,84 +52,107 @@ type battleRef struct {
 	ID string `json:"id"`
 }
 
-func (s *server) joinBattle(w http.ResponseWriter, r *http.Request) {
-	userID, ok := s.battleActor(w, r)
-	if !ok {
-		return
-	}
-	var input struct {
-		InviteCode string `json:"inviteCode"`
-	}
-	if !readJSON(w, r, &input) {
-		return
-	}
-	id, err := s.battles.Join(r.Context(), userID, input.InviteCode)
-	if err != nil {
-		s.writeBattleError(w, r, err)
-		return
-	}
-	s.writeJSON(w, r, http.StatusOK, battleRef{ID: id.String()})
+type battleRequest[In any] struct {
+	ctx    context.Context
+	userID pgtype.UUID
+	id     pgtype.UUID
+	in     In
 }
 
-func (s *server) listBattles(w http.ResponseWriter, r *http.Request) {
-	userID, ok := s.battleActor(w, r)
-	if !ok {
-		return
+type noBody = struct{}
+
+func battleRoute[In, Out any](s *server, param string, call func(battleRequest[In]) (Out, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		req, ok := readBattleRequest[In](s, w, r, param)
+		if !ok {
+			return
+		}
+		out, err := call(req)
+		if err != nil {
+			s.writeBattleError(w, r, err)
+			return
+		}
+		s.writeJSON(w, r, http.StatusOK, out)
 	}
-	battles, err := s.battles.List(r.Context(), userID)
-	if err != nil {
-		s.writeBattleError(w, r, err)
-		return
-	}
-	s.writeJSON(w, r, http.StatusOK, battles)
 }
 
-func (s *server) getBattle(w http.ResponseWriter, r *http.Request) {
-	userID, ok := s.battleActor(w, r)
-	if !ok {
-		return
+func readBattleRequest[In any](s *server, w http.ResponseWriter, r *http.Request, param string) (battleRequest[In], bool) {
+	req := battleRequest[In]{ctx: r.Context()}
+	var ok bool
+	if req.userID, ok = s.battleActor(w, r); !ok {
+		return req, false
 	}
-	id, ok := pathUUID(w, r, "battleId", "battle")
-	if !ok {
-		return
+	if param != "" {
+		if req.id, ok = pathUUID(w, r, param, strings.TrimSuffix(param, "Id")); !ok {
+			return req, false
+		}
 	}
-	view, err := s.battles.Get(r.Context(), userID, id)
-	if err != nil {
-		s.writeBattleError(w, r, err)
-		return
+	if _, empty := any(req.in).(noBody); !empty && !readJSON(w, r, &req.in) {
+		return req, false
 	}
-	s.writeJSON(w, r, http.StatusOK, view)
+	return req, true
 }
 
-func (s *server) forfeitBattle(w http.ResponseWriter, r *http.Request) {
-	userID, ok := s.battleActor(w, r)
-	if !ok {
-		return
-	}
-	id, ok := pathUUID(w, r, "battleId", "battle")
-	if !ok {
-		return
-	}
-	view, err := s.battles.Forfeit(r.Context(), userID, id)
-	if err != nil {
-		s.writeBattleError(w, r, err)
-		return
-	}
-	s.writeJSON(w, r, http.StatusOK, view)
+type joinInput struct {
+	InviteCode string `json:"inviteCode"`
 }
 
-func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
-	userID, ok := s.battleActor(w, r)
-	if !ok {
-		return
-	}
-	stats, err := s.battles.Stats(r.Context(), userID)
-	if err != nil {
-		s.writeBattleError(w, r, err)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	s.writeJSON(w, r, http.StatusOK, stats)
+type lineupInput struct {
+	SongIDs []string `json:"songIds"`
+}
+
+type guessInput struct {
+	Guess           string `json:"guess"`
+	ExpectedAttempt int32  `json:"expectedAttempt"`
+}
+
+func (s *server) joinBattle() http.HandlerFunc {
+	return battleRoute(s, "", func(q battleRequest[joinInput]) (battleRef, error) {
+		id, err := s.battles.Join(q.ctx, q.userID, q.in.InviteCode)
+		return battleRef{ID: id.String()}, err
+	})
+}
+
+func (s *server) listBattles() http.HandlerFunc {
+	return battleRoute(s, "", func(q battleRequest[noBody]) ([]battle.Summary, error) {
+		return s.battles.List(q.ctx, q.userID)
+	})
+}
+
+func (s *server) getBattle() http.HandlerFunc {
+	return battleRoute(s, "battleId", func(q battleRequest[noBody]) (battle.View, error) {
+		return s.battles.Get(q.ctx, q.userID, q.id)
+	})
+}
+
+func (s *server) forfeitBattle() http.HandlerFunc {
+	return battleRoute(s, "battleId", func(q battleRequest[noBody]) (battle.View, error) {
+		return s.battles.Forfeit(q.ctx, q.userID, q.id)
+	})
+}
+
+func (s *server) getStats() http.HandlerFunc {
+	return battleRoute(s, "", func(q battleRequest[noBody]) (battle.Stats, error) {
+		return s.battles.Stats(q.ctx, q.userID)
+	})
+}
+
+func (s *server) submitLineup() http.HandlerFunc {
+	return battleRoute(s, "battleId", func(q battleRequest[lineupInput]) (battle.LineupResult, error) {
+		ids := make([]pgtype.UUID, len(q.in.SongIDs))
+		for i, raw := range q.in.SongIDs {
+			if err := ids[i].Scan(raw); err != nil || !ids[i].Valid {
+				return battle.LineupResult{}, &battle.Error{Kind: battle.InvalidInput, Message: "invalid song ID"}
+			}
+		}
+		return s.battles.SubmitLineup(q.ctx, q.userID, q.id, ids)
+	})
+}
+
+func (s *server) submitGuess() http.HandlerFunc {
+	return battleRoute(s, "roundId", func(q battleRequest[guessInput]) (battle.GuessResult, error) {
+		return s.battles.SubmitGuess(q.ctx, q.userID, q.id, q.in.Guess, q.in.ExpectedAttempt)
+	})
 }
 
 var battleErrorStatuses = map[battle.ErrorKind]int{
@@ -149,6 +173,5 @@ func (s *server) writeBattleError(w http.ResponseWriter, r *http.Request, err er
 			return
 		}
 	}
-	s.loggerFor(r.Context()).Error("battle operation failed", "error", err)
-	writeJSONError(w, http.StatusInternalServerError, "could not complete battle operation")
+	s.writeServerError(w, r, "could not complete battle operation", "battle operation failed", "error", err)
 }

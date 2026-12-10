@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -32,12 +33,17 @@ func (s *server) battleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	changes, unsubscribe := s.events.Subscribe(id.String())
 	defer unsubscribe()
+	send, ok := s.openEventStream(w, r)
+	if ok && send("retry: 3000\nevent: changed\ndata: {}\n\n") {
+		streamChanges(r.Context(), changes, send)
+	}
+}
 
+func (s *server) openEventStream(w http.ResponseWriter, r *http.Request) (func(string) bool, bool) {
 	controller := http.NewResponseController(w)
 	if err := controller.SetReadDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		s.loggerFor(r.Context()).Error("clear battle stream read deadline", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not open live updates")
-		return
+		s.writeServerError(w, r, "could not open live updates", "clear battle stream read deadline", "error", err)
+		return nil, false
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
@@ -52,27 +58,30 @@ func (s *server) battleEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		return controller.Flush() == nil
 	}
-	if !send("retry: 3000\nevent: changed\ndata: {}\n\n") {
-		return
-	}
+	return send, true
+}
+
+func streamChanges(ctx context.Context, changes <-chan struct{}, send func(string) bool) {
 	keepAlive := time.NewTicker(streamKeepAlive)
 	defer keepAlive.Stop()
 	expire := time.NewTimer(maxStreamDuration)
 	defer expire.Stop()
 	for {
+		message := ": keep-alive\n\n"
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-expire.C:
 			return
 		case _, open := <-changes:
-			if !open || !send("event: changed\ndata: {}\n\n") {
+			if !open {
 				return
 			}
+			message = "event: changed\ndata: {}\n\n"
 		case <-keepAlive.C:
-			if !send(": keep-alive\n\n") {
-				return
-			}
+		}
+		if !send(message) {
+			return
 		}
 	}
 }

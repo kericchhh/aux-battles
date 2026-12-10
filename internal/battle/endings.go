@@ -86,21 +86,7 @@ func (l *Lobby) expireNextInactive(ctx context.Context) (bool, error) {
 
 func timeoutEnding(b dbgen.Battle, rounds []dbgen.ListBattleRoundsRow) dbgen.EndBattleParams {
 	end := dbgen.EndBattleParams{ID: b.ID, Status: "CANCELLED", EndReason: "TIMEOUT"}
-	var hostReady, guestReady bool
-	switch b.Status {
-	case "SELECTING":
-		hostReady, guestReady = true, true
-		for _, r := range rounds {
-			hostReady = hostReady && r.HostSongID.Valid
-			guestReady = guestReady && r.GuestSongID.Valid
-		}
-	case "ONGOING":
-		for _, r := range rounds {
-			if r.RoundNumber == b.CurrentRound {
-				hostReady, guestReady = r.HostFinished, r.GuestFinished
-			}
-		}
-	}
+	hostReady, guestReady := playersReady(b, rounds)
 	switch {
 	case hostReady && !guestReady:
 		end.Status, end.WinnerID = "FINISHED", b.HostID
@@ -108,6 +94,34 @@ func timeoutEnding(b dbgen.Battle, rounds []dbgen.ListBattleRoundsRow) dbgen.End
 		end.Status, end.WinnerID = "FINISHED", b.GuestID
 	}
 	return end
+}
+
+func playersReady(b dbgen.Battle, rounds []dbgen.ListBattleRoundsRow) (host, guest bool) {
+	switch b.Status {
+	case "SELECTING":
+		return lineupsReady(rounds)
+	case "ONGOING":
+		return currentRoundFinished(rounds, b.CurrentRound)
+	}
+	return false, false
+}
+
+func lineupsReady(rounds []dbgen.ListBattleRoundsRow) (host, guest bool) {
+	host, guest = true, true
+	for _, r := range rounds {
+		host = host && r.HostSongID.Valid
+		guest = guest && r.GuestSongID.Valid
+	}
+	return host, guest
+}
+
+func currentRoundFinished(rounds []dbgen.ListBattleRoundsRow, current int32) (host, guest bool) {
+	for _, r := range rounds {
+		if r.RoundNumber == current {
+			host, guest = r.HostFinished, r.GuestFinished
+		}
+	}
+	return host, guest
 }
 
 func endBattle(ctx context.Context, q *dbgen.Queries, end dbgen.EndBattleParams) error {

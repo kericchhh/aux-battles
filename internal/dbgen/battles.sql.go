@@ -143,54 +143,48 @@ func (q *Queries) GetBattleByInvite(ctx context.Context, inviteCode string) (pgt
 	return id, err
 }
 
-const getBattleForParticipant = `-- name: GetBattleForParticipant :one
-SELECT id, host_id, guest_id, invite_code, status, round_count, current_round, winner_id, created_at, last_activity_at, end_reason, guess_seconds FROM battles
-WHERE id = $1::uuid
-  AND (host_id = $2::uuid OR guest_id = $2::uuid)
+const getBattleView = `-- name: GetBattleView :one
+SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds, h.username AS host_username, g.username AS guest_username,
+    now()::timestamptz AS server_time
+FROM battles b
+JOIN users h ON h.id = b.host_id
+LEFT JOIN users g ON g.id = b.guest_id
+WHERE b.id = $1::uuid
+  AND (b.host_id = $2::uuid OR b.guest_id = $2::uuid)
 `
 
-type GetBattleForParticipantParams struct {
+type GetBattleViewParams struct {
 	ID     pgtype.UUID
 	UserID pgtype.UUID
 }
 
-func (q *Queries) GetBattleForParticipant(ctx context.Context, arg GetBattleForParticipantParams) (Battle, error) {
-	row := q.db.QueryRow(ctx, getBattleForParticipant, arg.ID, arg.UserID)
-	var i Battle
-	err := row.Scan(
-		&i.ID,
-		&i.HostID,
-		&i.GuestID,
-		&i.InviteCode,
-		&i.Status,
-		&i.RoundCount,
-		&i.CurrentRound,
-		&i.WinnerID,
-		&i.CreatedAt,
-		&i.LastActivityAt,
-		&i.EndReason,
-		&i.GuessSeconds,
-	)
-	return i, err
-}
-
-const getBattlePlayers = `-- name: GetBattlePlayers :one
-SELECT h.username AS host_username, g.username AS guest_username
-FROM battles b
-JOIN users h ON h.id = b.host_id
-LEFT JOIN users g ON g.id = b.guest_id
-WHERE b.id = $1
-`
-
-type GetBattlePlayersRow struct {
+type GetBattleViewRow struct {
+	Battle        Battle
 	HostUsername  string
 	GuestUsername pgtype.Text
+	ServerTime    pgtype.Timestamptz
 }
 
-func (q *Queries) GetBattlePlayers(ctx context.Context, id pgtype.UUID) (GetBattlePlayersRow, error) {
-	row := q.db.QueryRow(ctx, getBattlePlayers, id)
-	var i GetBattlePlayersRow
-	err := row.Scan(&i.HostUsername, &i.GuestUsername)
+func (q *Queries) GetBattleView(ctx context.Context, arg GetBattleViewParams) (GetBattleViewRow, error) {
+	row := q.db.QueryRow(ctx, getBattleView, arg.ID, arg.UserID)
+	var i GetBattleViewRow
+	err := row.Scan(
+		&i.Battle.ID,
+		&i.Battle.HostID,
+		&i.Battle.GuestID,
+		&i.Battle.InviteCode,
+		&i.Battle.Status,
+		&i.Battle.RoundCount,
+		&i.Battle.CurrentRound,
+		&i.Battle.WinnerID,
+		&i.Battle.CreatedAt,
+		&i.Battle.LastActivityAt,
+		&i.Battle.EndReason,
+		&i.Battle.GuessSeconds,
+		&i.HostUsername,
+		&i.GuestUsername,
+		&i.ServerTime,
+	)
 	return i, err
 }
 

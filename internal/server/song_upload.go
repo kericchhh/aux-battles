@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -245,52 +246,54 @@ func validSongField(value string, maxRunes int) bool {
 	return count > 0 && count <= maxRunes
 }
 
+type mp3Probe struct {
+	Format struct {
+		Duration   string `json:"duration"`
+		FormatName string `json:"format_name"`
+	} `json:"format"`
+	Streams []struct {
+		CodecType string `json:"codec_type"`
+		CodecName string `json:"codec_name"`
+	} `json:"streams"`
+}
+
 func probeMP3Duration(ctx context.Context, path string) (float64, error) {
+	output, err := runFFprobe(ctx, path)
+	if err != nil {
+		return 0, err
+	}
+	var probe mp3Probe
+	if err := json.Unmarshal(output, &probe); err != nil {
+		return 0, errInvalidMP3
+	}
+	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
+	if err != nil || math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 || !probe.isMP3() {
+		return 0, errInvalidMP3
+	}
+	return duration, nil
+}
+
+func runFFprobe(ctx context.Context, path string) ([]byte, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	output, err := exec.CommandContext(probeCtx, "ffprobe", "-v", "error",
 		"-show_entries", "format=duration,format_name:stream=codec_type,codec_name",
 		"-of", "json", path).Output()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return 0, errInvalidMP3
-		}
-		return 0, err
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return nil, errInvalidMP3
 	}
-	var result struct {
-		Format struct {
-			Duration   string `json:"duration"`
-			FormatName string `json:"format_name"`
-		} `json:"format"`
-		Streams []struct {
-			CodecType string `json:"codec_type"`
-			CodecName string `json:"codec_name"`
-		} `json:"streams"`
+	return output, err
+}
+
+func (p mp3Probe) isMP3() bool {
+	if !slices.Contains(strings.Split(p.Format.FormatName, ","), "mp3") {
+		return false
 	}
-	if err := json.Unmarshal(output, &result); err != nil {
-		return 0, errInvalidMP3
-	}
-	duration, err := strconv.ParseFloat(result.Format.Duration, 64)
-	if err != nil || math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 {
-		return 0, errInvalidMP3
-	}
-	validFormat := false
-	for _, format := range strings.Split(result.Format.FormatName, ",") {
-		if format == "mp3" {
-			validFormat = true
-			break
-		}
-	}
-	validStream := false
-	for _, stream := range result.Streams {
+	for _, stream := range p.Streams {
 		if stream.CodecType == "audio" && stream.CodecName == "mp3" {
-			validStream = true
-			break
+			return true
 		}
 	}
-	if !validFormat || !validStream {
-		return 0, errInvalidMP3
-	}
-	return duration, nil
+	return false
 }

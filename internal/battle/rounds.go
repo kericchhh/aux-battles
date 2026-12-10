@@ -40,77 +40,14 @@ type GuessResult struct {
 
 func (l *Lobby) SubmitGuess(ctx context.Context, userID, roundID pgtype.UUID, guess string, expectedAttempt int32) (GuessResult, error) {
 	guess = strings.TrimSpace(guess)
-	if !userID.Valid || !roundID.Valid || expectedAttempt < 1 || expectedAttempt > maxAttempts || utf8.RuneCountInString(guess) > maxGuessRunes || normalizeTitle(guess) == "" {
+	if !validGuess(userID, roundID, guess, expectedAttempt) {
 		return GuessResult{}, invalidInput("provide a song title and an expectedAttempt between 1 and 4")
 	}
 	var result GuessResult
 	timeExpired := false
 	err := pgx.BeginFunc(ctx, l.pool, func(tx pgx.Tx) error {
-		q := dbgen.New(tx)
-		b, err := q.LockRoundBattleForParticipant(ctx, dbgen.LockRoundBattleForParticipantParams{RoundID: roundID, UserID: userID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock battle for guess: %w", err)
-		}
-		r, err := q.LockRoundForBattle(ctx, dbgen.LockRoundForBattleParams{ID: roundID, BattleID: b.ID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("lock guess round: %w", err)
-		}
-		isHost := b.HostID == userID
-		if b.Status != "ONGOING" || r.Status != "GUESSING" || r.RoundNumber != b.CurrentRound || playerSide(r, isHost).finished {
-			return rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrRoundUnavailable)
-		}
-		now, err := q.CurrentTime(ctx)
-		if err != nil {
-			return fmt.Errorf("read database time: %w", err)
-		}
-		expired, _, err := expireStages(ctx, q, b, r, isHost, now.Time)
-		if err != nil {
-			return err
-		}
-		if expired > 0 {
-			timeExpired = true
-			return nil
-		}
-		attempts, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: roundID, UserID: userID})
-		if err != nil {
-			return fmt.Errorf("count round guesses: %w", err)
-		}
-		attempt := attempts + 1
-		if attempt > maxAttempts || expectedAttempt != attempt {
-			return rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrStaleAttempt)
-		}
-		targetID := playerSide(r, isHost).target
-		if !targetID.Valid {
-			return errors.New("round has inconsistent player progress")
-		}
-		title, err := q.GetRoundAnswer(ctx, targetID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrRoundAudioUnavailable
-		}
-		if err != nil {
-			return fmt.Errorf("read round answer: %w", err)
-		}
-		history, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: userID})
-		if err != nil {
-			return fmt.Errorf("read battle progress: %w", err)
-		}
-		if len(history) != int(b.RoundCount) {
-			return errors.New("battle has an incomplete round set")
-		}
-		a := attemptInput{number: attempt, guess: guess, correct: matchesTitle(guess, title)}
-		if a.correct {
-			a.streakBonus = streakBonus(history, r.RoundNumber, isHost)
-		}
-		if err := touchBattle(ctx, q, b.ID); err != nil {
-			return err
-		}
-		result, _, err = recordAttempt(ctx, q, b, r, isHost, a, now.Time)
+		var err error
+		result, timeExpired, err = submitGuess(ctx, dbgen.New(tx), userID, roundID, guess, expectedAttempt)
 		return err
 	})
 	if err == nil && timeExpired {
@@ -120,6 +57,104 @@ func (l *Lobby) SubmitGuess(ctx context.Context, userID, roundID pgtype.UUID, gu
 		return GuessResult{}, err
 	}
 	return result, nil
+}
+
+func validGuess(userID, roundID pgtype.UUID, guess string, expectedAttempt int32) bool {
+	return userID.Valid && roundID.Valid && expectedAttempt >= 1 && expectedAttempt <= maxAttempts &&
+		utf8.RuneCountInString(guess) <= maxGuessRunes && normalizeTitle(guess) != ""
+}
+
+func submitGuess(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.UUID, guess string, expectedAttempt int32) (GuessResult, bool, error) {
+	b, r, err := lockGuessRound(ctx, q, userID, roundID)
+	if err != nil {
+		return GuessResult{}, false, err
+	}
+	isHost := b.HostID == userID
+	if !roundOpenFor(b, r, isHost) {
+		return GuessResult{}, false, rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrRoundUnavailable)
+	}
+	now, err := q.CurrentTime(ctx)
+	if err != nil {
+		return GuessResult{}, false, fmt.Errorf("read database time: %w", err)
+	}
+	expired, _, err := expireStages(ctx, q, b, r, isHost, now.Time)
+	if err != nil || expired > 0 {
+		return GuessResult{}, expired > 0, err
+	}
+	attempt, err := nextAttempt(ctx, q, roundID, userID, expectedAttempt)
+	if err != nil {
+		return GuessResult{}, false, err
+	}
+	a, err := scoreGuess(ctx, q, b, r, userID, attempt, guess)
+	if err != nil {
+		return GuessResult{}, false, err
+	}
+	if err := touchBattle(ctx, q, b.ID); err != nil {
+		return GuessResult{}, false, err
+	}
+	result, _, err := recordAttempt(ctx, q, b, r, isHost, a, now.Time)
+	return result, false, err
+}
+
+func roundOpenFor(b dbgen.Battle, r dbgen.Round, isHost bool) bool {
+	return b.Status == "ONGOING" && r.Status == "GUESSING" && r.RoundNumber == b.CurrentRound && !playerSide(r, isHost).finished
+}
+
+func lockGuessRound(ctx context.Context, q *dbgen.Queries, userID, roundID pgtype.UUID) (dbgen.Battle, dbgen.Round, error) {
+	b, err := q.LockRoundBattleForParticipant(ctx, dbgen.LockRoundBattleForParticipantParams{RoundID: roundID, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return b, dbgen.Round{}, ErrNotFound
+	}
+	if err != nil {
+		return b, dbgen.Round{}, fmt.Errorf("lock battle for guess: %w", err)
+	}
+	r, err := q.LockRoundForBattle(ctx, dbgen.LockRoundForBattleParams{ID: roundID, BattleID: b.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return b, r, ErrNotFound
+	}
+	if err != nil {
+		return b, r, fmt.Errorf("lock guess round: %w", err)
+	}
+	return b, r, nil
+}
+
+func nextAttempt(ctx context.Context, q *dbgen.Queries, roundID, userID pgtype.UUID, expectedAttempt int32) (int32, error) {
+	attempts, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: roundID, UserID: userID})
+	if err != nil {
+		return 0, fmt.Errorf("count round guesses: %w", err)
+	}
+	attempt := attempts + 1
+	if attempt > maxAttempts || expectedAttempt != attempt {
+		return 0, rejectAttempt(ctx, q, roundID, userID, expectedAttempt, ErrStaleAttempt)
+	}
+	return attempt, nil
+}
+
+func scoreGuess(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, userID pgtype.UUID, attempt int32, guess string) (attemptInput, error) {
+	isHost := b.HostID == userID
+	targetID := playerSide(r, isHost).target
+	if !targetID.Valid {
+		return attemptInput{}, errors.New("round has inconsistent player progress")
+	}
+	title, err := q.GetRoundAnswer(ctx, targetID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return attemptInput{}, ErrRoundAudioUnavailable
+	}
+	if err != nil {
+		return attemptInput{}, fmt.Errorf("read round answer: %w", err)
+	}
+	history, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: userID})
+	if err != nil {
+		return attemptInput{}, fmt.Errorf("read battle progress: %w", err)
+	}
+	if len(history) != int(b.RoundCount) {
+		return attemptInput{}, errors.New("battle has an incomplete round set")
+	}
+	a := attemptInput{number: attempt, guess: guess, correct: matchesTitle(guess, title)}
+	if a.correct {
+		a.streakBonus = streakBonus(history, r.RoundNumber, isHost)
+	}
+	return a, nil
 }
 
 type side struct {
@@ -150,8 +185,30 @@ func recordAttempt(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbge
 		return GuessResult{}, r, errors.New("round has inconsistent player progress")
 	}
 	userID, _ := sides(isHost, b.HostID, b.GuestID)
+	result := attemptResult(b, r, a, Stage(stage))
+	if err := one(q.InsertRoundGuess(ctx, dbgen.InsertRoundGuessParams{RoundID: r.ID, UserID: userID, Attempt: a.number, Guess: a.guess,
+		Correct: a.correct, PointsAwarded: result.PointsAwarded, TimedOut: a.timedOut})); err != nil {
+		return GuessResult{}, r, fmt.Errorf("save round guess: %w", err)
+	}
+	updated, err := q.UpdateRoundPlayerProgress(ctx, dbgen.UpdateRoundPlayerProgressParams{ID: r.ID, IsHost: isHost, Stage: string(result.Stage),
+		Points: result.PointsAwarded, Finished: result.PlayerFinished, StageStartedAt: pgtype.Timestamptz{Time: nextStageStart, Valid: true}})
+	if err != nil {
+		return GuessResult{}, r, fmt.Errorf("save player progress: %w", err)
+	}
+	result.RoundFinished = updated.HostFinished && updated.GuestFinished
+	if !result.RoundFinished {
+		return result, updated, nil
+	}
+	result.BattleStatus, err = finishRound(ctx, q, b, r.ID, a)
+	if err != nil {
+		return GuessResult{}, r, err
+	}
+	return result, updated, nil
+}
+
+func attemptResult(b dbgen.Battle, r dbgen.Round, a attemptInput, stage Stage) GuessResult {
 	result := GuessResult{BattleID: b.ID.String(), RoundID: r.ID.String(), Attempt: a.number, Correct: a.correct,
-		Result: VerdictIncorrect, Stage: Stage(stage), BattleStatus: Status(b.Status), PlayerFinished: a.correct || a.number == maxAttempts}
+		Result: VerdictIncorrect, Stage: stage, BattleStatus: Status(b.Status), PlayerFinished: a.correct || a.number == maxAttempts}
 	if a.timedOut {
 		result.Result = VerdictTimedOut
 	}
@@ -164,37 +221,24 @@ func recordAttempt(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbge
 	if !result.PlayerFinished {
 		result.Stage = roundStages[a.number].name
 	}
-	if err := one(q.InsertRoundGuess(ctx, dbgen.InsertRoundGuessParams{RoundID: r.ID, UserID: userID, Attempt: a.number, Guess: a.guess,
-		Correct: a.correct, PointsAwarded: result.PointsAwarded, TimedOut: a.timedOut})); err != nil {
-		return GuessResult{}, r, fmt.Errorf("save round guess: %w", err)
+	return result
+}
+
+func finishRound(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, roundID pgtype.UUID, last attemptInput) (Status, error) {
+	if err := one(q.FinishRound(ctx, roundID)); err != nil {
+		return "", fmt.Errorf("finish round: %w", err)
 	}
-	updated, err := q.UpdateRoundPlayerProgress(ctx, dbgen.UpdateRoundPlayerProgressParams{ID: r.ID, IsHost: isHost, Stage: string(result.Stage),
-		Points: result.PointsAwarded, Finished: result.PlayerFinished, StageStartedAt: pgtype.Timestamptz{Time: nextStageStart, Valid: true}})
+	abandoned, err := roundAbandoned(ctx, q, roundID, last)
 	if err != nil {
-		return GuessResult{}, r, fmt.Errorf("save player progress: %w", err)
+		return "", err
 	}
-	result.RoundFinished = updated.HostFinished && updated.GuestFinished
-	if result.RoundFinished {
-		if err := one(q.FinishRound(ctx, r.ID)); err != nil {
-			return GuessResult{}, r, fmt.Errorf("finish round: %w", err)
-		}
-		abandoned, err := roundAbandoned(ctx, q, r.ID, a)
-		if err != nil {
-			return GuessResult{}, r, err
-		}
-		if abandoned {
-			if err := endBattle(ctx, q, dbgen.EndBattleParams{ID: b.ID, Status: "CANCELLED", EndReason: "TIMEOUT"}); err != nil {
-				return GuessResult{}, r, err
-			}
-			result.BattleStatus = StatusCancelled
-			return result, updated, nil
-		}
-		result.BattleStatus, err = advanceBattle(ctx, q, b)
-		if err != nil {
-			return GuessResult{}, r, err
-		}
+	if !abandoned {
+		return advanceBattle(ctx, q, b)
 	}
-	return result, updated, nil
+	if err := endBattle(ctx, q, dbgen.EndBattleParams{ID: b.ID, Status: "CANCELLED", EndReason: "TIMEOUT"}); err != nil {
+		return "", err
+	}
+	return StatusCancelled, nil
 }
 
 func roundAbandoned(ctx context.Context, q *dbgen.Queries, roundID pgtype.UUID, last attemptInput) (bool, error) {

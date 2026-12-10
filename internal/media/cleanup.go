@@ -75,26 +75,44 @@ func cleanupIncoming(ctx context.Context, root string, needed map[string]bool, c
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !strings.HasPrefix(entry.Name(), "song-") || filepath.Ext(entry.Name()) != ".mp3" {
-			continue
-		}
 		path := filepath.Join(root, entry.Name())
-		if needed[path] {
+		if !isIncomingAudio(entry.Name()) || needed[path] {
 			continue
 		}
-		info, err := entry.Info()
+		gone, err := removeStaleInput(entry, path, cutoff)
 		if err != nil {
-			return fmt.Errorf("inspect incoming media: %w", err)
+			return err
 		}
-		if !info.Mode().IsRegular() || !info.ModTime().Before(cutoff) {
-			continue
+		if gone {
+			removed.Inputs = append(removed.Inputs, path)
 		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("remove orphaned input: %w", err)
-		}
-		removed.Inputs = append(removed.Inputs, path)
 	}
 	return nil
+}
+
+func isIncomingAudio(name string) bool {
+	return strings.HasPrefix(name, "song-") && filepath.Ext(name) == ".mp3"
+}
+
+func removeStaleInput(entry os.DirEntry, path string, cutoff time.Time) (bool, error) {
+	info, err := entry.Info()
+	if err != nil {
+		return false, fmt.Errorf("inspect incoming media: %w", err)
+	}
+	if !info.Mode().IsRegular() || !info.ModTime().Before(cutoff) {
+		return false, nil
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, fmt.Errorf("remove orphaned input: %w", err)
+	}
+	return true, nil
+}
+
+type attemptSweep struct {
+	active     map[string]int32
+	referenced map[string]bool
+	cutoff     time.Time
+	removed    *Removed
 }
 
 func cleanupAttempts(ctx context.Context, root string, active map[string]int32, referenced map[string]bool, cutoff time.Time, removed *Removed) error {
@@ -102,43 +120,70 @@ func cleanupAttempts(ctx context.Context, root string, active map[string]int32, 
 	if err != nil {
 		return fmt.Errorf("read song media directory: %w", err)
 	}
+	sweep := attemptSweep{active: active, referenced: referenced, cutoff: cutoff, removed: removed}
 	for _, songDir := range songDirs {
 		if !songDir.IsDir() {
 			continue
 		}
-		songPath := filepath.Join(root, songDir.Name())
-		attemptDirs, err := readDirectory(songPath)
-		if err != nil {
-			return fmt.Errorf("read song attempts: %w", err)
-		}
-		for _, attemptDir := range attemptDirs {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			if !attemptDir.IsDir() || !strings.HasPrefix(attemptDir.Name(), "attempt-") {
-				continue
-			}
-			attempt, err := strconv.ParseInt(strings.TrimPrefix(attemptDir.Name(), "attempt-"), 10, 32)
-			if err != nil || attempt < 0 {
-				continue
-			}
-			path := filepath.Join(songPath, attemptDir.Name())
-			if (active[songDir.Name()] > 0 && active[songDir.Name()] == int32(attempt)) || referenced[path] {
-				continue
-			}
-			info, err := attemptDir.Info()
-			if err != nil {
-				return fmt.Errorf("inspect song attempt: %w", err)
-			}
-			if !info.ModTime().Before(cutoff) {
-				continue
-			}
-			if err := os.RemoveAll(path); err != nil {
-				return fmt.Errorf("remove orphaned song attempt: %w", err)
-			}
-			removed.Attempts = append(removed.Attempts, path)
+		if err := sweep.song(ctx, root, songDir.Name()); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+func (s attemptSweep) song(ctx context.Context, root, song string) error {
+	songPath := filepath.Join(root, song)
+	attemptDirs, err := readDirectory(songPath)
+	if err != nil {
+		return fmt.Errorf("read song attempts: %w", err)
+	}
+	for _, attemptDir := range attemptDirs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		path := filepath.Join(songPath, attemptDir.Name())
+		if !s.removable(song, attemptDir, path) {
+			continue
+		}
+		if err := s.removeStale(attemptDir, path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s attemptSweep) removable(song string, dir os.DirEntry, path string) bool {
+	attempt, ok := attemptNumber(dir)
+	if !ok || s.referenced[path] {
+		return false
+	}
+	return s.active[song] <= 0 || s.active[song] != attempt
+}
+
+func attemptNumber(dir os.DirEntry) (int32, bool) {
+	if !dir.IsDir() || !strings.HasPrefix(dir.Name(), "attempt-") {
+		return 0, false
+	}
+	attempt, err := strconv.ParseInt(strings.TrimPrefix(dir.Name(), "attempt-"), 10, 32)
+	if err != nil || attempt < 0 {
+		return 0, false
+	}
+	return int32(attempt), true
+}
+
+func (s attemptSweep) removeStale(dir os.DirEntry, path string) error {
+	info, err := dir.Info()
+	if err != nil {
+		return fmt.Errorf("inspect song attempt: %w", err)
+	}
+	if !info.ModTime().Before(s.cutoff) {
+		return nil
+	}
+	if err := os.RemoveAll(path); err != nil {
+		return fmt.Errorf("remove orphaned song attempt: %w", err)
+	}
+	s.removed.Attempts = append(s.removed.Attempts, path)
 	return nil
 }
 

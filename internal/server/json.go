@@ -37,6 +37,11 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	}{Message: message})
 }
 
+func (s *server) writeServerError(w http.ResponseWriter, r *http.Request, message, logMessage string, args ...any) {
+	s.loggerFor(r.Context()).Error(logMessage, args...)
+	writeJSONError(w, http.StatusInternalServerError, message)
+}
+
 func (s *server) writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

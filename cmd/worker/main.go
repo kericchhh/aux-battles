@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/observability"
+	"github.com/kericchhh/aux-battles/internal/postgres"
 	"github.com/kericchhh/aux-battles/internal/worker"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/sync/errgroup"
@@ -35,56 +35,32 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, logger *slog.Logger) error {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		return fmt.Errorf("DATABASE_URL is required")
-	}
-	mediaRoot := os.Getenv("MEDIA_ROOT")
-	if mediaRoot == "" {
-		mediaRoot = "storage"
-	}
-	mediaRoot, err := filepath.Abs(mediaRoot)
-	if err != nil {
-		return fmt.Errorf("resolve media directory: %w", err)
-	}
-	demucsBin := os.Getenv("DEMUCS_BIN")
-	if demucsBin == "" {
-		demucsBin = "demucs"
-	}
-	if _, err := exec.LookPath(demucsBin); err != nil {
-		return fmt.Errorf("find Demucs executable: %w", err)
-	}
-	attemptTimeout := worker.DefaultAttemptTimeout
-	if raw := os.Getenv("WORKER_ATTEMPT_TIMEOUT"); raw != "" {
-		attemptTimeout, err = time.ParseDuration(raw)
-		if err != nil || attemptTimeout <= 0 {
-			return fmt.Errorf("WORKER_ATTEMPT_TIMEOUT must be a positive duration")
-		}
-	}
+type config struct {
+	databaseURL    string
+	mediaRoot      string
+	demucsBin      string
+	attemptTimeout time.Duration
+	metricsAddr    string
+}
 
-	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	pool, err := pgxpool.New(connectCtx, url)
+func run(ctx context.Context, logger *slog.Logger) error {
+	cfg, err := loadConfig()
 	if err != nil {
-		return fmt.Errorf("configure PostgreSQL pool: %w", err)
+		return err
+	}
+	pool, err := postgres.Connect(ctx, cfg.databaseURL)
+	if err != nil {
+		return err
 	}
 	defer pool.Close()
-	if err := pool.Ping(connectCtx); err != nil {
-		return fmt.Errorf("connect to PostgreSQL: %w", err)
-	}
 
-	logger.Info("song worker started", "media_root", mediaRoot)
-	processor := worker.NewAudioProcessor(mediaRoot, demucsBin, logger)
-	runner := worker.New(pool, processor, mediaRoot, logger, attemptTimeout)
-	metricsAddr := os.Getenv("WORKER_METRICS_ADDR")
-	if metricsAddr == "" {
-		metricsAddr = ":9091"
-	}
+	logger.Info("song worker started", "media_root", cfg.mediaRoot)
+	processor := worker.NewAudioProcessor(cfg.mediaRoot, cfg.demucsBin, logger)
+	runner := worker.New(pool, processor, cfg.mediaRoot, logger, cfg.attemptTimeout)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.Handler())
 	metricsServer := &http.Server{
-		Addr:              metricsAddr,
+		Addr:              cfg.metricsAddr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -109,4 +85,38 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return metricsServer.Shutdown(shutdownCtx)
 	})
 	return group.Wait()
+}
+
+func loadConfig() (config, error) {
+	cfg := config{
+		databaseURL:    os.Getenv("DATABASE_URL"),
+		demucsBin:      envOr("DEMUCS_BIN", "demucs"),
+		attemptTimeout: worker.DefaultAttemptTimeout,
+		metricsAddr:    envOr("WORKER_METRICS_ADDR", ":9091"),
+	}
+	if cfg.databaseURL == "" {
+		return cfg, errors.New("DATABASE_URL is required")
+	}
+	mediaRoot, err := filepath.Abs(envOr("MEDIA_ROOT", "storage"))
+	if err != nil {
+		return cfg, fmt.Errorf("resolve media directory: %w", err)
+	}
+	cfg.mediaRoot = mediaRoot
+	if _, err := exec.LookPath(cfg.demucsBin); err != nil {
+		return cfg, fmt.Errorf("find Demucs executable: %w", err)
+	}
+	if raw := os.Getenv("WORKER_ATTEMPT_TIMEOUT"); raw != "" {
+		cfg.attemptTimeout, err = time.ParseDuration(raw)
+		if err != nil || cfg.attemptTimeout <= 0 {
+			return cfg, fmt.Errorf("WORKER_ATTEMPT_TIMEOUT must be a positive duration")
+		}
+	}
+	return cfg, nil
+}
+
+func envOr(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }

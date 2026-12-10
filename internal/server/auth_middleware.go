@@ -19,8 +19,7 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			s.loggerFor(r.Context()).Error("authenticate request failed", "error", err)
-			writeJSONError(w, http.StatusInternalServerError, "could not authenticate request")
+			s.writeServerError(w, r, "could not authenticate request", "authenticate request failed", "error", err)
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), authenticatedUserKey{}, user)))

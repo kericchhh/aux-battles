@@ -41,7 +41,7 @@ func TestJobCleanupErrorsIncludeJobFields(t *testing.T) {
 	runner := &Runner{media: media.New(root), logger: logger}
 	job := Job{SongID: "00000000-0000-4000-8000-000000000001", AttemptCount: 2}
 	jobLogger := runner.jobLogger(job)
-	runner.removeInputWithLogger(jobLogger, outside)
+	runner.removeInput(jobLogger, outside)
 	runner.discard(jobLogger, outside)
 
 	decoder := json.NewDecoder(&output)

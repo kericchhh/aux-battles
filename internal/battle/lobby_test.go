@@ -41,7 +41,7 @@ func TestParticipantViewUsesPlayerPerspective(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := dbgen.Battle{ID: host, HostID: host, GuestID: guest, RoundCount: 1, CurrentRound: 1, Status: "ONGOING"}
-	players := dbgen.GetBattlePlayersRow{HostUsername: "hana", GuestUsername: pgtype.Text{String: "gus", Valid: true}}
+	players := battlePlayers{host: "hana", guest: pgtype.Text{String: "gus", Valid: true}}
 	rows := []dbgen.ListBattleRoundsRow{{ID: song, RoundNumber: 1, HostSongID: song, GuestSongID: song, HostPoints: 100, GuestPoints: 50, HostStage: "DRUM", GuestStage: "MELODY", HostFinished: true, GuestFinished: false, Status: "GUESSING", MyAttempts: 3,
 		HostTitle: "Host pick", HostArtist: "H", GuestTitle: "Guest pick", GuestArtist: "G"}}
 	view := participantView(b, players, rows, guest)
@@ -89,7 +89,7 @@ func TestParticipantViewBeforeOpponentJoins(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := dbgen.Battle{ID: host, HostID: host, RoundCount: 3, Status: "PENDING"}
-	view := participantView(b, dbgen.GetBattlePlayersRow{HostUsername: "hana"}, nil, host)
+	view := participantView(b, battlePlayers{host: "hana"}, nil, host)
 	if view.Me.Username != "hana" || view.Opponent != nil || view.CompletedRounds == nil {
 		t.Fatalf("pending view=%+v", view)
 	}

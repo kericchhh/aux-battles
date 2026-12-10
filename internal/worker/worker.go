@@ -109,28 +109,14 @@ func New(pool *pgxpool.Pool, processor Processor, mediaRoot string, logger *slog
 func (r *Runner) Run(ctx context.Context) error {
 	backoff := pollInterval
 	nextCleanup := time.Time{}
-	for {
-		if err := ctx.Err(); err != nil {
-			return nil
-		}
-		if !time.Now().Before(nextCleanup) {
-			if err := r.CleanupMedia(ctx); err != nil {
-				r.logger.Error("media cleanup failed", "error", err)
-			}
-			nextCleanup = time.Now().Add(media.CleanupInterval)
-		}
+	for ctx.Err() == nil {
+		nextCleanup = r.cleanupIfDue(ctx, nextCleanup)
 		outcome, err := r.ProcessOne(ctx)
 		if ctx.Err() != nil {
 			return nil
 		}
-		wait := pollInterval
-		if outcome == PollFailed {
-			wait = backoff
-			r.logger.Error("song worker iteration failed", "error", err, "retry_in", wait.String())
-			backoff = min(backoff*2, maxPollBackoff)
-		} else {
-			backoff = pollInterval
-		}
+		var wait time.Duration
+		wait, backoff = r.nextPoll(outcome, err, backoff)
 		if outcome == Completed {
 			continue
 		}
@@ -140,6 +126,25 @@ func (r *Runner) Run(ctx context.Context) error {
 		case <-time.After(wait):
 		}
 	}
+	return nil
+}
+
+func (r *Runner) cleanupIfDue(ctx context.Context, due time.Time) time.Time {
+	if time.Now().Before(due) {
+		return due
+	}
+	if err := r.CleanupMedia(ctx); err != nil {
+		r.logger.Error("media cleanup failed", "error", err)
+	}
+	return time.Now().Add(media.CleanupInterval)
+}
+
+func (r *Runner) nextPoll(outcome Outcome, err error, backoff time.Duration) (wait, nextBackoff time.Duration) {
+	if outcome != PollFailed {
+		return pollInterval, pollInterval
+	}
+	r.logger.Error("song worker iteration failed", "error", err, "retry_in", backoff.String())
+	return backoff, min(backoff*2, maxPollBackoff)
 }
 
 func (r *Runner) MonitorQueue(ctx context.Context) error {
@@ -278,7 +283,7 @@ func (r *Runner) processAttempt(ctx context.Context, job Job) (Outcome, error) {
 		}
 		return AttemptUnrecorded, fmt.Errorf("complete song job: %w", err)
 	}
-	r.removeInputWithLogger(logger, job.InputPath)
+	r.removeInput(logger, job.InputPath)
 	logger.Info("song ready")
 	return Completed, nil
 }
@@ -317,28 +322,21 @@ func (r *Runner) recordFailure(parent context.Context, job Job, id pgtype.UUID, 
 	return result, nil
 }
 
-func (r *Runner) removeInput(path string) {
-	r.removeInputWithLogger(r.logger, path)
-}
-
-func (r *Runner) removeInputWithLogger(logger *slog.Logger, path string) {
-	err := r.media.RemoveInput(path)
-	if errors.Is(err, media.ErrOutsideMedia) {
-		logger.Error("refusing to remove input outside media directory", "path", path)
-		return
-	}
-	if err != nil {
-		logger.Error("remove song input", "path", path, "error", err)
-	}
+func (r *Runner) removeInput(logger *slog.Logger, path string) {
+	tidyMedia(logger, path, r.media.RemoveInput, "refusing to remove input outside media directory", "remove song input")
 }
 
 func (r *Runner) discard(logger *slog.Logger, directory string) {
-	err := r.media.DiscardOutput(directory)
+	tidyMedia(logger, directory, r.media.DiscardOutput, "refusing to discard output outside media directory", "discard unpublished song output")
+}
+
+func tidyMedia(logger *slog.Logger, path string, remove func(string) error, refused, failed string) {
+	err := remove(path)
 	if errors.Is(err, media.ErrOutsideMedia) {
-		logger.Error("refusing to discard output outside media directory", "path", directory)
+		logger.Error(refused, "path", path)
 		return
 	}
 	if err != nil {
-		logger.Error("discard unpublished song output", "path", directory, "error", err)
+		logger.Error(failed, "path", path, "error", err)
 	}
 }

@@ -1,12 +1,9 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"log/slog"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +11,7 @@ import (
 	"github.com/kericchhh/aux-battles/internal/dbgen"
 )
 
-func TestPruneSessionsDeletesOnlyExpiredSessions(t *testing.T) {
+func TestDeleteExpiredSessionsKeepsValidSessions(t *testing.T) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL session pruning test")
@@ -49,8 +46,10 @@ func TestPruneSessionsDeletesOnlyExpiredSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var logs bytes.Buffer
-	PruneSessions(ctx, dbgen.New(pool), slog.New(slog.NewTextHandler(&logs, nil)))
+	deleted, err := dbgen.New(pool).DeleteExpiredSessions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	sessionExists := func(hash string) bool {
 		var exists bool
@@ -65,7 +64,7 @@ func TestPruneSessionsDeletesOnlyExpiredSessions(t *testing.T) {
 	if !sessionExists(valid) {
 		t.Fatal("valid session was deleted")
 	}
-	if !strings.Contains(logs.String(), "deleted expired sessions") {
-		t.Fatalf("missing deletion log: %s", logs.String())
+	if deleted < 1 {
+		t.Fatalf("deleted = %d, want at least 1", deleted)
 	}
 }

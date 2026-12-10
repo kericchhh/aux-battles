@@ -1,12 +1,10 @@
 package server
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/mail"
 	"regexp"
@@ -68,8 +66,7 @@ func (s *server) registerUser(w http.ResponseWriter, r *http.Request) {
 	}
 	passwordHash, err := argon2id.CreateHash(input.Password, argon2id.DefaultParams)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("hash password", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not register user")
+		s.writeServerError(w, r, "could not register user", "hash password", "error", err)
 		return
 	}
 	user, err := s.queries.CreateUser(r.Context(), dbgen.CreateUserParams{
@@ -83,8 +80,7 @@ func (s *server) registerUser(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusConflict, "username or email unavailable")
 			return
 		}
-		s.loggerFor(r.Context()).Error("create user", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not register user")
+		s.writeServerError(w, r, "could not register user", "create user", "error", err)
 		return
 	}
 	s.writeJSON(w, r, http.StatusCreated, registerResponse{
@@ -105,64 +101,74 @@ func (s *server) loginUser(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &input) {
 		return
 	}
+	user, ok := s.verifyLogin(w, r, input)
+	if !ok || !s.startSession(w, r, user.ID) {
+		return
+	}
+	s.writeJSON(w, r, http.StatusOK, registerResponse{
+		ID:       user.ID.String(),
+		Username: user.Username,
+		Email:    user.Email,
+	})
+}
+
+func (s *server) verifyLogin(w http.ResponseWriter, r *http.Request, input loginRequest) (dbgen.GetUserByIdentifierRow, bool) {
 	identifier := strings.ToLower(strings.TrimSpace(input.Identifier))
 	if identifier == "" || len(identifier) > 255 || input.Password == "" || len(input.Password) > 1024 {
 		writeJSONError(w, http.StatusBadRequest, "identifier and password are required")
-		return
+		return dbgen.GetUserByIdentifierRow{}, false
 	}
 	user, err := s.queries.GetUserByIdentifier(r.Context(), identifier)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeJSONError(w, http.StatusUnauthorized, "invalid credentials")
-		return
+		return user, false
 	}
 	if err != nil {
-		s.loggerFor(r.Context()).Error("find user for login", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not log in")
-		return
+		s.writeServerError(w, r, "could not log in", "find user for login", "error", err)
+		return user, false
 	}
 	match, err := argon2id.ComparePasswordAndHash(input.Password, user.PasswordHash)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("verify password", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not log in")
-		return
+		s.writeServerError(w, r, "could not log in", "verify password", "error", err)
+		return user, false
 	}
 	if !match {
 		writeJSONError(w, http.StatusUnauthorized, "invalid credentials")
-		return
 	}
+	return user, match
+}
+
+func (s *server) startSession(w http.ResponseWriter, r *http.Request, userID pgtype.UUID) bool {
 	token, tokenHash, err := newSessionToken()
 	if err != nil {
-		s.loggerFor(r.Context()).Error("generate session token", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not login")
-		return
+		s.writeServerError(w, r, "could not login", "generate session token", "error", err)
+		return false
 	}
 	const sessionDuration = 7 * 24 * time.Hour
 	expiresAt := time.Now().Add(sessionDuration)
 	err = s.queries.CreateSession(r.Context(), dbgen.CreateSessionParams{
 		TokenHash: tokenHash,
-		UserID:    user.ID,
+		UserID:    userID,
 		ExpiresAt: pgtype.Timestamptz{Time: expiresAt, Valid: true},
 	})
 	if err != nil {
-		s.loggerFor(r.Context()).Error("create session", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not log in")
-		return
+		s.writeServerError(w, r, "could not log in", "create session", "error", err)
+		return false
 	}
+	s.setSessionCookie(w, token, expiresAt, int(sessionDuration.Seconds()))
+	return true
+}
+
+func (s *server) setSessionCookie(w http.ResponseWriter, value string, expires time.Time, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     s.sessionCookieName(),
-		Value:    token,
+		Value:    value,
 		Path:     "/",
-		Expires:  expiresAt,
-		MaxAge:   int(sessionDuration.Seconds()),
+		Expires:  expires,
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   s.secureCookies,
 		SameSite: http.SameSiteLaxMode,
-	})
-
-	s.writeJSON(w, r, http.StatusOK, registerResponse{
-		ID:       user.ID.String(),
-		Username: user.Username,
-		Email:    user.Email,
 	})
 }
 
@@ -171,20 +177,11 @@ func (s *server) logoutUser(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(s.sessionCookieName()); err == nil {
 		sum := sha256.Sum256([]byte(cookie.Value))
 		if err := s.queries.DeleteSession(r.Context(), hex.EncodeToString(sum[:])); err != nil {
-			s.loggerFor(r.Context()).Error("delete session", "error", err)
-			writeJSONError(w, http.StatusInternalServerError, "could not log out")
+			s.writeServerError(w, r, "could not log out", "delete session", "error", err)
 			return
 		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     s.sessionCookieName(),
-		Path:     "/",
-		Expires:  time.Unix(0, 0),
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   s.secureCookies,
-		SameSite: http.SameSiteLaxMode,
-	})
+	s.setSessionCookie(w, "", time.Unix(0, 0), -1)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -224,8 +221,7 @@ func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.loggerFor(r.Context()).Error("get current user", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not get user")
+		s.writeServerError(w, r, "could not get user", "get current user", "error", err)
 		return
 	}
 	s.writeJSON(w, r, http.StatusOK, currentUserResponse{
@@ -251,15 +247,4 @@ func newSessionToken() (token, tokenHash string, err error) {
 	token = hex.EncodeToString(random[:])
 	sum := sha256.Sum256([]byte(token))
 	return token, hex.EncodeToString(sum[:]), nil
-}
-
-func PruneSessions(ctx context.Context, queries *dbgen.Queries, logger *slog.Logger) {
-	deleted, err := queries.DeleteExpiredSessions(ctx)
-	switch {
-	case ctx.Err() != nil:
-	case err != nil:
-		logger.Error("delete expired sessions", "error", err)
-	case deleted > 0:
-		logger.Info("deleted expired sessions", "count", deleted)
-	}
 }
