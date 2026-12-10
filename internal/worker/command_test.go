@@ -32,9 +32,9 @@ func TestCommandHelperProcess(t *testing.T) {
 	args := os.Args[index+1:]
 	switch mode {
 	case "noisy":
-		fmt.Fprint(os.Stdout, "HEAD-MARKER")
-		os.Stdout.Write(bytes.Repeat([]byte("x"), 1<<20))
-		fmt.Fprint(os.Stdout, "TAIL-MARKER")
+		_, _ = fmt.Fprint(os.Stdout, "HEAD-MARKER")
+		_, _ = os.Stdout.Write(bytes.Repeat([]byte("x"), 1<<20))
+		_, _ = fmt.Fprint(os.Stdout, "TAIL-MARKER")
 		os.Exit(7)
 	case "block":
 		if err := os.WriteFile(args[0], []byte("ready"), 0600); err != nil {
@@ -51,13 +51,13 @@ func TestCommandHelperProcess(t *testing.T) {
 			os.Exit(5)
 		}
 		if err := os.WriteFile(args[0], []byte(strconv.Itoa(child.Process.Pid)), 0600); err != nil {
-			child.Process.Kill()
+			_ = child.Process.Kill()
 			os.Exit(6)
 		}
 		if mode == "leave-child" {
 			os.Exit(0)
 		}
-		child.Wait()
+		_ = child.Wait()
 	case "success":
 		os.Exit(0)
 	default:

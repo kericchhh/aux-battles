@@ -16,7 +16,7 @@ func TestEndingsMigrationBackfillsAndRejectsUnsafeRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(context.Background())
+	defer func() { _ = tx.Rollback(context.Background()) }()
 	var suffix string
 	if err := tx.QueryRow(ctx, `SELECT replace(gen_random_uuid()::text,'-','')`).Scan(&suffix); err != nil {
 		t.Fatal(err)

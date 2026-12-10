@@ -8,6 +8,7 @@ The repository is the memory every agent and person shares. Read the pieces a ta
 - How things look and move: [DESIGN.md](DESIGN.md).
 - Why things are the way they are: [docs/decisions.md](docs/decisions.md). Add an entry when a choice would otherwise be re-argued.
 - Work in progress and handoff notes: [docs/work/](docs/work/). Update the file when its state changes.
+- Backlog and bugs: the [Aux Battles](https://linear.app/kericchhh/project/aux-battles-0e64e9ce1f04) project in Linear (team `KER`, via the `linear` MCP server). Put the issue key, such as `KER-12`, in branch names and commits. Create an issue instead of writing a to-do list in docs.
 - Tooling gotchas: [docs/agent-notes.md](docs/agent-notes.md).
 
 When a correction repeats, move it to the strongest layer that can catch it: the architecture, then a type, test or lint rule, then a line in this file. Propose that change instead of relying on a reminder.
@@ -33,6 +34,7 @@ When a correction repeats, move it to the strongest layer that can catch it: the
 - For API response changes, regenerate `web/src/api/types.gen.ts` with `go test ./internal/server -run TestAPITypesAreCurrent -update`; treat it as an output.
 - When changing song processing, trace effects across the API, worker, database, and media storage. Update tests that cover changed behavior.
 - Format changed Go code with `gofmt`.
+- Backend validation: `scripts/check-go` from the repository root, the same gate CI runs. It needs `TEST_DATABASE_URL` and `TEST_WORKER_DATABASE_URL` pointing at disposable, migrated databases (see [docs/development.md](docs/development.md)). Fix a failure at its cause; change `.golangci.yml` thresholds or exclusions only with approval. The function allowance at the end of `.golangci.yml` may only shrink (KER-3).
 
 ## Communication
 

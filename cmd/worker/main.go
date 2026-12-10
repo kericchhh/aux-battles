@@ -27,8 +27,9 @@ func main() {
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, logger); err != nil {
+	err = run(ctx, logger)
+	stop()
+	if err != nil {
 		logger.Error("song worker stopped", "error", err)
 		os.Exit(1)
 	}

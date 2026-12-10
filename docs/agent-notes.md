@@ -17,12 +17,13 @@ you; delete it when the tool stops doing it.
 
 ## Checks and hooks
 
-- Run golangci-lint with
-  `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...`.
+- Run golangci-lint with `go tool -modfile=tools/go.mod golangci-lint run ./...`.
   Releases older than v2.16 can't read Go 1.27 export data and fail with
-  `export data version 5 is greater than maximum supported version 2`. It
-  reports only lines changed since `origin/main`; add `--new-from-merge-base=`
-  to see the whole debt.
+  `export data version 5 is greater than maximum supported version 2`.
+- Go source can't hold comments (`internal/conventions`), so `//nolint`
+  isn't available. Exclusions go in `.golangci.yml` with a path and text.
+- `deadcode` without `-test` reports `internal/tsgen` as unreachable because
+  only a test drives it.
 - Install the commit hook once per clone with
   `ln -sf ../../scripts/git-hooks/commit-msg .git/hooks/commit-msg`. The
   graphify hooks live in the same folder, so `core.hooksPath` is not used.

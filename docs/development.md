@@ -5,17 +5,17 @@ from `.env.example`.
 
 ## Run Go on your host
 
-You need the Go version in `go.mod`, Docker, FFmpeg, Python 3.11,
-[goose](https://github.com/pressly/goose) and, for the tests, the PostgreSQL
-client tools. Start the database, migrate it and
-run the API:
+You need the Go version in `go.mod`, Docker, FFmpeg, Python 3.11 and, for the
+tests, the PostgreSQL client tools. Go tools such as
+[goose](https://github.com/pressly/goose) are pinned in `tools/go.mod` and run
+with `go tool -modfile=tools/go.mod <tool>`. Start the database, migrate it
+and run the API:
 
 ```sh
-go install github.com/pressly/goose/v3/cmd/goose@v3.30.1
 [ -f .env ] || cp .env.example .env
 docker compose up -d --wait db
 export DATABASE_URL='postgres://aux:aux_dev@127.0.0.1:5433/aux_battles?sslmode=disable'
-"$(go env GOPATH)/bin/goose" -dir db/migrations postgres "$DATABASE_URL" up
+go tool -modfile=tools/go.mod goose -dir db/migrations postgres "$DATABASE_URL" up
 go run ./cmd/api
 ```
 
@@ -69,10 +69,16 @@ PGPASSWORD=aux_dev createdb -h 127.0.0.1 -p 5433 -U aux aux_battles_server_test
 PGPASSWORD=aux_dev createdb -h 127.0.0.1 -p 5433 -U aux aux_battles_worker_test
 export TEST_DATABASE_URL='postgres://aux:aux_dev@127.0.0.1:5433/aux_battles_server_test?sslmode=disable'
 export TEST_WORKER_DATABASE_URL='postgres://aux:aux_dev@127.0.0.1:5433/aux_battles_worker_test?sslmode=disable'
-"$(go env GOPATH)/bin/goose" -dir db/migrations postgres "$TEST_DATABASE_URL" up
-"$(go env GOPATH)/bin/goose" -dir db/migrations postgres "$TEST_WORKER_DATABASE_URL" up
+go tool -modfile=tools/go.mod goose -dir db/migrations postgres "$TEST_DATABASE_URL" up
+go tool -modfile=tools/go.mod goose -dir db/migrations postgres "$TEST_WORKER_DATABASE_URL" up
 go test ./...
 ```
+
+Before pushing Go changes, run `scripts/check-go` with both variables set. It
+is the gate CI runs: formatting, tidy modules, generated SQL, build, vet,
+golangci-lint on the whole repository, dead code, known vulnerabilities, the
+race-detector tests and a short fuzz run. It fails when either variable is
+unset, so integration tests can't be skipped quietly.
 
 Read the [migration notes](migrations.md) before applying or rolling back a
 migration on a database with data.

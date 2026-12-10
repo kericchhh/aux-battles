@@ -110,7 +110,7 @@ func TestReceiveSongUploadSavesValidMP3(t *testing.T) {
 	if err != nil || status != 0 {
 		t.Fatalf("valid MP3 = status %d, error %v", status, err)
 	}
-	defer os.Remove(upload.Path)
+	defer func() { _ = os.Remove(upload.Path) }()
 	if upload.DurationSeconds < 12 || upload.ClipStartSeconds != 1 || upload.Title != "Test song" {
 		t.Fatalf("unexpected upload metadata: %+v", upload)
 	}
@@ -180,7 +180,7 @@ func TestReceiveSongUploadParsesPartsInAnyOrder(t *testing.T) {
 	if err != nil || status != 0 {
 		t.Fatalf("file before fields = status %d, error %v", status, err)
 	}
-	defer os.Remove(upload.Path)
+	defer func() { _ = os.Remove(upload.Path) }()
 	if upload.Title != "Test song" {
 		t.Fatalf("title=%q", upload.Title)
 	}
@@ -306,7 +306,7 @@ func TestReceiveSongUploadLimitsPartCount(t *testing.T) {
 				t.Fatalf("status %d, error %v; want %d", status, err, tc.status)
 			}
 			if upload.Path != "" {
-				os.Remove(upload.Path)
+				_ = os.Remove(upload.Path)
 			}
 		})
 	}
@@ -348,5 +348,5 @@ func TestReceiveSongUploadSkipsNamelessParts(t *testing.T) {
 	if err != nil || status != 0 {
 		t.Fatalf("nameless parts = status %d, error %v", status, err)
 	}
-	os.Remove(upload.Path)
+	_ = os.Remove(upload.Path)
 }

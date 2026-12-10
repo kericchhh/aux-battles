@@ -192,7 +192,7 @@ func TestPanickingHandlerLogsRequestIDWithoutPanicValue(t *testing.T) {
 	server.Start()
 	response, err := server.Client().Get(server.URL + "/healthz")
 	if err == nil {
-		response.Body.Close()
+		_ = response.Body.Close()
 	}
 	server.Close()
 	if err == nil {

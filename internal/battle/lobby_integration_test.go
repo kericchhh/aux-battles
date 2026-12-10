@@ -85,12 +85,13 @@ func TestLobbyConcurrentJoinAndParticipantView(t *testing.T) {
 	successes, conflicts := 0, 0
 	for range 2 {
 		r := <-results
-		if r.err == nil {
+		switch {
+		case r.err == nil:
 			successes++
 			winner = r.user
-		} else if errors.Is(r.err, ErrUnavailable) {
+		case errors.Is(r.err, ErrUnavailable):
 			conflicts++
-		} else {
+		default:
 			t.Fatal(r.err)
 		}
 	}

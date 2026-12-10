@@ -22,33 +22,10 @@ Slice 6: an impeccable pass (critique, audit, fixes), then an unslop pass in
 polish mode with DESIGN.md as the direction, a branch-wide simplification
 review and one pull request. Slices are approved one at a time.
 
-## Known issues for later slices
+## Known issues and follow-ups
 
-- Go size and complexity debt: golangci-lint reports only on lines changed
-  since `origin/main`, which for these limits means the `func` line, so it
-  won't force these down. Split them by hand when working nearby:
-  `SubmitLineup`, `SubmitGuess`, `recordAttempt`, `Join`, `timeoutEnding`,
-  `cleanupAttempts`, `cleanupIncoming`, `loginUser`, `battleEvents`,
-  `logRequests`, `getSongAudio`, `songListParams`, `probeMP3Duration`,
-  `mediaSnapshot`, `Runner.Run`, `MonitorQueue`, the two `run` commands, and
-  three unchecked `Close` calls (`media/store.go`, `server/rounds.go`,
-  `server/song_audio.go`), and staticcheck `QF1001` in `battle/lobby.go`.
-- The guess bar's Skip key needs a Go skip action (moves to the next stem,
-  scores 0) in a later backend slice.
-- Debt: `src/features/auth/desk-scene/**` is exempt from the size, complexity and
-  parameter lint limits in `web/.oxlintrc.json`. Split `runtime.ts` (`assemble`,
-  `sync`), `build.ts`, `textures.ts`, `motion.ts`, `materials.ts`, `input.ts` and
-  `lighting.ts`, then remove the override.
-
-## Open, optional follow-ups
-
-- The enum lists in `internal/server/api_types_test.go` are written by hand.
-- The e2e database guard only checks that `E2E_DATABASE_URL` is set.
-- A failed admin-menu chunk shows the error page.
-- The current-page underline disappears in forced-colors mode.
-- DESIGN.md doesn't list `.confirm-title`.
-- No tests cover the app shell.
-- A real master volume fader (a Web Audio gain node, remembered per device); the desk fader is drawn only.
+Tracked in the [Aux Battles](https://linear.app/kericchhh/project/aux-battles-0e64e9ce1f04)
+project in Linear.
 
 ## Constraints that shaped the work
 

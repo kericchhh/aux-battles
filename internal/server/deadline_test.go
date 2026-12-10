@@ -47,12 +47,12 @@ func TestExtendDeadlinesAllowsSlowBodies(t *testing.T) {
 						return
 					}
 				}
-				writer.Close()
+				_ = writer.Close()
 			}()
 			resp, err := srv.Client().Post(srv.URL, "application/octet-stream", body)
 			got := err == nil && resp.StatusCode == http.StatusNoContent
 			if err == nil {
-				resp.Body.Close()
+				_ = resp.Body.Close()
 			}
 			if got != tc.want {
 				t.Fatalf("slow body succeeded=%t, want %t (err=%v)", got, tc.want, err)
@@ -82,7 +82,7 @@ func TestServeAudioOutlastsWriteTimeout(t *testing.T) {
 					t.Error(err)
 					return
 				}
-				defer file.Close()
+				defer func() { _ = file.Close() }()
 				info, err := file.Stat()
 				if err != nil {
 					t.Error(err)
@@ -103,7 +103,7 @@ func TestServeAudioOutlastsWriteTimeout(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			time.Sleep(300 * time.Millisecond)
 			read, err := io.Copy(io.Discard, resp.Body)
 			if got := read == size; got != tc.extend {

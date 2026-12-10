@@ -3,11 +3,18 @@ version: "2"
 linters:
   default: standard
   enable:
+    - bodyclose
     - depguard
+    - dupl
+    - errorlint
     - funlen
     - gocognit
+    - gocritic
     - gocyclo
+    - gosec
     - nestif
+    - noctx
+    - unparam
   settings:
     funlen:
       lines: 60
@@ -16,6 +23,10 @@ linters:
       min-complexity: 15
     gocyclo:
       min-complexity: 10
+    gosec:
+      excludes:
+        - G204
+        - G702
     depguard:
       rules:
         leaf-packages:
@@ -62,8 +73,145 @@ linters:
       - path: _test\.go
         linters:
           - funlen
+          - gocognit
+          - gocyclo
+          - gosec
+          - noctx
+      - path: internal/server/auth\.go
+        linters:
+          - gosec
+        text: G124
+      - path: internal/server/songs\.go
+        linters:
+          - gosec
+        text: G109
+      - path: cmd/api/main\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "'run'|`run`"
+      - path: cmd/worker/main\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "'run'|`run`"
+      - path: internal/battle/lineup\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "SubmitLineup"
+      - path: internal/battle/lobby\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "Join"
+      - path: internal/battle/rounds\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "SubmitGuess"
+      - path: internal/battle/rounds\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "recordAttempt"
+      - path: internal/battle/rounds\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "result.RoundFinished"
+      - path: internal/battle/endings\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "timeoutEnding"
+      - path: internal/media/cleanup\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "cleanupIncoming"
+      - path: internal/media/cleanup\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "cleanupAttempts"
+      - path: internal/server/battle_events\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "battleEvents"
+      - path: internal/server/logging\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "logRequests"
+      - path: internal/server/auth\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "loginUser"
+      - path: internal/server/song_audio\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "getSongAudio"
+      - path: internal/server/song_upload\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "probeMP3Duration"
+      - path: internal/server/songs\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "songListParams"
+      - path: internal/worker/worker\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "Run`"
+      - path: internal/worker/job_transitions\.go
+        linters:
+          - funlen
+          - gocognit
+          - gocyclo
+          - nestif
+        text: "mediaSnapshot"
 
 issues:
-  new-from-merge-base: origin/main
   max-issues-per-linter: 0
   max-same-issues: 0

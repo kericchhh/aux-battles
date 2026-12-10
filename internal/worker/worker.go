@@ -161,11 +161,9 @@ func (r *Runner) MonitorQueue(ctx context.Context) error {
 				r.logger.Error("worker queue sample failed", "error", err)
 				hadFailure = true
 			}
-		} else {
-			if hadFailure {
-				r.logger.Info("worker queue sampling recovered")
-				hadFailure = false
-			}
+		} else if hadFailure {
+			r.logger.Info("worker queue sampling recovered")
+			hadFailure = false
 		}
 		select {
 		case <-ctx.Done():
