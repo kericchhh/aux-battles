@@ -6,9 +6,9 @@ Linear: https://linear.app/kericchhh/issue/KER-29/redesign-the-web-client-as-a-b
 
 North Star: "A club booth in the dark: raw concrete structure, hairline grid,
 and one amber beam on whatever is live." References:
-[structure](../design-refs/structure-architecture-board.png),
-[light](../design-refs/light-dj-booth.png), and the
-[before screenshot](KER-29-shots/user-before-home.png).
+[structure](../design-refs/structure-architecture-board.png) and
+[light](../design-refs/light-dj-booth.png). The screenshots were local proof
+and are not committed.
 
 - Keep: amber accent (cyan opponent, green correct, red wrong or error),
   Archivo width as volume, Chivo Mono, rolling counters, the four channels as
