@@ -1,7 +1,7 @@
-# Migration notes
+# Database
 
 Migrations live in `db/migrations` and are applied with goose, as shown in the
-[development guide](development.md). These notes cover migrations that need
+[development guide](../operations/00_development.md). These notes cover migrations that need
 care on a database that already has data.
 
 ## 00003_battle_round_limit

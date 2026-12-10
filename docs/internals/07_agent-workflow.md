@@ -51,8 +51,8 @@ that can be proven on its own. Work any seam whose blockers are accepted.
    seam. A message names the seam and points at the work file.
 3. When the tester hands back, records `sha256sum` of the seam's test files.
    Accepts the seam when the gate exits 0 and the hashes still match.
-4. Before review, moves lasting choices to `docs/decisions.md`, gotchas to
-   `docs/agent-notes.md` and follow-ups to Linear.
+4. Before review, writes lasting choices into the area doc they belong to,
+   gotchas into `docs/agent-notes.md` and follow-ups into Linear.
 
 **Tester**
 1. Writes the tests for one seam and nothing else.
@@ -84,7 +84,9 @@ the authors' reasoning stays out of the verdict.
    | Architect | Does it reuse what the graph shows? Is anything duplicated? Are package boundaries and one-job functions kept? |
    | Minimalist | What can be deleted without losing the intent? Which abstraction has one caller? Which test repeats another? |
 
-4. A missing or empty review is reported as missing.
+4. A diff touching `web/` also gets the reviewer checks in the
+   [frontend](05_frontend.md) doc.
+5. A missing or empty review is reported as missing.
 
 The lead then accepts or rejects each finding with a reason, and shows both to
 the user.
@@ -100,6 +102,44 @@ the user.
 
 ## When the branch merges
 
-The lead deletes the work file once everything still true in it lives in
-`docs/decisions.md`, `docs/agent-notes.md` or Linear. Git history keeps the
-rest.
+The lead deletes the work file once everything still true in it lives in an
+area doc, `docs/agent-notes.md` or Linear. The merged pull request is the
+record of the rest.
+
+## Linear
+
+The backlog lives in the [Aux Battles](https://linear.app/kericchhh/project/aux-battles-0e64e9ce1f04)
+project, team `KER`, reached through the `linear` MCP server. Linear is where
+the user reads progress; the work file is where agents read detail.
+
+- Search with `list_issues` before creating an issue.
+- Write a new issue as a spec, following Matt Pocock's `to-spec` skill, and
+  split a spec into seam sub-issues following `to-tickets`. Both run only
+  when the user types them, so read their `SKILL.md` in the
+  `mattpocock-skills` plugin and follow its template. This section is the
+  issue tracker those skills ask for; Linear has no triage labels here.
+- Name branches and commits after the key: `feat/ker-12-short-name`,
+  `fix(api): ... (KER-12)`.
+- A feature issue links its work file. Its seams are sub-issues, with native
+  blocking relations between them.
+- A feature issue moves from Backlog to In Progress when work starts, and to
+  Done after the user validates it. A seam sub-issue moves to Done when the
+  lead accepts it.
+- Comment on the feature issue at milestones only: brief approved, review
+  verdict, ready for validation.
+- File every follow-up as an issue instead of a to-do list in the docs.
+
+## Why it works this way
+
+- **The repo and Linear are the only shared memory.** Briefs kept in a
+  scratchpad were lost after the frontend rework, and relaying every message
+  through the lead hid each agent's notes from the others. Knowledge that
+  changes how work is done goes in this repo, not in one tool's private notes.
+- **The reviewer is kept from the authors' reasoning**, because a grader that
+  reads the author's case tends to agree with it. A Claude reviewer is
+  required: on the KER-24 review, three Gemini reviewers found nothing of
+  substance that one Claude reviewer missed.
+- **graphify is the one code graph.** It builds `graphify-out/` locally from
+  code only, offline, so no source leaves the machine, and git hooks keep it
+  current. It is preferred over the codebase-memory MCP server so agents get
+  one answer, not two; disable that server per machine with `/mcp`.

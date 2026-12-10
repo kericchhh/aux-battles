@@ -64,19 +64,12 @@ AUX_VERSION=0.3.0 docker compose pull migrate api web worker
 AUX_VERSION=0.3.0 docker compose up -d --no-build
 ```
 
-To run it on Kubernetes, see the [Kubernetes guide](docs/kubernetes.md).
+To run it on Kubernetes, see the [Kubernetes guide](docs/operations/01_kubernetes.md).
 
 ## Documentation
 
-| Guide | Covers |
-| --- | --- |
-| [Kubernetes](docs/kubernetes.md) | Cluster setup, Argo CD, monitoring, alerts and maintenance |
-| [Development](docs/development.md) | Running the API, worker and client on your host, and tests |
-| [API](docs/api.md) | Routes, game rules and examples |
-| [Song processing](docs/worker.md) | Jobs, retries and media handling |
-| [Migrations](docs/migrations.md) | Notes for applying and rolling back schema changes |
-| [Observability](docs/observability.md) | Prometheus, Grafana, Loki and Telegram alerts on Compose |
-| [Runbooks](docs/runbooks) | Deploys, backups and what to do when an alert fires |
+The [docs index](docs/README.md) lists every guide: development, Kubernetes,
+observability, runbooks, and how each part of the app works.
 
 ## License
 

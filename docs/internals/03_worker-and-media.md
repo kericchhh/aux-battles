@@ -1,12 +1,12 @@
 # Song processing
 
 The worker turns uploaded songs into the clip and stems used in battles. To run
-it, see the [development guide](development.md).
+it, see the [development guide](../operations/00_development.md).
 
 ## Jobs and media
 
 The API and worker share the media directory set by `MEDIA_ROOT` (see the
-[development guide](development.md)). Uploads create queued jobs. The worker
+[development guide](../operations/00_development.md)). Uploads create queued jobs. The worker
 extracts the selected 12-second clip, creates four stems, and changes the song
 status to `READY` after all files are present. A failed job makes up to three
 attempts; expired leases let another worker resume after a crash. After the

@@ -2,7 +2,7 @@
 
 This is the single-host deploy: a Compose stack, project `aux-prod`, in a
 separate clone at `~/aux-deploy`. The Kubernetes deploy is in the
-[Kubernetes guide](../kubernetes.md).
+[Kubernetes guide](../operations/01_kubernetes.md).
 
 Every 5 minutes, a systemd user timer runs
 [`scripts/deploy.sh`](../../scripts/deploy.sh). GitHub never connects to the

@@ -80,5 +80,5 @@ golangci-lint on the whole repository, dead code, known vulnerabilities, the
 race-detector tests and a short fuzz run. It fails when either variable is
 unset, so integration tests can't be skipped quietly.
 
-Read the [migration notes](migrations.md) before applying or rolling back a
+Read the [migration notes](../internals/04_database.md) before applying or rolling back a
 migration on a database with data.

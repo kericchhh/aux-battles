@@ -3,7 +3,7 @@
 The Compose `observability` profile adds Prometheus, Grafana, Loki, Alloy and
 `postgres-exporter`. On Kubernetes, kube-prometheus-stack does this instead
 and CloudNativePG exports the database metrics; see the
-[Kubernetes guide](kubernetes.md).
+[Kubernetes guide](01_kubernetes.md).
 
 ```sh
 docker compose --profile observability up --build -d
@@ -35,7 +35,7 @@ matching runbook.
    `docker compose --profile observability up -d grafana`.
 
 Test it with **Alerting > Contact points > Test** in Grafana. Routing lives in
-[`contact-points.yaml`](../observability/grafana/provisioning/alerting/contact-points.yaml)
+[`contact-points.yaml`](../../observability/grafana/provisioning/alerting/contact-points.yaml)
 and is read-only in the UI.
 
 ## Metrics and alerts
@@ -51,9 +51,9 @@ and is read-only in the UI.
 
 | Alert | Runbook |
 | --- | --- |
-| Worker Unavailable | [worker-unavailable](runbooks/worker-unavailable.md) |
-| Worker Loop Unhealthy, Song Queue Waiting Too Long | [song-queue-unhealthy](runbooks/song-queue-unhealthy.md) |
-| Database Unavailable | [database-unavailable](runbooks/database-unavailable.md) |
+| Worker Unavailable | [worker-unavailable](../runbooks/worker-unavailable.md) |
+| Worker Loop Unhealthy, Song Queue Waiting Too Long | [song-queue-unhealthy](../runbooks/song-queue-unhealthy.md) |
+| Database Unavailable | [database-unavailable](../runbooks/database-unavailable.md) |
 
 ## Logs
 
@@ -72,10 +72,10 @@ seven days. Set `LOG_LEVEL` to change verbosity; the default is `INFO`.
 
 | File | Used by |
 | --- | --- |
-| [`prometheus.yml`](../observability/prometheus.yml) | Prometheus |
-| [`loki.yml`](../observability/loki.yml) | Loki |
-| [`alloy.alloy`](../observability/alloy.alloy) | Alloy |
-| [`grafana/`](../observability/grafana) | Data sources, dashboard and alerts |
+| [`prometheus.yml`](../../observability/prometheus.yml) | Prometheus |
+| [`loki.yml`](../../observability/loki.yml) | Loki |
+| [`alloy.alloy`](../../observability/alloy.alloy) | Alloy |
+| [`grafana/`](../../observability/grafana) | Data sources, dashboard and alerts |
 
 The dashboard JSON is the source of truth, and Kubernetes reuses it. After
 editing the dashboard in Grafana, export it as a V2 Resource JSON file over
