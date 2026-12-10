@@ -216,15 +216,16 @@ func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
 	successes, conflicts := 0, 0
 	for range 2 {
 		r := <-results
-		if r.err == nil {
+		switch {
+		case r.err == nil:
 			successes++
 			winner = r.song
 			if r.value.Status != "WAITING_ON_OPPONENT" {
 				t.Fatalf("status=%s", r.value.Status)
 			}
-		} else if errors.Is(r.err, ErrLineupConflict) {
+		case errors.Is(r.err, ErrLineupConflict):
 			conflicts++
-		} else {
+		default:
 			t.Fatal(r.err)
 		}
 	}

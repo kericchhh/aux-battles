@@ -100,7 +100,7 @@ func (j jobTransitions) fail(ctx context.Context, id pgtype.UUID, attempt int32,
 			SongID: id, AttemptCount: attempt, DelaySeconds: 15 * attempt,
 		})
 		if err != nil {
-			return AttemptUnrecorded, fmt.Errorf("retry song job after %v: %w", cause, err)
+			return AttemptUnrecorded, fmt.Errorf("retry song job after %w: %w", cause, err)
 		}
 		return RetryScheduled, nil
 	}
@@ -109,7 +109,7 @@ func (j jobTransitions) fail(ctx context.Context, id pgtype.UUID, attempt int32,
 		ProcessingError: fmt.Sprintf("Song processing failed after %d attempts.", maxAttempts),
 	})
 	if err != nil {
-		return AttemptUnrecorded, fmt.Errorf("fail song job after %v: %w", cause, err)
+		return AttemptUnrecorded, fmt.Errorf("fail song job after %w: %w", cause, err)
 	}
 	return PermanentlyFailed, nil
 }

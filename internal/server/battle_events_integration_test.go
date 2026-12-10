@@ -79,7 +79,7 @@ func TestBattleEventsStreamChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stream.Body.Close()
+	defer func() { _ = stream.Body.Close() }()
 	if stream.StatusCode != http.StatusOK || stream.Header.Get("Content-Type") != "text/event-stream" || stream.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("stream = %d %v", stream.StatusCode, stream.Header)
 	}
@@ -134,7 +134,7 @@ func streamStatus(t *testing.T, url string, cookie *http.Cookie) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	return response.StatusCode
 }
 

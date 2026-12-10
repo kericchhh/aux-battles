@@ -55,7 +55,7 @@ func (s *server) getSongAudio(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	s.serveAudio(w, r, part+".mp3", "private", file, info)
 }
 

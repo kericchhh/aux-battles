@@ -81,7 +81,7 @@ func (s Store) OpenAudio(path string) (*os.File, os.FileInfo, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("open song media directory: %w", err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	file, err := root.Open(relative)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open song audio: %w", err)

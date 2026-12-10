@@ -70,7 +70,7 @@ func newInviteCode() (string, error) {
 
 func (l *Lobby) Join(ctx context.Context, userID pgtype.UUID, code string) (pgtype.UUID, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	if len(code) != 6 || strings.IndexFunc(code, func(r rune) bool { return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') }) >= 0 {
+	if len(code) != 6 || strings.IndexFunc(code, func(r rune) bool { return (r < 'A' || r > 'Z') && (r < '0' || r > '9') }) >= 0 {
 		return pgtype.UUID{}, invalidInput("invite code must contain six letters or digits")
 	}
 	var id pgtype.UUID

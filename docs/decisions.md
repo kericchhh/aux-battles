@@ -5,6 +5,32 @@ Project decisions and the reasons behind them, newest first. Design decisions
 [DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
 re-argued or undone by the next person or agent.
 
+## 2026-12-10: One deterministic Go gate
+
+`scripts/check-go` is the backend gate, and CI runs the same script. Its
+result doesn't depend on git history or what happens to be installed. Two
+steps can still turn red without a code change, on purpose: `govulncheck`
+reads the live vulnerability database, and the fuzz run explores random
+inputs.
+
+- Go tools are pinned in a separate `tools/go.mod` and run with
+  `go tool -modfile=tools/go.mod`, so the app's `go.mod` doesn't carry the
+  linters' dependencies.
+- golangci-lint checks the whole repository. Linting only lines changed since
+  `origin/main` hid the existing debt and made the result depend on the merge
+  base.
+- The functions that were already too large or complex are listed by name at
+  the end of `.golangci.yml`. The list only shrinks (KER-3); any new function
+  must meet the limits.
+- Test files are exempt from the complexity limits, `gosec` and `noctx`.
+  Table and integration tests read better as one flow, and `httptest`
+  requests don't need a context.
+- `gosec` G204 and G702 are off because the worker and upload probe run FFmpeg
+  by design. G124 and G109 are excluded only in the two files where they are
+  false positives.
+- The gate fails when the test database variables are unset, so integration
+  tests can't pass by skipping.
+
 ## 2026-12-09: Conventions are checks, not reminders
 
 Rules that agents kept being reminded of now fail a check:

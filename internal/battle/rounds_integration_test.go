@@ -118,11 +118,12 @@ func TestConcurrentGuessesConsumeOneAttemptAndFinishDraw(t *testing.T) {
 	success, conflicts := 0, 0
 	for range 2 {
 		err := <-results
-		if err == nil {
+		switch {
+		case err == nil:
 			success++
-		} else if errors.Is(err, ErrStaleAttempt) {
+		case errors.Is(err, ErrStaleAttempt):
 			conflicts++
-		} else {
+		default:
 			t.Fatal(err)
 		}
 	}
@@ -200,7 +201,7 @@ func TestRoundAudioUsesOpponentStageAndRejectsUnavailableRounds(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, readErr := io.ReadAll(file)
-		file.Close()
+		_ = file.Close()
 		if readErr != nil || string(data) != name {
 			t.Fatalf("stage %d audio=%q error=%v", attempt+1, data, readErr)
 		}
@@ -273,7 +274,7 @@ func TestRoundAudioRejectsMissingAndUnsafeFiles(t *testing.T) {
 		}
 		file, _, err := l.OpenRoundAudio(ctx, users[0], roundID)
 		if file != nil {
-			file.Close()
+			_ = file.Close()
 			t.Fatal("opened unavailable audio")
 		}
 		if !errors.Is(err, ErrRoundAudioUnavailable) {
