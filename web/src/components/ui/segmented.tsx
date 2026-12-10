@@ -2,7 +2,6 @@ import { useId, type ReactNode } from 'react'
 
 import { FieldNotes } from '@/components/field-notes'
 import { describedBy } from '@/lib/described-by'
-import { Led } from '@/components/ui/led'
 
 type SegmentedProps<T> = {
   legend: string
@@ -21,7 +20,7 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
       <legend className="label mb-2">{legend}</legend>
       <div className="segmented">
         {options.map((option) => (
-          <label key={option.label} className="latch">
+          <label key={option.label} className="toggle">
             <input
               type="radio"
               name={name}
@@ -30,10 +29,7 @@ export function Segmented<T>({ legend, name, options, value, onChange, hint }: S
               onChange={() => onChange(option.value)}
               className="sr-only"
             />
-            <span className="latch-face">
-              <Led />
-              {option.label}
-            </span>
+            <span className="toggle-face">{option.label}</span>
           </label>
         ))}
       </div>

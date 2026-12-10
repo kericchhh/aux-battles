@@ -19,8 +19,6 @@ export function tiltHandlers(enabled: boolean) {
       node.dataset.tilting = ''
       node.style.setProperty('--ry', `${((x - 0.5) * 2 * MAX_TILT.y).toFixed(2)}deg`)
       node.style.setProperty('--rx', `${((0.5 - y) * 2 * MAX_TILT.x).toFixed(2)}deg`)
-      node.style.setProperty('--px', x.toFixed(3))
-      node.style.setProperty('--py', y.toFixed(3))
     },
     onPointerLeave(event: PointerEvent<HTMLElement>) {
       reset(event.currentTarget)

@@ -47,7 +47,7 @@ type ChosenFileProps = {
 function ChosenFile({ id, file, length, notes, onChange }: ChosenFileProps) {
   return (
     <div className="file-well-chosen">
-      <span id={`${id}-name`} className="tape file-well-name">
+      <span id={`${id}-name`} className="file-well-name">
         {file.name}
       </span>
       <span className="file-well-facts">

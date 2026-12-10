@@ -5,23 +5,20 @@
   }
   .row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'led main score'
-      'led main status';
+      'main score'
+      'main status';
     align-items: center;
     gap: 4px 14px;
     min-height: 64px;
     padding: 10px 14px;
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-seam);
     background: var(--color-groove);
-    box-shadow:
-      var(--inset-shadow-well),
-      0 1px 0 rgb(255 255 255 / 0.04);
-    transition: background-color 150ms var(--ease-out);
+    transition: border-color 100ms linear;
 
     &:hover {
-      background: var(--color-groove-hover);
+      border-color: var(--color-edge);
     }
     & > .score-line {
       grid-area: score;
@@ -31,15 +28,9 @@
   }
   @container (min-width: 520px) {
     .row {
-      grid-template-columns: auto minmax(0, 1fr) auto 84px;
-      grid-template-areas: 'led main score status';
+      grid-template-columns: minmax(0, 1fr) auto 84px;
+      grid-template-areas: 'main score status';
     }
-  }
-  .row-led {
-    display: grid;
-    grid-area: led;
-    place-items: center;
-    width: 14px;
   }
   .row-main {
     display: grid;

@@ -61,14 +61,14 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1px;
     overflow: hidden;
-    border-radius: var(--radius-sm);
-    background: var(--color-groove);
+    border: 1px solid var(--color-seam);
+    background: var(--color-seam);
 
     & div {
       display: grid;
       align-content: space-between;
-      gap: 10px;
-      padding: 14px 12px;
+      gap: 12px;
+      padding: 16px 12px;
       background: var(--color-raised);
     }
     & dd {
@@ -87,31 +87,13 @@
     &[data-tilting] {
       transition: transform 90ms linear;
     }
-    &::after {
-      content: '';
-      position: absolute;
-      top: -50%;
-      left: -50%;
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(closest-side, rgb(255 255 255 / 0.1), transparent);
-      opacity: 0;
-      translate: calc(var(--px, 0.5) * 100%) calc(var(--py, 0.5) * 100%);
-      transition: opacity 300ms var(--ease-out);
-      pointer-events: none;
-    }
-    &[data-tilting]::after {
-      opacity: 1;
-    }
     & p {
       font-size: 14px;
       text-wrap: pretty;
     }
     &[data-tone='amber'] {
+      border-color: var(--color-amber);
       background: var(--color-amber);
-      box-shadow:
-        0 3px 0 var(--color-amber-s1),
-        0 5px 0 var(--color-amber-s2);
       color: var(--color-on-amber);
 
       & .legend {
@@ -147,7 +129,6 @@
     position: absolute;
     width: 10px;
     height: 3px;
-    border-radius: 1px;
     background: currentColor;
   }
   .track-stations {
@@ -167,7 +148,6 @@
       left: -26px;
       width: 10px;
       height: 10px;
-      border-radius: var(--radius-full);
       background: currentColor;
     }
   }
@@ -217,9 +197,8 @@
     display: grid;
     gap: 8px;
     padding: 12px 16px;
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-seam);
     background: var(--color-groove);
-    box-shadow: var(--inset-shadow-well);
   }
   .typed {
     min-height: 28px;
@@ -276,7 +255,6 @@
       width: 4px;
       height: 4px;
       margin-top: 9px;
-      border-radius: 1px;
       background: var(--color-muted);
     }
   }

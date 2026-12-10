@@ -3,96 +3,72 @@ import { MathUtils } from 'three'
 import { STAGE_SIGNALS } from '@/components/desk/meter-signal'
 
 export const LOOK = {
-  room: [0.00906, 0.00961, 0.01069],
+  room: [0.00906, 0.00906, 0.00885],
   fog: { near: 18, far: 38 },
   exposure: 1.15,
-  environment: 0.4,
+  environment: 0.25,
   bloom: { strength: 0.3, radius: 0.35, threshold: 1.8 },
   ao: { radius: 0.18, thickness: 0.6, intensity: 0.75 },
   key: {
-    color: 0xffeedb,
-    intensity: 480,
+    color: 0xffdcae,
+    intensity: 260,
     angle: 0.46,
-    penumbra: 0.85,
-    at: [-3.6, 9.2, 4.8],
+    penumbra: 0.9,
+    at: [-1.2, 9.6, 3.6],
     aim: [0.3, 0.5, -0.2],
     radius: 3,
     bias: -0.0004,
     normalBias: 0.01,
   },
-  rim: { color: 0x5bc0ff, intensity: 1.8, at: [5.5, 4.2, -7.5] },
-  fill: { sky: 0xa4b4c8, ground: 0x0b0907, intensity: 0.04 },
-  studio: {
-    walls: 0x010102,
-    boxes: [
-      { size: [8, 4], at: [-4.5, 10, 6], color: 0xfff4e8, power: 4 },
-      { size: [3, 2], at: [8.5, 6, 3], color: 0xeaf1ff, power: 1.6 },
-      { size: [18, 0.8], at: [0, 6.5, -11], color: 0xd2e7ff, power: 2.2 },
-      { size: [2, 3], at: [-10.5, 3, -2.5], color: 0xffc777, power: 0.8 },
-    ],
-  },
-  spot: { color: 0xffb224, intensity: 70, angle: 0.2, penumbra: 0.95 },
-  haze: { color: 0xffb224, opacity: 0.06 },
+  fill: { sky: 0x9a968e, ground: 0x0b0a09, intensity: 0.05 },
+  studio: { walls: 0x010101 },
+  spot: { color: 0xffb224, intensity: 110, angle: 0.2, penumbra: 0.95 },
+  haze: { color: 0xffb224, opacity: 0.1 },
   dust: { color: 0xffd27a, gain: 1.1, size: 0.03, opacity: 0.3 },
-  glow: { color: 0xffb224, gain: 3 },
-  solo: { color: 0x3a2c12, roughness: 0.35 },
-  finish: { vignette: 0.5, grain: 0.018, dof: 0.0045, saturation: 1.18, contrast: 1.07 },
+  amber: 0xffb224,
+  finish: { vignette: 0.6, dof: 0.0045, saturation: 1, contrast: 1.08 },
   meter: {
     ok: { color: 0x45d97e, gain: 2.4 },
     hot: { color: 0xffb224, gain: 2.4 },
     clip: { color: 0xff5b4f, gain: 3.4 },
     off: 0.05,
   },
-  surface: { roughness: 0.62, metalness: 0.65 },
   inks: {
-    color: {
-      base: '#3d4045',
-      ink: '#e4e2da',
-      faint: 'rgb(228 226 218 / 0.5)',
-      hi: '#ef8a7f',
-      mid: '#79d29d',
-      lo: '#7fb6e6',
-      aux: '#e8c65c',
-    },
-    surface: {
-      base: '',
-      ink: 'rgb(255 140 0)',
-      faint: 'rgb(255 140 0 / 0.5)',
-      hi: 'rgb(255 140 0)',
-      mid: 'rgb(255 140 0)',
-      lo: 'rgb(255 140 0)',
-      aux: 'rgb(255 140 0)',
-    },
+    base: '#2a2a28',
+    ink: '#e4e2da',
+    faint: 'rgb(228 226 218 / 0.45)',
+    hi: '#bdbab2',
+    mid: '#bdbab2',
+    lo: '#bdbab2',
+    aux: '#ffb224',
   },
-  caps: {
-    neutral: 0x6f757d,
-    red: 0xb2433a,
-    green: 0x2f8a55,
-    blue: 0x2d6c9c,
-    yellow: 0xc79a22,
-    brown: 0x6e4527,
+  cap: 0x2e2e2c,
+  fader: 0x8d8b85,
+  concrete: {
+    base: '#5d5c58',
+    light: '#6c6b66',
+    seam: 'rgb(20 20 18 / 0.45)',
+    pore: 'rgb(15 15 14 / 0.35)',
   },
-  wood: { light: '#7a4a2a', dark: '#4a2914', grain: 'rgb(30 14 6 / 0.35)' },
-  tape: { paper: '#ede8df', ink: '#13161a', fibre: 'rgb(60 50 30 / 0.08)' },
+  tape: { paper: '#e4e1da', ink: '#131312', bracket: '#9a6608', fibre: 'rgb(40 40 36 / 0.06)' },
   dial: {
-    paper: ['#fff4d6', '#e5d2a2'],
-    ink: '#1b160d',
-    red: '#c8332a',
-    needle: 0x15110c,
-    light: 1.12,
+    paper: ['#232220', '#141413'],
+    ink: '#d9d6cf',
+    red: '#ff5b4f',
+    needle: 0xffb224,
+    light: 1,
   },
   cables: [
     { x: -2.6, color: 0xffb224 },
-    { x: -1.7, color: 0x5bc0ff },
-    { x: -0.8, color: 0xa7aeb8 },
-    { x: 0.3, color: 0xff5b4f },
-    { x: 1.5, color: 0x2a3038 },
-    { x: 2.5, color: 0x45d97e },
+    { x: -1.7, color: 0x3a3a37 },
+    { x: -0.8, color: 0x6b6a66 },
+    { x: 0.3, color: 0x232321 },
+    { x: 1.5, color: 0x55534e },
+    { x: 2.5, color: 0x1c1c1a },
   ],
 } as const
 
-export type Inks = { [K in keyof typeof LOOK.inks.color]: string }
-export type CapColor = keyof typeof LOOK.caps
+export type Inks = { [K in keyof typeof LOOK.inks]: string }
 
 export const FRAME = {
   wideHalf: 4.0,
@@ -164,23 +140,22 @@ export const LED_Y = 0.035
 export type KnobSpot = {
   dx: number
   z: number
-  cap: CapColor
   size: number
   label?: string
   ink?: keyof Inks
 }
 
 export const CHANNEL_KNOBS: readonly KnobSpot[] = [
-  { dx: 0, z: -1.68, cap: 'neutral', size: 0.72, label: 'GAIN', ink: 'ink' },
-  { dx: 0, z: -1.24, cap: 'red', size: 0.6, label: 'HF', ink: 'hi' },
-  { dx: -0.1, z: -1.03, cap: 'green', size: 0.55, label: 'HMF', ink: 'mid' },
-  { dx: 0.1, z: -1.03, cap: 'green', size: 0.42 },
-  { dx: -0.1, z: -0.82, cap: 'blue', size: 0.55, label: 'LMF', ink: 'lo' },
-  { dx: 0.1, z: -0.82, cap: 'blue', size: 0.42 },
-  { dx: 0, z: -0.61, cap: 'brown', size: 0.6, label: 'LF', ink: 'ink' },
-  { dx: -0.1, z: -0.42, cap: 'yellow', size: 0.5, label: 'AUX', ink: 'aux' },
-  { dx: 0.1, z: -0.42, cap: 'yellow', size: 0.5 },
-  { dx: 0, z: -0.24, cap: 'neutral', size: 0.55, label: 'PAN', ink: 'ink' },
+  { dx: 0, z: -1.68, size: 0.72, label: 'GAIN', ink: 'ink' },
+  { dx: 0, z: -1.24, size: 0.6, label: 'HF', ink: 'hi' },
+  { dx: -0.1, z: -1.03, size: 0.55, label: 'HMF', ink: 'mid' },
+  { dx: 0.1, z: -1.03, size: 0.42 },
+  { dx: -0.1, z: -0.82, size: 0.55, label: 'LMF', ink: 'lo' },
+  { dx: 0.1, z: -0.82, size: 0.42 },
+  { dx: 0, z: -0.61, size: 0.6, label: 'LF', ink: 'ink' },
+  { dx: -0.1, z: -0.42, size: 0.5, label: 'AUX', ink: 'aux' },
+  { dx: 0.1, z: -0.42, size: 0.5 },
+  { dx: 0, z: -0.24, size: 0.55, label: 'PAN', ink: 'ink' },
 ]
 export const CHANNEL_LINES = [-1.36, -0.52, -0.14] as const
 export const TINY_KEYS = [
@@ -189,13 +164,13 @@ export const TINY_KEYS = [
 ] as const
 
 export const MASTER_KNOBS: readonly KnobSpot[] = [
-  { dx: -0.75, z: -1.68, cap: 'yellow', size: 0.62, label: 'AUX 1' },
-  { dx: -0.25, z: -1.68, cap: 'yellow', size: 0.62, label: 'AUX 2' },
-  { dx: 0.25, z: -1.68, cap: 'yellow', size: 0.62, label: 'AUX 3' },
-  { dx: 0.75, z: -1.68, cap: 'yellow', size: 0.62, label: 'AUX 4' },
-  { dx: 0, z: -1.02, cap: 'neutral', size: 1.6, label: 'MONITOR' },
-  { dx: -0.72, z: -1.28, cap: 'neutral', size: 0.75, label: 'PHONES' },
-  { dx: 0.72, z: -1.28, cap: 'red', size: 0.75, label: 'TALK' },
+  { dx: -0.75, z: -1.68, size: 0.62, label: 'AUX 1' },
+  { dx: -0.25, z: -1.68, size: 0.62, label: 'AUX 2' },
+  { dx: 0.25, z: -1.68, size: 0.62, label: 'AUX 3' },
+  { dx: 0.75, z: -1.68, size: 0.62, label: 'AUX 4' },
+  { dx: 0, z: -1.02, size: 1.6, label: 'MONITOR' },
+  { dx: -0.72, z: -1.28, size: 0.75, label: 'PHONES' },
+  { dx: 0.72, z: -1.28, size: 0.75, label: 'TALK' },
 ]
 export const MASTER_KEYS = [
   { dx: -0.72, z: -0.84, label: 'SRC A' },

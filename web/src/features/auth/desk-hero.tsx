@@ -6,7 +6,7 @@ import { useDemoStage } from '@/hooks/use-demo-stage'
 import { usePause } from '@/hooks/use-pause'
 import { useDeskScene, type Mode } from './use-desk-scene'
 
-const LOADER_LEDS = 12
+const LOADER_STEPS = 12
 
 function flatMotion(mode: Mode, paused: boolean, reduced: boolean): MeterMotion {
   if (mode !== 'flat' || paused) return 'frozen'
@@ -17,12 +17,8 @@ function DeskLoader({ progress }: { progress: number }) {
   return (
     <div className="desk-loader">
       <span className="desk-loader-meter">
-        {Array.from({ length: LOADER_LEDS }, (_, led) => (
-          <i
-            key={`led-${led}`}
-            data-on={led < Math.round(progress * LOADER_LEDS) || undefined}
-            data-zone={led >= LOADER_LEDS - 3 ? 'hot' : undefined}
-          />
+        {Array.from({ length: LOADER_STEPS }, (_, step) => (
+          <i key={step} data-on={step < Math.round(progress * LOADER_STEPS) || undefined} />
         ))}
       </span>
       <span className="desk-loader-label legend">Loading the desk</span>

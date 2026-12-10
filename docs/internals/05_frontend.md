@@ -6,7 +6,7 @@ The web client is a Vite, React, TypeScript, Tailwind CSS v4 and shadcn/ui app i
 - The client calls the API through `/api`, which the Vite dev server proxies to `http://localhost:8080` (override with `API_URL`). Keep requests same-origin; the API uses `SameSite=Lax` session cookies and no CORS.
 - Server state lives in TanStack Query; do not add a global store without approval.
 - Styling:
-  - Read [DESIGN.md](../../DESIGN.md) before changing how anything in `web/` looks or moves: new or changed UI, CSS and tokens, motion, or the 3D desk. Ask before departing from it, and record each approved departure in its Decisions Log.
+  - Read [DESIGN.md](../../DESIGN.md) before changing how anything in `web/` looks or moves: new or changed UI, CSS and tokens, motion, or the 3D desk. Ask before departing from it, and rewrite the rule there once a departure is approved.
   - Design tokens live in `web/src/styles/theme.css`; use them, never raw hex values in components.
   - Keep `className` in JSX to short layout utilities (roughly five or fewer). Move a single element's look into a semantic class in `web/src/styles/`, with variants selected by `data-*` attributes; extract a React component for anything larger.
 - Accessibility:

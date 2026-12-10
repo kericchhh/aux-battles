@@ -9,7 +9,6 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   PlaneGeometry,
   type BufferGeometry,
   type Material,
@@ -34,7 +33,6 @@ import {
   stadium,
 } from './geometry'
 import {
-  type CapColor,
   CHANNEL_KNOBS,
   CHANNEL_WIDTH,
   CHANNELS,
@@ -131,7 +129,7 @@ function buildChassis({ add, m, deckFrame }: Kit) {
 }
 
 function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit>) {
-  const { add, m, deck, deckFrame } = kit
+  const { add, m, deckFrame } = kit
   const panelUv = planarUv(deckFrame, (local) => [
     (local.x + WIDTH / 2) / WIDTH,
     1 - ((local.z - PANEL_Z0) * (PANEL_TEX.width / WIDTH)) / PANEL_TEX.height,
@@ -143,7 +141,7 @@ function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit
     new ExtrudeGeometry(stadium(0.034, length), { depth: 0.004, bevelEnabled: false }).rotateX(
       -Math.PI / 2,
     )
-  const knobs: { at: Matrix4; cap: CapColor }[] = []
+  const knobs: Matrix4[] = []
   const random = seeded(41)
 
   const plate = (x: number, width: number) => {
@@ -160,12 +158,9 @@ function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit
       }
     }
   }
-  const knob = (x: number, z: number, cap: CapColor, size: number) => {
+  const knob = (x: number, z: number, size: number) => {
     const turn = -MathUtils.degToRad(-135 + random() * 270)
-    knobs.push({
-      at: place(deckFrame, [x, DECK_Y.plate, z], [0, turn, 0], [size, size, size]),
-      cap,
-    })
+    knobs.push(place(deckFrame, [x, DECK_Y.plate, z], [0, turn, 0], [size, size, size]))
     const spread = 0.34 * size
     add(m.decal, decal, place(deckFrame, [x, DECK_Y.decal, z], [0, 0, 0], [spread, 1, spread]))
   }
@@ -177,20 +172,6 @@ function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit
       place(deckFrame, [x, DECK_Y.decal, z], [0, 0, 0], [0.3 * scale, 1, 0.22 * scale]),
     )
     if (cap) add(m.key, key, place(deckFrame, [x, DECK_Y.key, z], [0, 0, 0], [scale, 1, scale]))
-  }
-  const soloKey = (x: number, scale: number) => {
-    const material = new MeshStandardMaterial({
-      ...LOOK.solo,
-      emissive: LOOK.glow.color,
-      emissiveIntensity: 0,
-    })
-    const solo = new Mesh(key, material)
-    solo.position.set(x, DECK_Y.key, KEYS_Z)
-    solo.scale.set(scale, 1, 1)
-    solo.castShadow = true
-    solo.receiveShadow = true
-    deck.add(solo)
-    return solo
   }
   const tape = (x: number, row: number, width: number, tilt: number) => {
     add(
@@ -210,16 +191,15 @@ function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit
   const channels = CHANNELS.map((channel, index) => {
     const { x } = channel
     plate(x, CHANNEL_WIDTH - 0.02)
-    for (const spot of CHANNEL_KNOBS) knob(x + spot.dx, spot.z, spot.cap, spot.size)
+    for (const spot of CHANNEL_KNOBS) knob(x + spot.dx, spot.z, spot.size)
     for (const tiny of TINY_KEYS) keyAt(x + tiny.dx, TINY_KEYS_Z, 0.62, true)
     keyAt(x + 0.1, KEYS_Z, 1, true)
-    keyAt(x - 0.1, KEYS_Z, 1, false)
-    tape(x, index, 0.4, (random() - 0.5) * 0.08)
+    keyAt(x - 0.1, KEYS_Z, 1, true)
+    tape(x, index, 0.4, 0)
     slotAt(x)
     return {
       ...channel,
       signal: GROUPS[channel.group] as Signal,
-      solo: soloKey(x - 0.1, 1),
       fader: spring(channel.rest),
       lit: 0,
       litTarget: 0,
@@ -232,16 +212,16 @@ function buildSurface(kit: Kit, scene: Scene, screws: ReturnType<typeof screwKit
   })
 
   plate(MASTER.x, MASTER.width - 0.02)
-  for (const spot of MASTER_KNOBS) knob(MASTER.x + spot.dx, spot.z, spot.cap, spot.size)
+  for (const spot of MASTER_KNOBS) knob(MASTER.x + spot.dx, spot.z, spot.size)
   for (const spot of MASTER_KEYS) keyAt(MASTER.x + spot.dx, spot.z, 1, true)
-  keyAt(MASTER.x, KEYS_Z, 1.9, false)
-  tape(MASTER.x, CHANNELS.length, 0.5, 0.02)
+  keyAt(MASTER.x, KEYS_Z, 1.9, true)
+  tape(MASTER.x, CHANNELS.length, 0.5, 0)
   slotAt(MASTER.x)
   for (const group of GROUP_FADERS) slotAt(MASTER.x + group.dx)
-  const master = { solo: soloKey(MASTER.x, 1.9), fader: spring(0.2), lit: 0, litTarget: 0 }
+  const master = { fader: spring(0.2), lit: 0, litTarget: 0 }
 
   const shape = makeKnob()
-  const items = knobs.map(({ at, cap }) => ({ matrix: at, color: LOOK.caps[cap] }))
+  const items = knobs.map((matrix) => ({ matrix }))
   scene.add(
     instanced(shape.body, m.knob, items),
     instanced(shape.cap, m.knobCap, items),
@@ -258,11 +238,10 @@ function buildFaders({ m, deck }: Kit) {
     m.faderLine,
     CHANNELS.length + GROUP_FADERS.length,
   )
-  const masterLine = new Mesh(
-    lines.geometry,
-    new MeshBasicMaterial({ color: new Color(LOOK.glow.color).multiplyScalar(LOOK.glow.gain) }),
-  )
+  const masterLine = new Mesh(lines.geometry, new MeshBasicMaterial({ color: LOOK.amber }))
   masterLine.scale.x = MASTER_CAP
+  const base = new Color(LOOK.fader)
+  for (let i = 0; i < count; i += 1) bodies.setColorAt(i, base)
   bodies.castShadow = true
   bodies.receiveShadow = true
   bodies.frustumCulled = false

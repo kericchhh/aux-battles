@@ -6,12 +6,10 @@ import {
   BufferGeometry,
   Color,
   ConeGeometry,
-  DirectionalLight,
   DoubleSide,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
   PMREMGenerator,
   Points,
   PointsMaterial,
@@ -58,18 +56,6 @@ export function studioEnvironment(renderer: WebGLRenderer) {
   )
   shell.position.y = 6
   studio.add(shell)
-  for (const box of LOOK.studio.boxes) {
-    const panel = new Mesh(
-      new PlaneGeometry(...box.size),
-      new MeshBasicMaterial({
-        color: new Color(box.color).multiplyScalar(box.power),
-        side: DoubleSide,
-      }),
-    )
-    panel.position.fromArray(box.at)
-    panel.lookAt(0, 0.6, 0)
-    studio.add(panel)
-  }
   const pmrem = new PMREMGenerator(renderer)
   const target = pmrem.fromScene(studio, 0.05)
   pmrem.dispose()
@@ -82,7 +68,7 @@ export function studioEnvironment(renderer: WebGLRenderer) {
 }
 
 export function addLights(scene: Scene, shadowSize: number) {
-  const { key, rim, fill } = LOOK
+  const { key, fill } = LOOK
   const keyLight = new SpotLight(key.color, key.intensity, 0, key.angle, key.penumbra, 2)
   keyLight.position.fromArray(key.at)
   keyLight.target.position.fromArray(key.aim)
@@ -94,14 +80,7 @@ export function addLights(scene: Scene, shadowSize: number) {
   shadow.bias = key.bias
   shadow.normalBias = key.normalBias
   shadow.radius = key.radius
-  const rimLight = new DirectionalLight(rim.color, rim.intensity)
-  rimLight.position.fromArray(rim.at)
-  scene.add(
-    keyLight,
-    keyLight.target,
-    rimLight,
-    new HemisphereLight(fill.sky, fill.ground, fill.intensity),
-  )
+  scene.add(keyLight, keyLight.target, new HemisphereLight(fill.sky, fill.ground, fill.intensity))
   return keyLight
 }
 

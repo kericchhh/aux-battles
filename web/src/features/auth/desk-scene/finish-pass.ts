@@ -28,18 +28,12 @@ uniform sampler2D tDiffuse;
 uniform vec3 uRoom;
 uniform vec2 uTexel;
 uniform float uBlur;
-uniform float uGrain;
 uniform float uVignette;
 uniform float uSaturation;
 uniform float uContrast;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 varying vec2 vUv;
-float grain(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
 vec3 develop(vec3 linear) {
   vec3 color = sRGBTransferOETF(vec4(AgXToneMapping(linear), 1.0)).rgb;
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
@@ -61,7 +55,6 @@ void main() {
   vec3 color = develop(scene);
   float edge = length((vUv - 0.5) * 2.0);
   color = mix(color, develop(uRoom), uVignette * smoothstep(0.6, 1.6, edge));
-  color += (grain(gl_FragCoord.xy) - 0.5) * uGrain;
   gl_FragColor = vec4(color, 1.0);
 }`
 
@@ -72,7 +65,6 @@ export class FinishPass extends Pass {
     uRoom: { value: new Color().setRGB(...LOOK.room) },
     uTexel: { value: new Vector2(1, 1) },
     uBlur: { value: 0 },
-    uGrain: { value: LOOK.finish.grain as number },
     uVignette: { value: LOOK.finish.vignette as number },
     uSaturation: { value: LOOK.finish.saturation as number },
     uContrast: { value: LOOK.finish.contrast as number },

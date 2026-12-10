@@ -13,14 +13,7 @@
         content: '';
         position: absolute;
         inset: 0;
-        border-radius: var(--radius-xs);
-        background: linear-gradient(
-          to top,
-          var(--color-green) 60%,
-          var(--color-amber) 80%,
-          var(--color-red)
-        );
-        opacity: 0.6;
+        background: var(--color-edge);
         transform-origin: bottom;
         scale: 1 0;
         animation: meter-sweep 800ms var(--ease-out) calc(var(--i, 0) * 90ms);
@@ -41,7 +34,6 @@
     font-family: var(--font-mono);
     font-size: 96px;
     line-height: 1;
-    @apply extrude;
     pointer-events: none;
     animation: count-in var(--tick) var(--ease-out) both;
   }
@@ -63,9 +55,7 @@
       animation: sweep 820ms var(--ease-out);
     }
     &[data-tone='bad'] {
-      box-shadow:
-        inset 0 0 0 4px var(--color-red),
-        inset 0 0 48px var(--color-red);
+      box-shadow: inset 0 0 0 4px var(--color-red);
       animation:
         edge-flash 420ms var(--ease-out),
         shake 420ms var(--ease-out);

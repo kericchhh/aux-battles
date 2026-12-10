@@ -2,56 +2,17 @@
   .legend {
     color: var(--color-muted);
     font-size: 12px;
-    font-stretch: 75%;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-
-    &[data-name] {
-      letter-spacing: 0;
-      text-transform: none;
-    }
-  }
-
-  .tape {
-    display: inline-block;
-    padding: 3px 8px 2px;
-    border-radius: var(--radius-xs);
-    background: var(--color-tape);
-    color: var(--color-on-tape);
-    font-size: 11px;
-    font-stretch: 75%;
-    font-weight: 800;
-    line-height: 1.25;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    clip-path: polygon(
-      0 6%,
-      4% 0,
-      50% 3%,
-      96% 0,
-      100% 8%,
-      99% 50%,
-      100% 94%,
-      95% 100%,
-      50% 97%,
-      4% 100%,
-      0 92%,
-      1% 50%
-    );
-    rotate: var(--tilt, -1deg);
   }
 
   .pips {
     display: inline-flex;
-    gap: 4px;
+    gap: 2px;
 
     & i {
-      width: 7px;
-      height: 7px;
-      border-radius: var(--radius-xs);
+      width: 12px;
+      height: 3px;
       background: var(--color-seam);
     }
     & i[data-state='past'] {
@@ -103,73 +64,48 @@
     }
   }
 
-  .vu {
+  .level-meter {
     display: grid;
     align-content: start;
-    justify-items: center;
-    gap: 8px;
-    padding: 12px;
-    border-radius: var(--radius-md);
-    background: var(--color-vu-face);
-    box-shadow:
-      inset 0 2px 6px rgb(0 0 0 / 0.9),
-      0 1px 0 rgb(255 255 255 / 0.05);
-
-    & svg {
-      display: block;
-      width: 100%;
-      max-width: 220px;
-      height: auto;
-    }
-    & figcaption {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-    }
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--color-seam);
+    background: var(--color-groove);
   }
-  .vu-face {
-    fill: color-mix(in oklab, var(--color-amber) 55%, var(--color-tape));
+  .level-caption {
+    display: grid;
+    gap: 12px;
   }
-  .vu-scale {
-    fill: none;
-    stroke: var(--color-on-amber);
-    stroke-width: 1.4;
-
-    & [data-major] {
-      stroke-width: 2.2;
-    }
-    & .vu-red {
-      stroke: var(--color-red-s1);
-      stroke-width: 4;
-    }
-  }
-  .vu-needle {
-    stroke: var(--color-on-amber);
-    stroke-linecap: round;
-    stroke-width: 2.2;
-    transform-origin: 100px 118px;
-    rotate: calc(-50deg + var(--level) * 100deg);
-    transition: rotate 1600ms var(--ease-spring);
-
-    @starting-style {
-      rotate: -50deg;
-    }
-  }
-  .vu-hub {
-    fill: var(--color-on-amber);
-  }
-  .vu-readout {
+  .level-readout {
     font-family: var(--font-mono);
-    font-size: 22px;
-    font-weight: 600;
+    font-size: 40px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .level-bar {
+    display: grid;
+    height: 4px;
+    background: var(--color-seam);
+
+    &::before {
+      content: '';
+      background: var(--color-amber);
+      scale: var(--level) 1;
+      transform-origin: left;
+      transition: scale 1600ms var(--ease-spring);
+
+      @starting-style {
+        scale: 0 1;
+      }
+    }
   }
 
   .signal-lost {
     @apply w-full max-w-xl justify-items-start justify-self-center;
     container-type: inline-size;
 
-    & .vu {
+    & .level-meter {
       @apply w-full max-w-60;
     }
   }

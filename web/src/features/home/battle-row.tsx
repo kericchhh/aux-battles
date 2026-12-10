@@ -6,14 +6,12 @@ import { ScoreLine } from '@/components/score-line'
 import { CountOf } from '@/components/count-of'
 import { countLabel } from '@/lib/format'
 import { stepState } from '@/lib/step-state'
-import { Led } from '@/components/ui/led'
 
-const ledTones = { WIN: 'green', LOSS: 'red', DRAW: 'gray' } as const
+const outcomeTones = { WIN: 'green', LOSS: 'red', DRAW: 'gray' } as const
 
-function StatusLed({ battle }: { battle: BattleSummary }) {
-  if (battle.outcome) return <Led tone={ledTones[battle.outcome]} lit />
-  if (battle.status === 'CANCELLED') return <Led tone="gray" />
-  return <Led lit />
+function statusTone(battle: BattleSummary) {
+  if (battle.outcome) return outcomeTones[battle.outcome]
+  return battle.status === 'CANCELLED' ? 'gray' : 'amber'
 }
 
 function Title({ battle }: { battle: BattleSummary }) {
@@ -44,7 +42,7 @@ function Detail({ battle }: { battle: BattleSummary }) {
     <>
       {countLabel(battle.rounds, 'round')}
       {battle.status === 'PENDING' && battle.inviteCode && (
-        <span className="tape">
+        <span className="bracket">
           <span className="sr-only">Invite code </span>
           {battle.inviteCode}
         </span>
@@ -58,9 +56,6 @@ function BattleRow({ battle }: { battle: BattleSummary }) {
 
   return (
     <Link to={`/battles/${battle.id}`} className="row">
-      <span className="row-led" aria-hidden>
-        <StatusLed battle={battle} />
-      </span>
       <span className="row-main">
         <span className="row-title">
           <Title battle={battle} />
@@ -70,7 +65,9 @@ function BattleRow({ battle }: { battle: BattleSummary }) {
         </span>
       </span>
       {scored && <ScoreLine mine={battle.myScore} theirs={battle.opponentScore} />}
-      <span className="row-status">{statusLabel(battle.status, battle.outcome)}</span>
+      <span className="row-status" data-tone={statusTone(battle)}>
+        {statusLabel(battle.status, battle.outcome)}
+      </span>
     </Link>
   )
 }

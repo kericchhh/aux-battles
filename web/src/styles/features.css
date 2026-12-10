@@ -10,13 +10,13 @@
     @apply flex min-h-12 items-center gap-3;
   }
   .lineup-slot {
-    @apply flex min-h-14 items-center gap-3 rounded-md bg-groove py-1 pr-1 pl-4;
+    @apply flex min-h-14 items-center gap-3 bg-groove py-1 pr-1 pl-4;
 
     &[data-empty] {
       @apply bg-groove/50;
     }
   }
   .invite-code {
-    @apply rounded-md bg-groove px-4 py-2 font-mono text-3xl tracking-[0.3em] select-all;
+    @apply bg-groove px-4 py-2 font-mono text-3xl tracking-[0.3em] select-all;
   }
 }

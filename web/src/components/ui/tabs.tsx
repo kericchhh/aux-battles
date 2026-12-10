@@ -2,7 +2,6 @@ import type { ComponentProps } from 'react'
 import { Tabs as Primitive } from 'radix-ui'
 
 import { cn } from '@/lib/utils'
-import { Led } from '@/components/ui/led'
 
 export const Tabs = Primitive.Root
 export const TabsContent = Primitive.Content
@@ -17,11 +16,8 @@ export function TabsTrigger({
   ...props
 }: ComponentProps<typeof Primitive.Trigger>) {
   return (
-    <Primitive.Trigger className={cn('latch', className)} {...props}>
-      <span className="latch-face">
-        <Led />
-        {children}
-      </span>
+    <Primitive.Trigger className={cn('toggle', className)} {...props}>
+      <span className="toggle-face">{children}</span>
     </Primitive.Trigger>
   )
 }
