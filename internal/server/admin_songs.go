@@ -64,8 +64,7 @@ func (s *server) listAdminSongs(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.queries.ListAdminSongs(r.Context(), params)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("list admin songs failed", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+		s.writeServerError(w, r, "database error", "list admin songs failed", "error", err)
 		return
 	}
 	rows, next := songPageRows(rows, catalog.MaxSongs, func(row dbgen.ListAdminSongsRow) (time.Time, pgtype.UUID) { return row.CreatedAt.Time, row.ID })
@@ -188,8 +187,7 @@ func (s *server) writeSongError(w http.ResponseWriter, r *http.Request, id pgtyp
 		errors.Is(err, errSongNotFailed), errors.Is(err, errUploadExpired):
 		writeJSONError(w, http.StatusConflict, err.Error())
 	default:
-		s.loggerFor(r.Context()).Error("admin song action failed", "song_id", id.String(), "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+		s.writeServerError(w, r, "database error", "admin song action failed", "song_id", id.String(), "error", err)
 	}
 	return true
 }
@@ -197,8 +195,7 @@ func (s *server) writeSongError(w http.ResponseWriter, r *http.Request, id pgtyp
 func (s *server) writeAdminSong(w http.ResponseWriter, r *http.Request, id pgtype.UUID, action string) {
 	song, err := s.queries.GetAdminSong(r.Context(), id)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("read song failed", "song_id", id.String(), "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+		s.writeServerError(w, r, "database error", "read song failed", "song_id", id.String(), "error", err)
 		return
 	}
 	s.logAdminAction(r, action, id)

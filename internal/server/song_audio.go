@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/kericchhh/aux-battles/internal/dbgen"
 )
 
 func (s *server) getSongAudio(w http.ResponseWriter, r *http.Request) {
@@ -21,48 +22,49 @@ func (s *server) getSongAudio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.loggerFor(r.Context()).Error("get song audio", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")
+		s.writeServerError(w, r, "audio unavailable", "get song audio", "error", err)
 		return
 	}
 
 	part := r.PathValue("part")
-	var path pgtype.Text
-	switch part {
-	case "full":
-		path = song.FullSongPath
-	case "drums":
-		path = song.DrumsPath
-	case "bass":
-		path = song.BassPath
-	case "melody":
-		path = song.MelodyPath
-	case "vocals":
-		path = song.VocalsPath
-	default:
+	path, known := songPartPath(song, part)
+	if !known {
 		writeJSONError(w, http.StatusNotFound, "audio not found")
 		return
 	}
 	if !path.Valid {
-		s.loggerFor(r.Context()).Error("ready song has no audio path", "song_id", id.String(), "part", part)
-		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")
+		s.writeServerError(w, r, "audio unavailable", "ready song has no audio path", "song_id", id.String(), "part", part)
 		return
 	}
 
 	file, info, err := s.media.OpenAudio(path.String)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("open song audio", "song_id", id.String(), "part", part, "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")
+		s.writeServerError(w, r, "audio unavailable", "open song audio", "song_id", id.String(), "part", part, "error", err)
 		return
 	}
 	defer func() { _ = file.Close() }()
 	s.serveAudio(w, r, part+".mp3", "private", file, info)
 }
 
+func songPartPath(song dbgen.GetReadySongAudioRow, part string) (pgtype.Text, bool) {
+	switch part {
+	case "full":
+		return song.FullSongPath, true
+	case "drums":
+		return song.DrumsPath, true
+	case "bass":
+		return song.BassPath, true
+	case "melody":
+		return song.MelodyPath, true
+	case "vocals":
+		return song.VocalsPath, true
+	}
+	return pgtype.Text{}, false
+}
+
 func (s *server) serveAudio(w http.ResponseWriter, r *http.Request, name, cacheControl string, file *os.File, info os.FileInfo) {
 	if err := extendDeadlines(w, transferDeadline); err != nil {
-		s.loggerFor(r.Context()).Error("extend audio deadlines", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "audio unavailable")
+		s.writeServerError(w, r, "audio unavailable", "extend audio deadlines", "error", err)
 		return
 	}
 	w.Header().Set("Content-Type", "audio/mpeg")

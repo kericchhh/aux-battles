@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/battle"
 	"github.com/kericchhh/aux-battles/internal/dbgen"
 	"github.com/kericchhh/aux-battles/internal/live"
 	"github.com/kericchhh/aux-battles/internal/media"
 	"github.com/kericchhh/aux-battles/internal/observability"
+	"github.com/kericchhh/aux-battles/internal/postgres"
 	"github.com/kericchhh/aux-battles/internal/server"
 	"golang.org/x/sync/errgroup"
 )
@@ -46,35 +46,19 @@ func run(logger *slog.Logger) error {
 
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		return fmt.Errorf("DATABASE_URL is required")
+		return errors.New("DATABASE_URL is required")
 	}
-
-	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	pool, err := pgxpool.New(connectCtx, url)
+	pool, err := postgres.Connect(ctx, url)
 	if err != nil {
-		return fmt.Errorf("configure PostgreSQL pool: %w", err)
+		return err
 	}
 	defer pool.Close()
-
-	if err := pool.Ping(connectCtx); err != nil {
-		return fmt.Errorf("connect to PostgreSQL: %w", err)
-	}
 
 	queries := dbgen.New(pool)
 	store := media.New(os.Getenv("MEDIA_ROOT"))
 	battles := battle.New(pool, store)
 	events := live.NewHub(pool, logger)
-	httpServer := &http.Server{
-		Addr:              ":8080",
-		Handler:           server.New(queries, pool, store, events, logger, os.Getenv("APP_ENV") == "production"),
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-	}
+	httpServer := newHTTPServer(server.New(queries, pool, store, events, logger, os.Getenv("APP_ENV") == "production"), logger)
 
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
@@ -88,41 +72,75 @@ func run(logger *slog.Logger) error {
 		events.Run(groupCtx)
 		return nil
 	})
-	group.Go(func() error {
-		every(groupCtx, stageSweepInterval, func(ctx context.Context) {
-			expireStages(ctx, battles, logger)
-		})
-		return nil
-	})
-	group.Go(func() error {
-		every(groupCtx, sessionPruneInterval, func(ctx context.Context) {
-			server.PruneSessions(ctx, queries, logger)
-		})
-		return nil
-	})
-	group.Go(func() error {
-		every(groupCtx, battleSweepInterval, func(ctx context.Context) {
-			expireBattles(ctx, battles, logger)
-		})
-		return nil
-	})
+	runSweeps(groupCtx, group, queries, battles, logger)
 	group.Go(func() error {
 		<-groupCtx.Done()
 		stop()
-		logger.Info("API shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		err := httpServer.Shutdown(shutdownCtx)
-		if errors.Is(err, context.DeadlineExceeded) {
-			logger.Info("API shutdown timed out; closing remaining connections")
-			return httpServer.Close()
-		}
-		if err != nil {
-			return errors.Join(fmt.Errorf("shut down API: %w", err), httpServer.Close())
-		}
-		return nil
+		return shutdown(httpServer, logger)
 	})
 	return group.Wait()
+}
+
+func newHTTPServer(handler http.Handler, logger *slog.Logger) *http.Server {
+	return &http.Server{
+		Addr:              ":8080",
+		Handler:           handler,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+}
+
+type sweep struct {
+	interval     time.Duration
+	failed, done string
+	run          func(context.Context) (int, error)
+}
+
+func runSweeps(ctx context.Context, group *errgroup.Group, queries *dbgen.Queries, battles *battle.Lobby, logger *slog.Logger) {
+	pruneSessions := func(ctx context.Context) (int, error) {
+		deleted, err := queries.DeleteExpiredSessions(ctx)
+		return int(deleted), err
+	}
+	sweeps := []sweep{
+		{stageSweepInterval, "expire timed out stages", "expired timed out stages", battles.ExpireStages},
+		{sessionPruneInterval, "delete expired sessions", "deleted expired sessions", pruneSessions},
+		{battleSweepInterval, "expire inactive battles", "expired inactive battles", battles.ExpireInactive},
+	}
+	for _, sw := range sweeps {
+		group.Go(func() error {
+			every(ctx, sw.interval, func(ctx context.Context) { sw.once(ctx, logger) })
+			return nil
+		})
+	}
+}
+
+func (sw sweep) once(ctx context.Context, logger *slog.Logger) {
+	count, err := sw.run(ctx)
+	switch {
+	case ctx.Err() != nil:
+	case err != nil:
+		logger.Error(sw.failed, "count", count, "error", err)
+	case count > 0:
+		logger.Info(sw.done, "count", count)
+	}
+}
+
+func shutdown(httpServer *http.Server, logger *slog.Logger) error {
+	logger.Info("API shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	err := httpServer.Shutdown(shutdownCtx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		logger.Info("API shutdown timed out; closing remaining connections")
+		return httpServer.Close()
+	}
+	if err != nil {
+		return errors.Join(fmt.Errorf("shut down API: %w", err), httpServer.Close())
+	}
+	return nil
 }
 
 func every(ctx context.Context, interval time.Duration, run func(context.Context)) {
@@ -135,27 +153,5 @@ func every(ctx context.Context, interval time.Duration, run func(context.Context
 			return
 		case <-ticker.C:
 		}
-	}
-}
-
-func expireStages(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
-	expired, err := battles.ExpireStages(ctx)
-	switch {
-	case ctx.Err() != nil:
-	case err != nil:
-		logger.Error("expire timed out stages", "expired", expired, "error", err)
-	case expired > 0:
-		logger.Info("expired timed out stages", "count", expired)
-	}
-}
-
-func expireBattles(ctx context.Context, battles *battle.Lobby, logger *slog.Logger) {
-	ended, err := battles.ExpireInactive(ctx)
-	switch {
-	case ctx.Err() != nil:
-	case err != nil:
-		logger.Error("expire inactive battles", "ended", ended, "error", err)
-	case ended > 0:
-		logger.Info("expired inactive battles", "count", ended)
 	}
 }

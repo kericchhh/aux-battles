@@ -19,11 +19,6 @@ INSERT INTO rounds (battle_id, round_number)
 SELECT sqlc.arg(battle_id)::uuid, n
 FROM generate_series(1, sqlc.arg(round_count)::integer) AS n;
 
--- name: GetBattleForParticipant :one
-SELECT * FROM battles
-WHERE id = sqlc.arg(id)::uuid
-  AND (host_id = sqlc.arg(user_id)::uuid OR guest_id = sqlc.arg(user_id)::uuid);
-
 -- name: ListBattleRounds :many
 SELECT r.*, (SELECT count(*) FROM guesses g
     WHERE g.round_id = r.id AND g.user_id = sqlc.arg(user_id)::uuid)::integer AS my_attempts,
@@ -92,12 +87,14 @@ UPDATE battles
 SET status = sqlc.arg(status)::text, end_reason = sqlc.arg(end_reason)::text, winner_id = sqlc.narg(winner_id)::uuid
 WHERE id = sqlc.arg(id)::uuid AND status IN ('PENDING', 'SELECTING', 'ONGOING');
 
--- name: GetBattlePlayers :one
-SELECT h.username AS host_username, g.username AS guest_username
+-- name: GetBattleView :one
+SELECT sqlc.embed(b), h.username AS host_username, g.username AS guest_username,
+    now()::timestamptz AS server_time
 FROM battles b
 JOIN users h ON h.id = b.host_id
 LEFT JOIN users g ON g.id = b.guest_id
-WHERE b.id = $1;
+WHERE b.id = sqlc.arg(id)::uuid
+  AND (b.host_id = sqlc.arg(user_id)::uuid OR b.guest_id = sqlc.arg(user_id)::uuid);
 
 -- name: ListBattlesForUser :many
 SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,

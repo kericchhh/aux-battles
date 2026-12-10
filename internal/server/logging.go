@@ -99,48 +99,61 @@ func panicSource() string {
 
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var random [16]byte
-		if _, err := rand.Read(random[:]); err != nil {
+		requestID, err := newRequestID()
+		if err != nil {
 			logger.Error("generate request ID", "error", err)
 			writeJSONError(w, http.StatusInternalServerError, "internal server error")
 			return
 		}
-		requestID := hex.EncodeToString(random[:])
 		requestLogger := logger.With("request_id", requestID)
 		w.Header().Set("X-Request-ID", requestID)
 		response := &statusWriter{ResponseWriter: w}
 		r = r.WithContext(context.WithValue(r.Context(), requestLoggerKey{}, requestLogger))
 		start := time.Now()
 		defer func() {
-			recovered := recover()
-			status := response.status
-			if status == 0 {
-				status = http.StatusOK
-				if recovered != nil {
-					status = http.StatusInternalServerError
-				}
-			}
-			route := r.Pattern
-			if route == "" {
-				route = "unmatched"
-			}
-			duration := time.Since(start)
-			if route != "GET /metrics" {
-				apiRequests.WithLabelValues(route, strconv.Itoa(status)).Inc()
-				apiRequestDuration.WithLabelValues(route).Observe(duration.Seconds())
-			}
-			if recovered != nil {
-				requestLogger.Error("request handler panicked", "method", r.Method, "route", route,
-					"panic_type", fmt.Sprintf("%T", recovered), "panic_source", panicSource())
-				panic(http.ErrAbortHandler)
-			}
-			requestLogger.Info("served request",
-				slog.String("method", r.Method),
-				slog.String("route", route),
-				slog.Int("status", status),
-				slog.Float64("duration_ms", float64(duration)/float64(time.Millisecond)),
-			)
+			finishRequest(requestLogger, r, response.status, time.Since(start), recover())
 		}()
 		next.ServeHTTP(response, r)
 	})
+}
+
+func newRequestID() (string, error) {
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(random[:]), nil
+}
+
+func finishRequest(logger *slog.Logger, r *http.Request, written int, duration time.Duration, recovered any) {
+	status := responseStatus(written, recovered != nil)
+	route := r.Pattern
+	if route == "" {
+		route = "unmatched"
+	}
+	if route != "GET /metrics" {
+		apiRequests.WithLabelValues(route, strconv.Itoa(status)).Inc()
+		apiRequestDuration.WithLabelValues(route).Observe(duration.Seconds())
+	}
+	if recovered != nil {
+		logger.Error("request handler panicked", "method", r.Method, "route", route,
+			"panic_type", fmt.Sprintf("%T", recovered), "panic_source", panicSource())
+		panic(http.ErrAbortHandler)
+	}
+	logger.Info("served request",
+		slog.String("method", r.Method),
+		slog.String("route", route),
+		slog.Int("status", status),
+		slog.Float64("duration_ms", float64(duration)/float64(time.Millisecond)),
+	)
+}
+
+func responseStatus(written int, panicked bool) int {
+	switch {
+	case written != 0:
+		return written
+	case panicked:
+		return http.StatusInternalServerError
+	}
+	return http.StatusOK
 }

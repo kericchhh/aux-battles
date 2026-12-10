@@ -33,18 +33,24 @@ func (j jobTransitions) failExpired(ctx context.Context) ([]dbgen.FailExpiredSon
 }
 
 func (j jobTransitions) mediaSnapshot(ctx context.Context) (media.References, []string, error) {
-	var refs media.References
 	jobs, err := j.queries.ListSongJobMedia(ctx, media.FailedInputRetention.Seconds())
 	if err != nil {
-		return refs, nil, fmt.Errorf("list song jobs for media cleanup: %w", err)
+		return media.References{}, nil, fmt.Errorf("list song jobs for media cleanup: %w", err)
 	}
 	songs, err := j.queries.ListSongOutputPaths(ctx)
 	if err != nil {
-		return refs, nil, fmt.Errorf("list song paths for media cleanup: %w", err)
+		return media.References{}, nil, fmt.Errorf("list song paths for media cleanup: %w", err)
 	}
 
-	now := time.Now()
-	refs.ActiveAttempts = make(map[string]int32)
+	refs, terminalInputs := jobReferences(jobs, time.Now())
+	for _, song := range songs {
+		refs.Outputs = appendValidPaths(refs.Outputs, song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath)
+	}
+	return refs, terminalInputs, nil
+}
+
+func jobReferences(jobs []dbgen.ListSongJobMediaRow, now time.Time) (media.References, []string) {
+	refs := media.References{ActiveAttempts: make(map[string]int32)}
 	var terminalInputs []string
 	for _, job := range jobs {
 		if job.InputNeeded {
@@ -56,17 +62,16 @@ func (j jobTransitions) mediaSnapshot(ctx context.Context) (media.References, []
 			refs.ActiveAttempts[job.SongID] = job.AttemptCount
 		}
 	}
-	for _, song := range songs {
-		for _, path := range []pgtype.Text{
-			song.FullSongPath, song.DrumsPath, song.BassPath,
-			song.MelodyPath, song.VocalsPath,
-		} {
-			if path.Valid {
-				refs.Outputs = append(refs.Outputs, path.String)
-			}
+	return refs, terminalInputs
+}
+
+func appendValidPaths(paths []string, candidates ...pgtype.Text) []string {
+	for _, path := range candidates {
+		if path.Valid {
+			paths = append(paths, path.String)
 		}
 	}
-	return refs, terminalInputs, nil
+	return paths
 }
 
 func (j jobTransitions) claim(ctx context.Context) (Job, error) {

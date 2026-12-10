@@ -45,8 +45,7 @@ func (s *server) listSongs(w http.ResponseWriter, r *http.Request) {
 	params.MaxSongs++
 	rows, err := s.queries.ListSongs(r.Context(), params)
 	if err != nil {
-		s.loggerFor(r.Context()).Error("list songs failed", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+		s.writeServerError(w, r, "database error", "list songs failed", "error", err)
 		return
 	}
 
@@ -61,21 +60,14 @@ func (s *server) listSongs(w http.ResponseWriter, r *http.Request) {
 
 func songListParams(values url.Values) (dbgen.ListSongsParams, error) {
 	params := dbgen.ListSongsParams{MaxSongs: defaultSongPage}
-	if q := strings.TrimSpace(values.Get("q")); q != "" {
-		if !utf8.ValidString(q) || strings.ContainsRune(q, 0) {
-			return params, errors.New("search contains invalid characters")
-		}
-		if utf8.RuneCountInString(q) > maxSongQuery {
-			return params, fmt.Errorf("search must be at most %d characters", maxSongQuery)
-		}
-		params.Pattern = pgtype.Text{String: "%" + likeEscaper.Replace(q) + "%", Valid: true}
+	var err error
+	if params.Pattern, err = songSearchPattern(values.Get("q")); err != nil {
+		return params, err
 	}
 	if raw := values.Get("limit"); raw != "" {
-		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > maxSongPage {
-			return params, fmt.Errorf("limit must be between 1 and %d", maxSongPage)
+		if params.MaxSongs, err = songPageLimit(raw); err != nil {
+			return params, err
 		}
-		params.MaxSongs = int32(limit)
 	}
 	if raw := values.Get("cursor"); raw != "" {
 		createdAt, id, err := decodeSongCursor(raw)
@@ -86,6 +78,28 @@ func songListParams(values url.Values) (dbgen.ListSongsParams, error) {
 		params.BeforeID = id
 	}
 	return params, nil
+}
+
+func songSearchPattern(raw string) (pgtype.Text, error) {
+	q := strings.TrimSpace(raw)
+	if q == "" {
+		return pgtype.Text{}, nil
+	}
+	if !utf8.ValidString(q) || strings.ContainsRune(q, 0) {
+		return pgtype.Text{}, errors.New("search contains invalid characters")
+	}
+	if utf8.RuneCountInString(q) > maxSongQuery {
+		return pgtype.Text{}, fmt.Errorf("search must be at most %d characters", maxSongQuery)
+	}
+	return pgtype.Text{String: "%" + likeEscaper.Replace(q) + "%", Valid: true}, nil
+}
+
+func songPageLimit(raw string) (int32, error) {
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit < 1 || limit > maxSongPage {
+		return 0, fmt.Errorf("limit must be between 1 and %d", maxSongPage)
+	}
+	return int32(limit), nil
 }
 
 func songPageRows[R any](rows []R, limit int32, key func(R) (time.Time, pgtype.UUID)) ([]R, *string) {
@@ -153,8 +167,7 @@ func (s *server) getSongStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.loggerFor(r.Context()).Error("get song status failed", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "database error")
+		s.writeServerError(w, r, "database error", "get song status failed", "error", err)
 		return
 	}
 
@@ -186,8 +199,7 @@ func extendDeadlines(w http.ResponseWriter, d time.Duration) error {
 
 func (s *server) uploadSong(w http.ResponseWriter, r *http.Request) {
 	if err := extendDeadlines(w, transferDeadline); err != nil {
-		s.loggerFor(r.Context()).Error("extend upload deadlines", "error", err)
-		writeJSONError(w, http.StatusInternalServerError, "could not upload song")
+		s.writeServerError(w, r, "could not upload song", "extend upload deadlines", "error", err)
 		return
 	}
 	in, errorStatus, err := receiveSongUpload(s.media, w, r)
