@@ -5,7 +5,8 @@ you; delete it when the tool stops doing it.
 
 ## Code graph
 
-- Build it with `GRAPHIFY_BACKEND=none graphify extract . --code-only`, then
+- Install with `uv tool install "graphifyy[sql]"`. Build it with
+  `GRAPHIFY_BACKEND=none graphify extract . --code-only`, then
   `graphify cluster-only . --no-label`. Refresh with `graphify update .`; the
   git hooks from `graphify hook install` do this on commit and checkout.
 - Compare the commit in `graphify-out/GRAPH_REPORT.md` with
@@ -13,6 +14,7 @@ you; delete it when the tool stops doing it.
 - `callers` misses member calls such as `module.mountDeskScene(...)` but
   prints an `rg` cross-check. Some Go to TypeScript import edges are false,
   for example the Go `battle` package matching `web/src/api/battles.ts`.
+- Read `graphify-out/GRAPH_REPORT.md` only for a broad architecture review.
 - Keep extraction code-only. An LLM backend sends source to a provider.
 
 ## Checks and hooks
