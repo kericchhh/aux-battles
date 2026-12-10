@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: scripts/verify-stack <command> <run-dir>
+
+  up <run-dir>         start PostgreSQL, the API, the worker and Vite; <run-dir> must not exist
+  seed <run-dir>       add the verify_host (admin) and verify_guest users and seven ready songs
+  sql <run-dir> <sql>  run SQL in the run's database and print the rows
+  down <run-dir>       remove everything listed in <run-dir>/stack.env, then <run-dir>
+
+Ports: VERIFY_API_PORT (18080), VERIFY_DB_PORT (15432), VERIFY_WEB_PORT (5180).
+VERIFY_SOURCE: the checkout to build and serve, such as a base-commit worktree (this one).
+EOF
+  exit 2
+}
+
+fail() {
+  echo "verify-stack: $1" >&2
+  echo "Fix: $2" >&2
+  exit 1
+}
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+source_dir=$(cd "${VERIFY_SOURCE:-$root}" && pwd)
+image=ghcr.io/kericchhh/aux-battles-api:dev
+password=verify-password-1
+[[ $# -ge 2 ]] || usage
+command=$1
+dir=$2
+
+record() {
+  echo "$1=$2" >>"$dir/stack.env"
+}
+
+load() {
+  [[ -f $dir/stack.env ]] || fail "$dir/stack.env not found" "pass the run directory that 'up' printed"
+  # shellcheck disable=SC1091
+  source "$dir/stack.env"
+}
+
+wait_for() {
+  local what=$1 tries=$2
+  shift 2
+  for ((i = 0; i < tries; i++)); do
+    if "$@" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  fail "$what did not come up" "read the logs with 'docker logs' or $dir/vite.log, then run 'down'"
+}
+
+port_free() {
+  ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+app_container() {
+  local name=$1 binary=$2
+  shift 2
+  record CONTAINERS "\"\$CONTAINERS $name\""
+  docker run -d --name "$name" --network "$network" --user "$(id -u):$(id -g)" \
+    -v "$dir/media:/media" -v "$dir/bin:/opt/verify:ro" \
+    -e "DATABASE_URL=postgres://verify:verify@$db:5432/verify?sslmode=disable" \
+    -e MEDIA_ROOT=/media "$@" --entrypoint "/opt/verify/$binary" "$image" >/dev/null
+}
+
+up() {
+  [[ ! -e $dir ]] || fail "$dir already exists" "pass a new path; 'down' deletes the whole directory"
+  local api_port=${VERIFY_API_PORT:-18080} db_port=${VERIFY_DB_PORT:-15432} web_port=${VERIFY_WEB_PORT:-5180}
+  for port in "$api_port" "$db_port" "$web_port"; do
+    port_free "$port" || fail "port $port is taken" "run 'down' on the old run, or set VERIFY_*_PORT"
+  done
+  docker image inspect "$image" >/dev/null 2>&1 || fail "$image is missing" "docker build -t $image ."
+
+  mkdir -p "$dir/bin" "$dir/media"
+  dir=$(cd "$dir" && pwd)
+  local run
+  run=aux-verify-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')
+  network=$run
+  db=$run-db
+  record RUN "$run"
+  record DIR "$dir"
+  record API_URL "http://127.0.0.1:$api_port"
+  record WEB_URL "http://127.0.0.1:$web_port"
+  record DATABASE_URL "postgres://verify:verify@127.0.0.1:$db_port/verify?sslmode=disable"
+  record DB_CONTAINER "$db"
+  record CONTAINERS '""'
+
+  [[ -d $source_dir/web/node_modules ]] || fail "$source_dir/web has no node_modules" "pnpm -C $source_dir/web install --frozen-lockfile"
+  (cd "$source_dir" && CGO_ENABLED=0 go build -o "$dir/bin/api" ./cmd/api && CGO_ENABLED=0 go build -o "$dir/bin/worker" ./cmd/worker)
+  cat >"$dir/bin/fake-demucs" <<'EOF'
+#!/bin/sh
+set -eu
+if [ -e /media/fail-demucs ]; then echo "fake demucs failure" >&2; exit 1; fi
+mkdir -p "$5/htdemucs/clip"
+for stem in drums bass other vocals; do cp "$6" "$5/htdemucs/clip/$stem.mp3"; done
+EOF
+  chmod +x "$dir/bin/fake-demucs"
+
+  docker network create "$network" >/dev/null
+  record NETWORK "$network"
+  record CONTAINERS "\"\$CONTAINERS $db\""
+  docker run -d --name "$db" --network "$network" -p "127.0.0.1:$db_port:5432" \
+    -e POSTGRES_USER=verify -e POSTGRES_PASSWORD=verify -e POSTGRES_DB=verify postgres:18 >/dev/null
+  wait_for PostgreSQL 60 docker exec "$db" pg_isready -h 127.0.0.1 -U verify -d verify
+  (cd "$root" && go tool -modfile=tools/go.mod goose -dir "$source_dir/db/migrations" postgres \
+    "postgres://verify:verify@127.0.0.1:$db_port/verify?sslmode=disable" up >"$dir/migrate.log" 2>&1) ||
+    fail "migrations failed" "read $dir/migrate.log"
+
+  app_container "$run-api" api -p "127.0.0.1:$api_port:8080"
+  app_container "$run-worker" worker -e DEMUCS_BIN=/opt/verify/fake-demucs
+  wait_for API 60 curl -fsS "http://127.0.0.1:$api_port/healthz"
+
+  (cd "$source_dir/web" && API_URL="http://127.0.0.1:$api_port" exec setsid pnpm exec vite \
+    --port "$web_port" --strictPort --host 127.0.0.1 >"$dir/vite.log" 2>&1) &
+  record VITE_PGID $!
+  wait_for Vite 60 curl -fsS "http://127.0.0.1:$web_port/"
+
+  cat "$dir/stack.env"
+}
+
+api() {
+  local jar=$1
+  shift
+  curl -fsS -b "$jar" -c "$jar" "$@"
+}
+
+register() {
+  local name=$1
+  api "$dir/$name.cookies" -H 'Content-Type: application/json' "$API_URL/users" \
+    -d "{\"username\":\"$name\",\"email\":\"$name@example.test\",\"password\":\"$password\"}" >/dev/null
+  api "$dir/$name.cookies" -H 'Content-Type: application/json' "$API_URL/users/login" \
+    -d "{\"identifier\":\"$name\",\"password\":\"$password\"}" >/dev/null
+}
+
+seed() {
+  load
+  register verify_host
+  register verify_guest
+  docker exec "$DB_CONTAINER" psql -qU verify -d verify -c "UPDATE users SET role = 'ADMIN' WHERE username = 'verify_host'"
+
+  local titles=("Midnight Signal" "Paper Lanterns" "Concrete Bloom" "Slow Satellite" "Amber Static" "Low Tide Disco" "Northern Wire")
+  local ids=() i=0
+  for title in "${titles[@]}"; do
+    i=$((i + 1))
+    ffmpeg -v error -f lavfi -i "sine=frequency=$((200 + i * 70)):duration=14" -q:a 6 -y "$dir/song-$i.mp3"
+    ids+=("$(api "$dir/verify_host.cookies" "$API_URL/songs" -F "song=@$dir/song-$i.mp3;type=audio/mpeg" \
+      -F "title=$title" -F "artist=Verify Band" -F "genre=Test" -F clipStartSeconds=0 | jq -r .id)")
+    rm "$dir/song-$i.mp3"
+  done
+  for id in "${ids[@]}"; do
+    wait_for "song $id" 120 sh -c "curl -fsS -b '$dir/verify_host.cookies' '$API_URL/songs/$id/status' | jq -e '.status == \"READY\"'"
+  done
+  echo "seeded: verify_host (admin) and verify_guest, password $password; ${#titles[@]} ready songs: ${titles[*]}"
+}
+
+sql() {
+  load
+  docker exec "$DB_CONTAINER" psql -U verify -d verify -c "$1"
+}
+
+down() {
+  load
+  [[ $(cd "$dir" && pwd) == "$DIR" ]] || fail "$dir is not the run directory $DIR" "pass the directory 'up' printed"
+  if [[ -n ${VITE_PGID:-} ]]; then kill -- "-$VITE_PGID" 2>/dev/null || true; fi
+  for name in $CONTAINERS; do docker rm -f "$name" >/dev/null 2>&1 || true; done
+  if [[ -n ${NETWORK:-} ]]; then docker network rm "$NETWORK" >/dev/null 2>&1 || true; fi
+  rm -rf "$DIR"
+  local left
+  left=$(docker ps -aq --filter "name=$RUN"; docker network ls -q --filter "name=$RUN")
+  [[ -z $left ]] || fail "docker objects named $RUN are left" "docker rm -f / docker network rm them by name"
+  echo "removed $RUN and $DIR"
+}
+
+case $command in
+  up) up ;;
+  seed) seed ;;
+  sql) [[ $# -eq 3 ]] || usage; sql "$3" ;;
+  down) down ;;
+  *) usage ;;
+esac

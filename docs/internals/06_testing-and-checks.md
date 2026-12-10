@@ -75,4 +75,7 @@ the build. Every reviewer runs it before reading the diff.
 
 `web/e2e/smoke.spec.ts` covers register, host, join and the lineup screen
 against a real API and a disposable database. Visual checks stay manual, at
-375px and 1280px, because the 3D desk can't be judged headless.
+375px and 1280px, because the 3D desk can't be judged headless. Every other
+claim about the running app is proven with the `verify` skill
+(`.claude/skills/verify/SKILL.md`): a disposable stack, a feature map, and a
+verified, failed or unverifiable verdict.

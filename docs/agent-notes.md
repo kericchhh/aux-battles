@@ -36,21 +36,18 @@ you; delete it when the tool stops doing it.
 
 ## Browser checks
 
-- Leave the compose stack and its database alone. Build the API with
-  `CGO_ENABLED=0 go build -o <scratch>/api ./cmd/api` and run it in the
-  `ghcr.io/kericchhh/aux-battles-api:dev` image with `--entrypoint /api`,
-  next to a `postgres:18` container on a private docker network, published
-  on `127.0.0.1:18080` and `127.0.0.1:15432`. Pass `DATABASE_URL` and
-  `MEDIA_ROOT=/media` on a scratch directory with mode 777.
-- Run Vite with
-  `API_URL=http://127.0.0.1:18080 pnpm exec vite --port 5180 --strictPort --host 127.0.0.1`.
-- For an admin, register in the UI, then
-  `UPDATE users SET role = 'ADMIN'` through `docker exec <db> psql`.
-- Registration allows a burst of 3, then 1 per minute, per source IP. Behind
-  the Vite proxy every browser shares 127.0.0.1, so all test users share it.
+- Run the app with the `verify` skill (`.claude/skills/verify/SKILL.md`) and
+  `scripts/verify-stack`; it keeps the compose stack and its database out of
+  the run.
 - The Playwright MCP browser blocks `file://`, refuses screenshot paths
   outside the repo, and writes `.playwright-mcp/` into the repo root. Delete
   that folder afterwards.
+- Each `browser_run_code_unsafe` call starts a fresh scope, so globals don't
+  survive between calls. Reach another player's page through
+  `page.context().browser().contexts()`.
+- Rolling numbers keep every digit in the DOM, so `textContent` reads
+  `7501234...` for 75. Read numbers from rows, the API or the accessibility
+  snapshot.
 - Headless Chromium renders WebGL on SwiftShader at about 400 ms per frame,
   so the desk's frame rate can't be judged there. CSS animations measure
   correctly.
@@ -58,4 +55,5 @@ you; delete it when the tool stops doing it.
 - Wait about 300 ms after a key press before measuring focus styles; the skip
   link and outline colors transition.
 - Stopping a background server with `pkill -f` on its own command pattern
-  also kills the calling shell. Run the cleanup in a separate call.
+  also kills the calling shell. Stop a process group by the PID you captured,
+  as `scripts/verify-stack down` does.
