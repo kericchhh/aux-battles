@@ -5,6 +5,19 @@ Project decisions and the reasons behind them, newest first. Design decisions
 [DESIGN.md](../DESIGN.md). Add an entry when a choice would otherwise be
 re-argued or undone by the next person or agent.
 
+## 2026-12-10: Agents share state through a work file
+
+Agents working on one feature share a committed work file,
+`docs/work/<KER-n>.md`, plus the Linear issue, as described in
+[agents/workflow.md](agents/workflow.md). Briefs kept in a scratchpad were
+lost after the frontend rework, and relaying every message through the lead
+hid each agent's notes from the others. The reviewer is treated as a grader,
+kept apart from the authors' reasoning, because a grader that reads the
+author's case tends to agree with it. A Claude reviewer is required: on the
+KER-24 review, three Gemini reviewers found nothing of substance that one
+Claude reviewer missed. Gate failures print the command or change that fixes
+them, because agents act on the last line they read.
+
 ## 2026-12-10: One deterministic Go gate
 
 `scripts/check-go` is the backend gate, and CI runs the same script. Its
