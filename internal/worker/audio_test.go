@@ -96,8 +96,10 @@ func TestAudioProcessorRejectsMissingStemWithoutPublishing(t *testing.T) {
 	if err == nil {
 		t.Fatal("processing without vocals succeeded")
 	}
-	if _, err := os.Stat(filepath.Join(root, "songs", job.SongID, "attempt-1")); !os.IsNotExist(err) {
-		t.Fatalf("incomplete output was published: %v", err)
+	for _, dir := range []string{"songs", "work"} {
+		if _, err := os.Stat(filepath.Join(root, dir, job.SongID, "attempt-1")); !os.IsNotExist(err) {
+			t.Fatalf("failed attempt left %s output: %v", dir, err)
+		}
 	}
 	decoder := json.NewDecoder(&logOutput)
 	var entry map[string]any

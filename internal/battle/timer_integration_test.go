@@ -15,23 +15,16 @@ func timedBattle(t *testing.T, rounds int32, hostAgo, guestAgo time.Duration) (*
 	t.Helper()
 	s, users, id, _ := activeBattle(t, rounds)
 	ctx := t.Context()
-	if _, err := s.pool.Exec(ctx, `UPDATE battles SET guess_seconds = 15 WHERE id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.pool.Exec(ctx, `UPDATE rounds SET host_stage_started_at = now() - make_interval(secs => $2),
+	execSQL(t, s, ctx, `UPDATE battles SET guess_seconds = 15 WHERE id = $1`, id)
+	execSQL(t, s, ctx, `UPDATE rounds SET host_stage_started_at = now() - make_interval(secs => $2),
 		guest_stage_started_at = now() - make_interval(secs => $3) WHERE battle_id = $1 AND status = 'GUESSING'`,
-		id, hostAgo.Seconds(), guestAgo.Seconds()); err != nil {
-		t.Fatal(err)
-	}
+		id, hostAgo.Seconds(), guestAgo.Seconds())
 	return s, ctx, users, id
 }
 
 func roundFor(t *testing.T, s *Service, ctx context.Context, user, id pgtype.UUID) RoundView {
 	t.Helper()
-	view, err := s.Get(ctx, user, id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, user, id)
 	if view.Round == nil {
 		t.Fatalf("no active round: %+v", view)
 	}
@@ -86,42 +79,30 @@ func TestTimeoutsCatchUpMissedStems(t *testing.T) {
 }
 
 func TestTimeoutsFinishRoundAfterOpponentGuessed(t *testing.T) {
-	s, ctx, users, id := timedBattle(t, 2, 0, 70*time.Second)
-	if _, err := s.SubmitGuess(ctx, users[0], roundIDFor(t, s, ctx, users[0], id), "Guest selection", 1); err != nil {
-		t.Fatal(err)
-	}
-	if expired, err := s.ExpireStages(ctx); err != nil || expired != 4 {
-		t.Fatalf("expired=%d err=%v", expired, err)
-	}
-	view, err := s.Get(ctx, users[1], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if view.Status != "ONGOING" || view.CurrentRound != 2 || view.Round == nil || view.Round.MyGuesses != 0 || view.Round.StageEndsAt == nil {
-		t.Fatalf("view after timed out round = %+v", view)
-	}
-	if remaining := view.Round.StageEndsAt.Sub(view.ServerTime); remaining < 13*time.Second || remaining > 15*time.Second {
-		t.Fatalf("next round deadline in %v, want a fresh 15s", remaining)
-	}
-	if len(view.CompletedRounds) != 1 || view.CompletedRounds[0].MyPoints != 0 || view.CompletedRounds[0].OpponentPoints != 100 {
-		t.Fatalf("completed rounds = %+v", view.CompletedRounds)
-	}
-}
-
-func TestTimeoutOnFinalRoundFinishesBattle(t *testing.T) {
-	s, ctx, users, id := timedBattle(t, 1, 0, 70*time.Second)
-	if _, err := s.SubmitGuess(ctx, users[0], roundIDFor(t, s, ctx, users[0], id), "Guest selection", 1); err != nil {
-		t.Fatal(err)
-	}
-	if expired, err := s.ExpireStages(ctx); err != nil || expired != 4 {
-		t.Fatalf("expired=%d err=%v", expired, err)
-	}
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if view.Status != "FINISHED" || view.EndReason == nil || *view.EndReason != "COMPLETED" || view.Outcome == nil || *view.Outcome != "WIN" || view.MyScore != 100 {
-		t.Fatalf("finished view = %+v", view)
+	for _, rounds := range []int32{1, 2} {
+		s, ctx, users, id := timedBattle(t, rounds, 0, 70*time.Second)
+		if _, err := s.SubmitGuess(ctx, users[0], roundIDFor(t, s, ctx, users[0], id), "Guest selection", 1); err != nil {
+			t.Fatal(err)
+		}
+		if expired, err := s.ExpireStages(ctx); err != nil || expired != 4 {
+			t.Fatalf("rounds=%d: expired=%d err=%v", rounds, expired, err)
+		}
+		view := viewFor(t, s, ctx, users[0], id)
+		if rounds == 1 {
+			if view.Status != "FINISHED" || view.EndReason == nil || *view.EndReason != "COMPLETED" || view.Outcome == nil || *view.Outcome != "WIN" || view.MyScore != 100 {
+				t.Fatalf("finished view = %+v", view)
+			}
+			continue
+		}
+		if view.Status != "ONGOING" || view.CurrentRound != 2 || view.Round == nil || view.Round.MyGuesses != 0 || view.Round.StageEndsAt == nil {
+			t.Fatalf("view after timed out round = %+v", view)
+		}
+		if remaining := view.Round.StageEndsAt.Sub(view.ServerTime); remaining < 13*time.Second || remaining > 15*time.Second {
+			t.Fatalf("next round deadline in %v, want a fresh 15s", remaining)
+		}
+		if len(view.CompletedRounds) != 1 || view.CompletedRounds[0].MyPoints != 100 || view.CompletedRounds[0].OpponentPoints != 0 {
+			t.Fatalf("completed rounds = %+v", view.CompletedRounds)
+		}
 	}
 }
 
@@ -130,10 +111,7 @@ func TestIdleTimedRoundCancelsBattle(t *testing.T) {
 	if expired, err := s.ExpireStages(ctx); err != nil || expired != 8 {
 		t.Fatalf("expired=%d err=%v", expired, err)
 	}
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, users[0], id)
 	if view.Status != "CANCELLED" || view.EndReason == nil || *view.EndReason != "TIMEOUT" || view.Outcome != nil || view.Round != nil {
 		t.Fatalf("idle battle view = %+v", view)
 	}
@@ -178,9 +156,7 @@ func TestGuessAfterSweptTimeoutReportsExpiredTime(t *testing.T) {
 
 func TestBrokenBattleDoesNotBlockOtherTimeouts(t *testing.T) {
 	s, ctx, users, broken := timedBattle(t, 1, 80*time.Second, 0)
-	if _, err := s.pool.Exec(ctx, `UPDATE rounds SET host_stage = 'MELODY' WHERE battle_id = $1`, broken); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE rounds SET host_stage = 'MELODY' WHERE battle_id = $1`, broken)
 	_, otherCtx, otherUsers, healthy := timedBattle(t, 1, 17*time.Second, 0)
 	expired, err := s.ExpireStages(ctx)
 	if err == nil || !strings.Contains(err.Error(), broken.String()) {
@@ -198,7 +174,7 @@ func TestBrokenBattleDoesNotBlockOtherTimeouts(t *testing.T) {
 }
 
 func TestGuessWithinGraceIsNotSwept(t *testing.T) {
-	s, ctx, users, id := timedBattle(t, 1, 15*time.Second+200*time.Millisecond, 0)
+	s, ctx, users, id := timedBattle(t, 1, 15*time.Second+300*time.Millisecond, 0)
 	roundID := roundIDFor(t, s, ctx, users[0], id)
 	var wg sync.WaitGroup
 	var result GuessResult
@@ -207,7 +183,7 @@ func TestGuessWithinGraceIsNotSwept(t *testing.T) {
 	wg.Go(func() { result, guessErr = s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1) })
 	wg.Go(func() { expired, sweepErr = s.ExpireStages(ctx) })
 	wg.Wait()
-	if guessErr != nil || sweepErr != nil || !result.Correct || expired != 0 {
+	if guessErr != nil || sweepErr != nil || !result.Correct || result.PointsAwarded != 100 || expired != 0 {
 		t.Fatalf("guess=%+v err=%v; sweep expired=%d err=%v", result, guessErr, expired, sweepErr)
 	}
 }
@@ -224,14 +200,6 @@ func TestLateGuessIsRejectedAfterRecordingTimeout(t *testing.T) {
 	result, err := s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 2)
 	if err != nil || !result.Correct || result.PointsAwarded != 75 {
 		t.Fatalf("bass guess = %+v, %v", result, err)
-	}
-}
-
-func TestGuessWithinGraceIsAccepted(t *testing.T) {
-	s, ctx, users, id := timedBattle(t, 1, 15*time.Second+300*time.Millisecond, 0)
-	result, err := s.SubmitGuess(ctx, users[0], roundIDFor(t, s, ctx, users[0], id), "Guest selection", 1)
-	if err != nil || !result.Correct || result.PointsAwarded != 100 {
-		t.Fatalf("guess within grace = %+v, %v", result, err)
 	}
 }
 
@@ -278,33 +246,13 @@ func TestConcurrentStageSweepsExpireOnce(t *testing.T) {
 func TestUntimedBattleNeverExpires(t *testing.T) {
 	s, users, id, _ := activeBattle(t, 1)
 	ctx := t.Context()
-	if _, err := s.pool.Exec(ctx, `UPDATE rounds SET host_stage_started_at = now() - interval '1 hour' WHERE battle_id = $1`, id); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE rounds SET host_stage_started_at = now() - interval '1 hour' WHERE battle_id = $1`, id)
 	if expired, err := s.ExpireStages(ctx); err != nil || expired != 0 {
 		t.Fatalf("expired=%d err=%v", expired, err)
 	}
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, users[0], id)
 	if view.GuessSeconds != nil || view.Round == nil || view.Round.StageEndsAt != nil {
 		t.Fatalf("untimed view = %+v", view)
-	}
-}
-
-func TestCreateStoresGuessTimer(t *testing.T) {
-	s, ctx, u := serviceFixture(t)
-	id, err := s.Create(ctx, u[0], 1, 30)
-	if err != nil {
-		t.Fatal(err)
-	}
-	view, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if view.GuessSeconds == nil || *view.GuessSeconds != 30 {
-		t.Fatalf("guessSeconds = %v", view.GuessSeconds)
 	}
 }
 
@@ -354,5 +302,53 @@ func TestStatsCountOnlyFinishedBattles(t *testing.T) {
 	}
 	if none, err := s.Stats(ctx, users[2]); err != nil || none != (Stats{}) {
 		t.Fatalf("stats without battles = %+v, %v", none, err)
+	}
+}
+
+func TestSweepUsesEachPlayersGuessCount(t *testing.T) {
+	s, ctx, users, id := timedBattle(t, 1, 0, 0)
+	round := firstRoundID(t, s, ctx, id)
+	for i, prior := range []int32{1, 2} {
+		for n := int32(1); n <= prior; n++ {
+			if _, err := s.SubmitGuess(ctx, users[i], round, "wrong", n); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	execSQL(t, s, ctx, `UPDATE rounds SET host_stage_started_at = now() - interval '17 seconds',
+		guest_stage_started_at = now() - interval '17 seconds' WHERE id = $1`, round)
+	if expired, err := s.ExpireStages(ctx); err != nil || expired != 2 {
+		t.Fatalf("expired=%d err=%v", expired, err)
+	}
+	for i, stage := range []Stage{"MELODY", "FULL"} {
+		var numbers []int32
+		if err := s.pool.QueryRow(ctx, `SELECT array_agg(number) FROM guesses
+			WHERE round_id = $1 AND user_id = $2 AND timed_out`, round, users[i]).Scan(&numbers); err != nil {
+			t.Fatal(err)
+		}
+		r := roundFor(t, s, ctx, users[i], id)
+		want := int32(i + 2)
+		if len(numbers) != 1 || numbers[0] != want || r.MyGuesses != want || r.MyStage != stage {
+			t.Fatalf("player %d: timeouts=%v guesses=%d stage=%s, want [%d] %d %s", i, numbers, r.MyGuesses, r.MyStage, want, want, stage)
+		}
+	}
+}
+
+func TestSweepDoesNotWaitForAnswerSong(t *testing.T) {
+	s, ctx, _, id := timedBattle(t, 1, 17*time.Second, 0)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var song pgtype.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM songs WHERE id =
+		(SELECT guest_song_id FROM rounds WHERE battle_id = $1) FOR UPDATE`, id).Scan(&song); err != nil {
+		t.Fatal(err)
+	}
+	sweep, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if expired, err := s.ExpireStages(sweep); err != nil || expired != 1 {
+		t.Fatalf("sweep with answer song locked: expired=%d err=%v", expired, err)
 	}
 }

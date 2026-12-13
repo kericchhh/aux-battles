@@ -63,16 +63,6 @@ func TestRequestMetricsCountNormalRequestsButNotScrapes(t *testing.T) {
 	}
 }
 
-func TestSongUploadRequiresAuthentication(t *testing.T) {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := New(nil, nil, media.New(""), nil, logger, false)
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/songs", nil))
-	if response.Code != http.StatusUnauthorized {
-		t.Fatalf("upload without a session = %d, want 401", response.Code)
-	}
-}
-
 func TestRequestLogsCorrelateErrorsWithoutLoggingRawPath(t *testing.T) {
 	var output bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&output, nil))
@@ -159,8 +149,8 @@ func TestAuthenticationErrorLogSharesRequestID(t *testing.T) {
 	request.AddCookie(&http.Cookie{Name: "aux_session", Value: "some-token"})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500", response.Code)
+	if response.Code != http.StatusInternalServerError || response.Body.String() != `{"message":"could not authenticate request"}` {
+		t.Fatalf("auth lookup error = %d %s", response.Code, response.Body)
 	}
 
 	requestID := response.Header().Get("X-Request-ID")

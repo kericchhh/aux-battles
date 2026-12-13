@@ -54,29 +54,28 @@ func (s *Service) saveLineup(ctx context.Context, q *dbgen.Queries, userID, batt
 		return "", err
 	}
 	isHost := b.HostID == userID
-	rounds, opponentReady, err := openLineupRounds(ctx, q, b, userID, isHost)
+	rounds, err := q.LineupRounds(ctx, dbgen.LineupRoundsParams{BattleID: battleID, IsHost: isHost})
 	if err != nil {
+		return "", fmt.Errorf("read lineup rounds: %w", err)
+	}
+	if err := checkLineupRounds(rounds, b.RoundCount); err != nil {
 		return "", err
 	}
 	if err := s.checkLineupSongs(ctx, q, songIDs); err != nil {
 		return "", err
 	}
-	if err := setLineupSongs(ctx, q, rounds, songIDs, isHost); err != nil {
-		return "", err
+	start := rounds.Opponent == rounds.Rounds
+	saved, err := q.SaveLineup(ctx, dbgen.SaveLineupParams{BattleID: battleID, IsHost: isHost, SongIds: songIDs, Start: start})
+	if err == nil && int(saved) != len(songIDs) {
+		err = fmt.Errorf("saved %d songs, want %d", saved, len(songIDs))
 	}
-	if err := touchBattle(ctx, q, battleID); err != nil {
-		return "", err
+	if err != nil {
+		return "", fmt.Errorf("save lineup: %w", err)
 	}
-	if !opponentReady {
-		return LineupWaiting, nil
+	if start {
+		return LineupStarted, nil
 	}
-	if err := one(q.ActivateFirstRound(ctx, battleID)); err != nil {
-		return "", fmt.Errorf("activate first round: %w", err)
-	}
-	if err := one(q.StartBattle(ctx, battleID)); err != nil {
-		return "", fmt.Errorf("start battle: %w", err)
-	}
-	return LineupStarted, nil
+	return LineupWaiting, nil
 }
 
 func lockLineupBattle(ctx context.Context, q *dbgen.Queries, userID, battleID pgtype.UUID, songCount int) (dbgen.Battle, error) {
@@ -96,57 +95,18 @@ func lockLineupBattle(ctx context.Context, q *dbgen.Queries, userID, battleID pg
 	return b, nil
 }
 
-func openLineupRounds(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, userID pgtype.UUID, isHost bool) ([]dbgen.ListBattleRoundsRow, bool, error) {
-	rounds, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: b.ID, UserID: userID})
-	if err != nil {
-		return nil, false, fmt.Errorf("read lineup rounds: %w", err)
-	}
-	if len(rounds) != int(b.RoundCount) {
-		return nil, false, errors.New("battle has an incomplete round set")
-	}
-	ownCount, opponentCount, err := countLineupSongs(rounds, isHost)
-	if err != nil {
-		return nil, false, err
-	}
-	if ownCount == len(rounds) {
-		return nil, false, ErrLineupConflict
-	}
-	if ownCount != 0 || (opponentCount != 0 && opponentCount != len(rounds)) {
-		return nil, false, errors.New("battle contains a partially saved lineup")
-	}
-	return rounds, opponentCount == len(rounds), nil
-}
-
-func countLineupSongs(rounds []dbgen.ListBattleRoundsRow, isHost bool) (own, opponent int, err error) {
-	for i, r := range rounds {
-		if r.RoundNumber != int32(i+1) || r.Status != "WAITING" {
-			return 0, 0, errors.New("battle has inconsistent lineup rounds")
-		}
-		mine, theirs := sides(isHost, r.HostSongID, r.GuestSongID)
-		if mine.Valid {
-			own++
-		}
-		if theirs.Valid {
-			opponent++
-		}
-	}
-	return own, opponent, nil
-}
-
-func setLineupSongs(ctx context.Context, q *dbgen.Queries, rounds []dbgen.ListBattleRoundsRow, songIDs []pgtype.UUID, isHost bool) error {
-	for i, r := range rounds {
-		if err := one(setRoundSong(ctx, q, r.ID, songIDs[i], isHost)); err != nil {
-			return fmt.Errorf("save lineup song: %w", err)
-		}
+func checkLineupRounds(r dbgen.LineupRoundsRow, roundCount int32) error {
+	switch {
+	case r.Rounds != roundCount:
+		return errors.New("battle has an incomplete round set")
+	case !r.Ordered:
+		return errors.New("battle has inconsistent lineup rounds")
+	case r.Own == r.Rounds:
+		return ErrLineupConflict
+	case r.Own != 0 || (r.Opponent != 0 && r.Opponent != r.Rounds):
+		return errors.New("battle contains a partially saved lineup")
 	}
 	return nil
-}
-
-func setRoundSong(ctx context.Context, q *dbgen.Queries, roundID, songID pgtype.UUID, isHost bool) (int64, error) {
-	if isHost {
-		return q.SetHostRoundSong(ctx, dbgen.SetHostRoundSongParams{ID: roundID, SongID: songID})
-	}
-	return q.SetGuestRoundSong(ctx, dbgen.SetGuestRoundSongParams{ID: roundID, SongID: songID})
 }
 
 func (s *Service) checkLineupSongs(ctx context.Context, q *dbgen.Queries, songIDs []pgtype.UUID) error {

@@ -20,29 +20,24 @@ func stageDeadline(b dbgen.Battle, s side) (time.Time, bool) {
 	return s.startedAt.Time.Add(time.Duration(b.GuessSeconds.Int32) * time.Second), true
 }
 
-func expireStages(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r dbgen.Round, isHost bool, now time.Time) (expired int, roundFinished bool, err error) {
-	for {
-		deadline, ok := stageDeadline(b, playerSide(r, isHost))
+func expireStages(ctx context.Context, q *dbgen.Queries, b dbgen.Battle, r *dbgen.Round, now time.Time, guesses int32, isHost bool) (expired int32, roundFinished bool, err error) {
+	for ; ; expired++ {
+		deadline, ok := stageDeadline(b, playerSide(*r, isHost))
 		if !ok || now.Before(deadline.Add(guessGrace)) {
 			return expired, false, nil
 		}
-		userID, _ := sides(isHost, b.HostID, b.GuestID)
-		guesses, err := q.CountRoundGuesses(ctx, dbgen.CountRoundGuessesParams{RoundID: r.ID, UserID: userID})
-		if err != nil {
-			return expired, false, fmt.Errorf("count round guesses: %w", err)
-		}
-		if guesses >= maxGuesses {
+		number := guesses + expired + 1
+		if number > maxGuesses {
 			return expired, false, errors.New("round has inconsistent player progress")
 		}
-		result, updated, err := recordGuess(ctx, q, b, r, isHost, guessInput{number: guesses + 1, timedOut: true}, deadline)
+		result, updated, err := recordGuess(ctx, q, b, *r, isHost, guessInput{number: number, timedOut: true}, deadline)
 		if err != nil {
 			return expired, false, err
 		}
-		expired++
 		if result.RoundFinished {
-			return expired, true, nil
+			return expired + 1, true, nil
 		}
-		r = updated
+		*r = updated
 	}
 }
 
@@ -85,25 +80,17 @@ func (s *Service) expireNextStage(ctx context.Context, skip []pgtype.UUID) (pgty
 	return id, expired, nil
 }
 
-func expireLockedRound(ctx context.Context, q *dbgen.Queries, row dbgen.LockNextExpiredStageRow) (int, error) {
-	now, err := q.CurrentTime(ctx)
+func expireLockedRound(ctx context.Context, q *dbgen.Queries, stage dbgen.LockNextExpiredStageRow) (int, error) {
+	row, err := q.LockExpiredRound(ctx, dbgen.LockExpiredRoundParams{
+		RoundID: stage.RoundID, HostID: stage.Battle.HostID, GuestID: stage.Battle.GuestID,
+	})
 	if err != nil {
-		return 0, fmt.Errorf("read database time: %w", err)
+		return 0, fmt.Errorf("lock expired round: %w", err)
 	}
-	expired := 0
-	for _, isHost := range []bool{true, false} {
-		r, err := q.LockRoundForBattle(ctx, dbgen.LockRoundForBattleParams{ID: row.RoundID, BattleID: row.Battle.ID})
-		if err != nil {
-			return 0, fmt.Errorf("lock expired round: %w", err)
-		}
-		n, finished, err := expireStages(ctx, q, row.Battle, r, isHost, now.Time)
-		if err != nil {
-			return 0, err
-		}
-		expired += n
-		if finished {
-			break
-		}
+	host, finished, err := expireStages(ctx, q, stage.Battle, &row.Round, row.Now.Time, row.HostGuesses, true)
+	if err != nil || finished {
+		return int(host), err
 	}
-	return expired, nil
+	guest, _, err := expireStages(ctx, q, stage.Battle, &row.Round, row.Now.Time, row.GuestGuesses, false)
+	return int(host + guest), err
 }

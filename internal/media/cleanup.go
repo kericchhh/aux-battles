@@ -29,18 +29,11 @@ type Removed struct {
 
 func (s Store) Cleanup(ctx context.Context, refs References) (Removed, error) {
 	var removed Removed
-	incoming, err := s.dir("incoming")
+	root, err := filepath.Abs(s.root)
 	if err != nil {
 		return removed, err
 	}
-	work, err := s.dir("work")
-	if err != nil {
-		return removed, err
-	}
-	songs, err := s.dir("songs")
-	if err != nil {
-		return removed, err
-	}
+	incoming, work, songs := filepath.Join(root, "incoming"), filepath.Join(root, "work"), filepath.Join(root, "songs")
 
 	needed := make(map[string]bool, len(refs.Inputs))
 	for _, path := range refs.Inputs {
@@ -49,7 +42,7 @@ func (s Store) Cleanup(ctx context.Context, refs References) (Removed, error) {
 	referenced := make(map[string]bool)
 	for _, path := range refs.Outputs {
 		if within(songs, path) {
-			referenced[filepath.Clean(filepath.Dir(path))] = true
+			referenced[filepath.Dir(path)] = true
 		}
 	}
 
@@ -57,11 +50,13 @@ func (s Store) Cleanup(ctx context.Context, refs References) (Removed, error) {
 	if err := cleanupIncoming(ctx, incoming, needed, cutoff, &removed); err != nil {
 		return removed, err
 	}
-	if err := cleanupAttempts(ctx, work, refs.ActiveAttempts, nil, cutoff, &removed); err != nil {
-		return removed, err
-	}
-	if err := cleanupAttempts(ctx, songs, refs.ActiveAttempts, referenced, cutoff, &removed); err != nil {
-		return removed, err
+	for _, sweep := range []attemptSweep{
+		{root: work, active: refs.ActiveAttempts, cutoff: cutoff, removed: &removed},
+		{root: songs, active: refs.ActiveAttempts, referenced: referenced, cutoff: cutoff, removed: &removed},
+	} {
+		if err := sweep.run(ctx); err != nil {
+			return removed, err
+		}
 	}
 	return removed, nil
 }
@@ -109,31 +104,31 @@ func removeStaleInput(entry os.DirEntry, path string, cutoff time.Time) (bool, e
 }
 
 type attemptSweep struct {
+	root       string
 	active     map[string]int32
 	referenced map[string]bool
 	cutoff     time.Time
 	removed    *Removed
 }
 
-func cleanupAttempts(ctx context.Context, root string, active map[string]int32, referenced map[string]bool, cutoff time.Time, removed *Removed) error {
-	songDirs, err := readDirectory(root)
+func (s attemptSweep) run(ctx context.Context) error {
+	songDirs, err := readDirectory(s.root)
 	if err != nil {
 		return fmt.Errorf("read song media directory: %w", err)
 	}
-	sweep := attemptSweep{active: active, referenced: referenced, cutoff: cutoff, removed: removed}
 	for _, songDir := range songDirs {
 		if !songDir.IsDir() {
 			continue
 		}
-		if err := sweep.song(ctx, root, songDir.Name()); err != nil {
+		if err := s.song(ctx, songDir.Name()); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s attemptSweep) song(ctx context.Context, root, song string) error {
-	songPath := filepath.Join(root, song)
+func (s attemptSweep) song(ctx context.Context, song string) error {
+	songPath := filepath.Join(s.root, song)
 	attemptDirs, err := readDirectory(songPath)
 	if err != nil {
 		return fmt.Errorf("read song attempts: %w", err)
@@ -143,7 +138,8 @@ func (s attemptSweep) song(ctx context.Context, root, song string) error {
 			return err
 		}
 		path := filepath.Join(songPath, attemptDir.Name())
-		if !s.removable(song, attemptDir, path) {
+		attempt, ok := attemptNumber(attemptDir)
+		if !ok || s.referenced[path] || (s.active[song] > 0 && s.active[song] == attempt) {
 			continue
 		}
 		if err := s.removeStale(attemptDir, path); err != nil {
@@ -151,14 +147,6 @@ func (s attemptSweep) song(ctx context.Context, root, song string) error {
 		}
 	}
 	return nil
-}
-
-func (s attemptSweep) removable(song string, dir os.DirEntry, path string) bool {
-	attempt, ok := attemptNumber(dir)
-	if !ok || s.referenced[path] {
-		return false
-	}
-	return s.active[song] <= 0 || s.active[song] != attempt
 }
 
 func attemptNumber(dir os.DirEntry) (int32, bool) {

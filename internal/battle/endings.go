@@ -130,3 +130,10 @@ func endBattle(ctx context.Context, q *dbgen.Queries, end dbgen.EndBattleParams)
 	}
 	return nil
 }
+
+func one(count int64, err error) error {
+	if err == nil && count != 1 {
+		err = fmt.Errorf("affected %d rows, want 1", count)
+	}
+	return err
+}

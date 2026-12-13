@@ -11,7 +11,9 @@ func TestLeaseRenewalHasIndependentQueryDeadline(t *testing.T) {
 	ticks := make(chan time.Time, 1)
 	ticks <- time.Now()
 	queryErr := errors.New("renewal failed")
-	err := maintainLease(context.Background(), ticks, func(ctx context.Context) error {
+	parent, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err := maintainLease(parent, ticks, func(ctx context.Context) error {
 		deadline, ok := ctx.Deadline()
 		remaining := time.Until(deadline)
 		if !ok || remaining <= 0 || remaining > 5*time.Second {

@@ -8,26 +8,16 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/live"
 	"github.com/kericchhh/aux-battles/internal/media"
 )
 
 func TestBattleEventsStreamChanges(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL live update test")
-	}
-	pool, err := pgxpool.New(t.Context(), url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	pool := testPool(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	hub := live.NewHub(pool, logger)
 	hubCtx, stopHub := context.WithCancel(context.Background())
@@ -139,18 +129,8 @@ func streamStatus(t *testing.T, url string, cookie *http.Cookie) int {
 }
 
 func TestStatsResponseShape(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL stats test")
-	}
-	pool, err := pgxpool.New(t.Context(), url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	db, cookie := catalogUser(t, pool)
-	handler := New(db, pool, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
-	response := authTestRequest(handler, http.MethodGet, "/users/me/stats", "", cookie)
+	a := newAdminTest(t)
+	response := authTestRequest(a.handler, http.MethodGet, "/users/me/stats", "", a.host)
 	want := `{"played":0,"wins":0,"losses":0,"draws":0,"bestScore":0,"averageScore":0}`
 	if response.Code != http.StatusOK || response.Body.String() != want || response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("stats = %d %s", response.Code, response.Body.String())

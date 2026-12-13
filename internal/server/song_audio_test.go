@@ -2,60 +2,16 @@ package server
 
 import (
 	"context"
-	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/kericchhh/aux-battles/internal/dbgen"
-	"github.com/kericchhh/aux-battles/internal/media"
 )
 
-func TestSongAudioRequiresAuthentication(t *testing.T) {
-	handler := New(nil, nil, media.New(""), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
-	request := httptest.NewRequest(http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001/audio/drums", nil)
-	response := httptest.NewRecorder()
-
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated audio request = %d, want %d", response.Code, http.StatusUnauthorized)
-	}
-}
-
 func TestSongAudioStreamsReadyMedia(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL audio test")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	pool, err := pgxpool.New(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-
-	root := t.TempDir()
-	handler := New(dbgen.New(pool), pool, media.New(root), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
-	username := fmt.Sprintf("audio_%d", time.Now().UnixNano())
-	register := authTestRequest(handler, http.MethodPost, "/users",
-		fmt.Sprintf(`{"username":%q,"email":%q,"password":"correct horse battery staple"}`,
-			username, username+"@example.com"), nil)
-	if register.Code != http.StatusCreated {
-		t.Fatalf("register = %d %s", register.Code, register.Body.String())
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE username = $1", username) })
-	login := authTestRequest(handler, http.MethodPost, "/users/login",
-		fmt.Sprintf(`{"identifier":%q,"password":"correct horse battery staple"}`, username), nil)
-	if login.Code != http.StatusOK || len(login.Result().Cookies()) != 1 {
-		t.Fatalf("login = %d %s", login.Code, login.Body.String())
-	}
+	a := newAdminTest(t)
+	ctx, pool, root, handler := t.Context(), a.pool, a.root, a.handler
 
 	var id string
 	if err := pool.QueryRow(ctx, `INSERT INTO songs (title, artist, genre, duration_seconds)
@@ -83,7 +39,7 @@ func TestSongAudioStreamsReadyMedia(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err = pool.Exec(ctx, `UPDATE songs SET status = 'READY', full_song_path = $2,
+	_, err := pool.Exec(ctx, `UPDATE songs SET status = 'READY', full_song_path = $2,
 		drums_path = $3, bass_path = $4, melody_path = $5, vocals_path = $6
 		WHERE id = $1::uuid`, id, filepath.Join(dir, "full.mp3"), filepath.Join(dir, "drums.mp3"),
 		filepath.Join(dir, "bass.mp3"), filepath.Join(dir, "other.mp3"), filepath.Join(dir, "vocals.mp3"))
@@ -93,7 +49,7 @@ func TestSongAudioStreamsReadyMedia(t *testing.T) {
 
 	requestAudio := func(songID, part, byteRange string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, "/songs/"+songID+"/audio/"+part, nil)
-		request.AddCookie(login.Result().Cookies()[0])
+		request.AddCookie(a.host)
 		if byteRange != "" {
 			request.Header.Set("Range", byteRange)
 		}

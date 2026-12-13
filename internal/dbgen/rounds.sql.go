@@ -11,112 +11,53 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const activateRound = `-- name: ActivateRound :execrows
-UPDATE rounds SET status = 'GUESSING', host_stage_started_at = now(), guest_stage_started_at = now()
-WHERE battle_id = $1 AND round_number = $2 AND status = 'WAITING'
-  AND host_song_id IS NOT NULL AND guest_song_id IS NOT NULL
+const finishRound = `-- name: FinishRound :one
+WITH done AS (
+    UPDATE rounds SET status = 'FINISHED'
+    WHERE id = $1::uuid AND status = 'GUESSING' AND host_finished AND guest_finished
+    RETURNING battle_id, round_number
+), abandoned AS (
+    SELECT $2::boolean
+        AND NOT EXISTS (SELECT 1 FROM guesses WHERE round_id = $1::uuid AND NOT timed_out) AS yes
+), next AS (
+    UPDATE rounds n SET status = 'GUESSING', host_stage_started_at = now(), guest_stage_started_at = now()
+    FROM done, abandoned
+    WHERE NOT abandoned.yes AND n.battle_id = done.battle_id AND n.round_number = done.round_number + 1
+      AND n.status = 'WAITING' AND n.host_song_id IS NOT NULL AND n.guest_song_id IS NOT NULL
+    RETURNING n.round_number
+), totals AS (
+    SELECT sum(host_points) AS host, sum(guest_points) AS guest, count(*) AS rounds,
+        count(*) FILTER (WHERE status = 'FINISHED' OR id = $1::uuid) AS finished
+    FROM rounds WHERE battle_id = (SELECT battle_id FROM done)
+)
+UPDATE battles b SET
+    current_round = coalesce((SELECT round_number FROM next), b.current_round),
+    status = CASE WHEN abandoned.yes THEN 'CANCELLED' WHEN EXISTS (SELECT 1 FROM next) THEN 'ONGOING' ELSE 'FINISHED' END,
+    end_reason = CASE WHEN abandoned.yes THEN 'TIMEOUT' WHEN NOT EXISTS (SELECT 1 FROM next) THEN 'COMPLETED' END,
+    winner_id = CASE WHEN abandoned.yes OR EXISTS (SELECT 1 FROM next) THEN NULL
+        WHEN totals.host > totals.guest THEN b.host_id WHEN totals.guest > totals.host THEN b.guest_id END
+FROM done, abandoned, totals
+WHERE b.id = done.battle_id AND b.status = 'ONGOING' AND b.current_round = done.round_number
+  AND (abandoned.yes OR EXISTS (SELECT 1 FROM next) OR b.current_round = b.round_count)
+RETURNING b.status,
+    (b.status <> 'FINISHED' OR (totals.rounds = b.round_count AND totals.finished = totals.rounds AND b.guest_id IS NOT NULL))::boolean AS scores_complete
 `
 
-type ActivateRoundParams struct {
-	BattleID    pgtype.UUID
-	RoundNumber int32
+type FinishRoundParams struct {
+	RoundID  pgtype.UUID
+	TimedOut bool
 }
 
-func (q *Queries) ActivateRound(ctx context.Context, arg ActivateRoundParams) (int64, error) {
-	result, err := q.db.Exec(ctx, activateRound, arg.BattleID, arg.RoundNumber)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type FinishRoundRow struct {
+	Status         string
+	ScoresComplete bool
 }
 
-const countPlayedRoundGuesses = `-- name: CountPlayedRoundGuesses :one
-SELECT count(*)::integer FROM guesses WHERE round_id = $1 AND NOT timed_out
-`
-
-func (q *Queries) CountPlayedRoundGuesses(ctx context.Context, roundID pgtype.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, countPlayedRoundGuesses, roundID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const countRoundGuesses = `-- name: CountRoundGuesses :one
-SELECT count(*)::integer FROM guesses WHERE round_id = $1 AND user_id = $2
-`
-
-type CountRoundGuessesParams struct {
-	RoundID pgtype.UUID
-	UserID  pgtype.UUID
-}
-
-func (q *Queries) CountRoundGuesses(ctx context.Context, arg CountRoundGuessesParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countRoundGuesses, arg.RoundID, arg.UserID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const currentTime = `-- name: CurrentTime :one
-SELECT now()::timestamptz
-`
-
-func (q *Queries) CurrentTime(ctx context.Context) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, currentTime)
-	var column_1 pgtype.Timestamptz
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const finishRound = `-- name: FinishRound :execrows
-UPDATE rounds SET status = 'FINISHED'
-WHERE id = $1 AND status = 'GUESSING' AND host_finished AND guest_finished
-`
-
-func (q *Queries) FinishRound(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, finishRound, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const getBattleTotals = `-- name: GetBattleTotals :one
-SELECT count(*)::integer AS rounds,
-    count(*) FILTER (WHERE status = 'FINISHED')::integer AS finished_rounds,
-    COALESCE(sum(host_points), 0)::integer AS host_total,
-    COALESCE(sum(guest_points), 0)::integer AS guest_total
-FROM rounds WHERE battle_id = $1
-`
-
-type GetBattleTotalsRow struct {
-	Rounds         int32
-	FinishedRounds int32
-	HostTotal      int32
-	GuestTotal     int32
-}
-
-func (q *Queries) GetBattleTotals(ctx context.Context, battleID pgtype.UUID) (GetBattleTotalsRow, error) {
-	row := q.db.QueryRow(ctx, getBattleTotals, battleID)
-	var i GetBattleTotalsRow
-	err := row.Scan(
-		&i.Rounds,
-		&i.FinishedRounds,
-		&i.HostTotal,
-		&i.GuestTotal,
-	)
+func (q *Queries) FinishRound(ctx context.Context, arg FinishRoundParams) (FinishRoundRow, error) {
+	row := q.db.QueryRow(ctx, finishRound, arg.RoundID, arg.TimedOut)
+	var i FinishRoundRow
+	err := row.Scan(&i.Status, &i.ScoresComplete)
 	return i, err
-}
-
-const getRoundAnswer = `-- name: GetRoundAnswer :one
-SELECT title FROM songs WHERE id = $1 AND status = 'READY' FOR SHARE
-`
-
-func (q *Queries) GetRoundAnswer(ctx context.Context, id pgtype.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, getRoundAnswer, id)
-	var title string
-	err := row.Scan(&title)
-	return title, err
 }
 
 const getRoundAudioForPlayer = `-- name: GetRoundAudioForPlayer :one
@@ -162,123 +103,172 @@ func (q *Queries) GetRoundAudioForPlayer(ctx context.Context, arg GetRoundAudioF
 	return i, err
 }
 
-const guessTimedOut = `-- name: GuessTimedOut :one
-SELECT coalesce(bool_or(timed_out), false)::boolean FROM guesses
-WHERE round_id = $1 AND user_id = $2 AND number = $3
+const lockExpiredRound = `-- name: LockExpiredRound :one
+SELECT r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, r.deleted_host_title, r.deleted_host_artist, r.deleted_guest_title, r.deleted_guest_artist, now()::timestamptz AS now,
+    (SELECT count(*) FROM guesses g WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS host_guesses,
+    (SELECT count(*) FROM guesses g WHERE g.round_id = r.id AND g.user_id = $2::uuid)::integer AS guest_guesses
+FROM rounds r
+WHERE r.id = $3::uuid
+FOR UPDATE
 `
 
-type GuessTimedOutParams struct {
+type LockExpiredRoundParams struct {
+	HostID  pgtype.UUID
+	GuestID pgtype.UUID
 	RoundID pgtype.UUID
+}
+
+type LockExpiredRoundRow struct {
+	Round        Round
+	Now          pgtype.Timestamptz
+	HostGuesses  int32
+	GuestGuesses int32
+}
+
+func (q *Queries) LockExpiredRound(ctx context.Context, arg LockExpiredRoundParams) (LockExpiredRoundRow, error) {
+	row := q.db.QueryRow(ctx, lockExpiredRound, arg.HostID, arg.GuestID, arg.RoundID)
+	var i LockExpiredRoundRow
+	err := row.Scan(
+		&i.Round.ID,
+		&i.Round.BattleID,
+		&i.Round.RoundNumber,
+		&i.Round.HostSongID,
+		&i.Round.GuestSongID,
+		&i.Round.HostStage,
+		&i.Round.GuestStage,
+		&i.Round.HostPoints,
+		&i.Round.GuestPoints,
+		&i.Round.HostFinished,
+		&i.Round.GuestFinished,
+		&i.Round.Status,
+		&i.Round.HostStageStartedAt,
+		&i.Round.GuestStageStartedAt,
+		&i.Round.DeletedHostTitle,
+		&i.Round.DeletedHostArtist,
+		&i.Round.DeletedGuestTitle,
+		&i.Round.DeletedGuestArtist,
+		&i.Now,
+		&i.HostGuesses,
+		&i.GuestGuesses,
+	)
+	return i, err
+}
+
+const lockGuess = `-- name: LockGuess :one
+SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds, r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, r.deleted_host_title, r.deleted_host_artist, r.deleted_guest_title, r.deleted_guest_artist, now()::timestamptz AS now,
+    (SELECT count(*) FROM guesses g WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS guesses,
+    (SELECT coalesce(bool_or(g.timed_out), false) FROM guesses g
+        WHERE g.round_id = r.id AND g.user_id = $1::uuid AND g.number = $2::integer)::boolean AS number_timed_out,
+    (SELECT CASE WHEN bool_or(p.round_number = r.round_number - 1)
+            THEN 1 + coalesce(bool_or(p.round_number = r.round_number - 2), false)::integer ELSE 0 END
+        FROM rounds p WHERE p.battle_id = r.battle_id AND p.status = 'FINISHED'
+            AND p.round_number IN (r.round_number - 1, r.round_number - 2)
+            AND CASE WHEN b.host_id = $1::uuid THEN p.host_points ELSE p.guest_points END > 0)::integer AS streak,
+    (SELECT count(*) FROM rounds a WHERE a.battle_id = r.battle_id)::integer AS rounds,
+    (CASE WHEN b.host_id = $1::uuid THEN r.guest_song_id ELSE r.host_song_id END IS NOT NULL)::boolean AS has_target,
+    (answer.title IS NOT NULL)::boolean AS has_answer, coalesce(answer.title, '')::text AS answer
+FROM rounds r JOIN battles b ON b.id = r.battle_id
+LEFT JOIN LATERAL (SELECT s.title FROM songs s
+    WHERE s.id = CASE WHEN b.host_id = $1::uuid THEN r.guest_song_id ELSE r.host_song_id END
+        AND s.status = 'READY'
+    FOR SHARE) answer ON true
+WHERE r.id = $3::uuid
+  AND (b.host_id = $1::uuid OR b.guest_id = $1::uuid)
+FOR UPDATE OF b, r
+`
+
+type LockGuessParams struct {
 	UserID  pgtype.UUID
 	Number  int32
+	RoundID pgtype.UUID
 }
 
-func (q *Queries) GuessTimedOut(ctx context.Context, arg GuessTimedOutParams) (bool, error) {
-	row := q.db.QueryRow(ctx, guessTimedOut, arg.RoundID, arg.UserID, arg.Number)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
+type LockGuessRow struct {
+	Battle         Battle
+	Round          Round
+	Now            pgtype.Timestamptz
+	Guesses        int32
+	NumberTimedOut bool
+	Streak         int32
+	Rounds         int32
+	HasTarget      bool
+	HasAnswer      bool
+	Answer         string
 }
 
-const insertRoundGuess = `-- name: InsertRoundGuess :execrows
-INSERT INTO guesses(round_id, user_id, number, guess, correct, points_awarded, timed_out)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-`
-
-type InsertRoundGuessParams struct {
-	RoundID       pgtype.UUID
-	UserID        pgtype.UUID
-	Number        int32
-	Guess         string
-	Correct       bool
-	PointsAwarded int32
-	TimedOut      bool
-}
-
-func (q *Queries) InsertRoundGuess(ctx context.Context, arg InsertRoundGuessParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertRoundGuess,
-		arg.RoundID,
-		arg.UserID,
-		arg.Number,
-		arg.Guess,
-		arg.Correct,
-		arg.PointsAwarded,
-		arg.TimedOut,
+func (q *Queries) LockGuess(ctx context.Context, arg LockGuessParams) (LockGuessRow, error) {
+	row := q.db.QueryRow(ctx, lockGuess, arg.UserID, arg.Number, arg.RoundID)
+	var i LockGuessRow
+	err := row.Scan(
+		&i.Battle.ID,
+		&i.Battle.HostID,
+		&i.Battle.GuestID,
+		&i.Battle.InviteCode,
+		&i.Battle.Status,
+		&i.Battle.RoundCount,
+		&i.Battle.CurrentRound,
+		&i.Battle.WinnerID,
+		&i.Battle.CreatedAt,
+		&i.Battle.LastActivityAt,
+		&i.Battle.EndReason,
+		&i.Battle.GuessSeconds,
+		&i.Round.ID,
+		&i.Round.BattleID,
+		&i.Round.RoundNumber,
+		&i.Round.HostSongID,
+		&i.Round.GuestSongID,
+		&i.Round.HostStage,
+		&i.Round.GuestStage,
+		&i.Round.HostPoints,
+		&i.Round.GuestPoints,
+		&i.Round.HostFinished,
+		&i.Round.GuestFinished,
+		&i.Round.Status,
+		&i.Round.HostStageStartedAt,
+		&i.Round.GuestStageStartedAt,
+		&i.Round.DeletedHostTitle,
+		&i.Round.DeletedHostArtist,
+		&i.Round.DeletedGuestTitle,
+		&i.Round.DeletedGuestArtist,
+		&i.Now,
+		&i.Guesses,
+		&i.NumberTimedOut,
+		&i.Streak,
+		&i.Rounds,
+		&i.HasTarget,
+		&i.HasAnswer,
+		&i.Answer,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return i, err
 }
 
-const lockRoundBattleForPlayer = `-- name: LockRoundBattleForPlayer :one
-SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds FROM battles b JOIN rounds r ON r.battle_id = b.id
+const lockGuessBattle = `-- name: LockGuessBattle :exec
+SELECT b.id FROM rounds r JOIN battles b ON b.id = r.battle_id
 WHERE r.id = $1::uuid
   AND (b.host_id = $2::uuid OR b.guest_id = $2::uuid)
 FOR UPDATE OF b
 `
 
-type LockRoundBattleForPlayerParams struct {
+type LockGuessBattleParams struct {
 	RoundID pgtype.UUID
 	UserID  pgtype.UUID
 }
 
-func (q *Queries) LockRoundBattleForPlayer(ctx context.Context, arg LockRoundBattleForPlayerParams) (Battle, error) {
-	row := q.db.QueryRow(ctx, lockRoundBattleForPlayer, arg.RoundID, arg.UserID)
-	var i Battle
-	err := row.Scan(
-		&i.ID,
-		&i.HostID,
-		&i.GuestID,
-		&i.InviteCode,
-		&i.Status,
-		&i.RoundCount,
-		&i.CurrentRound,
-		&i.WinnerID,
-		&i.CreatedAt,
-		&i.LastActivityAt,
-		&i.EndReason,
-		&i.GuessSeconds,
-	)
-	return i, err
+func (q *Queries) LockGuessBattle(ctx context.Context, arg LockGuessBattleParams) error {
+	_, err := q.db.Exec(ctx, lockGuessBattle, arg.RoundID, arg.UserID)
+	return err
 }
 
-const lockRoundForBattle = `-- name: LockRoundForBattle :one
-SELECT id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at, deleted_host_title, deleted_host_artist, deleted_guest_title, deleted_guest_artist FROM rounds WHERE id = $1 AND battle_id = $2 FOR UPDATE
-`
-
-type LockRoundForBattleParams struct {
-	ID       pgtype.UUID
-	BattleID pgtype.UUID
-}
-
-func (q *Queries) LockRoundForBattle(ctx context.Context, arg LockRoundForBattleParams) (Round, error) {
-	row := q.db.QueryRow(ctx, lockRoundForBattle, arg.ID, arg.BattleID)
-	var i Round
-	err := row.Scan(
-		&i.ID,
-		&i.BattleID,
-		&i.RoundNumber,
-		&i.HostSongID,
-		&i.GuestSongID,
-		&i.HostStage,
-		&i.GuestStage,
-		&i.HostPoints,
-		&i.GuestPoints,
-		&i.HostFinished,
-		&i.GuestFinished,
-		&i.Status,
-		&i.HostStageStartedAt,
-		&i.GuestStageStartedAt,
-		&i.DeletedHostTitle,
-		&i.DeletedHostArtist,
-		&i.DeletedGuestTitle,
-		&i.DeletedGuestArtist,
-	)
-	return i, err
-}
-
-const updateRoundPlayerProgress = `-- name: UpdateRoundPlayerProgress :one
+const recordGuess = `-- name: RecordGuess :one
+WITH saved AS (
+    INSERT INTO guesses(round_id, user_id, number, guess, correct, points_awarded, timed_out)
+    VALUES ($6::uuid, $7::uuid, $8::integer, $9::text,
+        $10::boolean, $3::integer, $11::boolean)
+    RETURNING round_id
+), touched AS (
+    UPDATE battles SET last_activity_at = now()
+    WHERE id = $12::uuid AND NOT $11::boolean
+)
 UPDATE rounds SET
     host_stage = CASE WHEN $1::boolean THEN $2::text ELSE host_stage END,
     guest_stage = CASE WHEN NOT $1::boolean THEN $2::text ELSE guest_stage END,
@@ -288,28 +278,40 @@ UPDATE rounds SET
     guest_finished = CASE WHEN NOT $1::boolean THEN $4::boolean ELSE guest_finished END,
     host_stage_started_at = CASE WHEN $1::boolean THEN $5::timestamptz ELSE host_stage_started_at END,
     guest_stage_started_at = CASE WHEN NOT $1::boolean THEN $5::timestamptz ELSE guest_stage_started_at END
-WHERE id = $6::uuid AND status = 'GUESSING'
+WHERE id = (SELECT round_id FROM saved) AND status = 'GUESSING'
   AND NOT CASE WHEN $1::boolean THEN host_finished ELSE guest_finished END
 RETURNING id, battle_id, round_number, host_song_id, guest_song_id, host_stage, guest_stage, host_points, guest_points, host_finished, guest_finished, status, host_stage_started_at, guest_stage_started_at, deleted_host_title, deleted_host_artist, deleted_guest_title, deleted_guest_artist
 `
 
-type UpdateRoundPlayerProgressParams struct {
+type RecordGuessParams struct {
 	IsHost         bool
 	Stage          string
 	Points         int32
 	Finished       bool
 	StageStartedAt pgtype.Timestamptz
-	ID             pgtype.UUID
+	RoundID        pgtype.UUID
+	UserID         pgtype.UUID
+	Number         int32
+	Guess          string
+	Correct        bool
+	TimedOut       bool
+	BattleID       pgtype.UUID
 }
 
-func (q *Queries) UpdateRoundPlayerProgress(ctx context.Context, arg UpdateRoundPlayerProgressParams) (Round, error) {
-	row := q.db.QueryRow(ctx, updateRoundPlayerProgress,
+func (q *Queries) RecordGuess(ctx context.Context, arg RecordGuessParams) (Round, error) {
+	row := q.db.QueryRow(ctx, recordGuess,
 		arg.IsHost,
 		arg.Stage,
 		arg.Points,
 		arg.Finished,
 		arg.StageStartedAt,
-		arg.ID,
+		arg.RoundID,
+		arg.UserID,
+		arg.Number,
+		arg.Guess,
+		arg.Correct,
+		arg.TimedOut,
+		arg.BattleID,
 	)
 	var i Round
 	err := row.Scan(

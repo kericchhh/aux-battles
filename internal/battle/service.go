@@ -165,30 +165,35 @@ type Song struct {
 }
 
 func (s *Service) Get(ctx context.Context, userID, id pgtype.UUID) (View, error) {
-	var view View
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		var err error
-		view, err = loadView(ctx, dbgen.New(tx), userID, id)
-		return err
-	})
-	return view, err
+	return loadView(ctx, dbgen.New(s.pool), userID, id)
 }
 
 func loadView(ctx context.Context, q *dbgen.Queries, userID, id pgtype.UUID) (View, error) {
-	row, err := q.GetBattleView(ctx, dbgen.GetBattleViewParams{ID: id, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return View{}, ErrNotFound
-	}
+	rows, err := q.GetBattleView(ctx, dbgen.GetBattleViewParams{ID: id, UserID: userID})
 	if err != nil {
 		return View{}, fmt.Errorf("read battle: %w", err)
 	}
-	rounds, err := q.ListBattleRounds(ctx, dbgen.ListBattleRoundsParams{BattleID: id, UserID: userID})
-	if err != nil {
-		return View{}, fmt.Errorf("read battle rounds: %w", err)
+	if len(rows) == 0 {
+		return View{}, ErrNotFound
 	}
-	view := playerView(row.Battle, battlePlayers{host: row.HostUsername, guest: row.GuestUsername}, rounds, userID)
-	view.ServerTime = row.ServerTime.Time
+	rounds := make([]dbgen.ListBattleRoundsRow, 0, MaxRounds)
+	for _, r := range rows {
+		if r.RoundID.Valid {
+			rounds = append(rounds, viewRound(r))
+		}
+	}
+	head := rows[0]
+	view := playerView(head.Battle, battlePlayers{host: head.HostUsername, guest: pgtype.Text{String: head.GuestUsername, Valid: head.Battle.GuestID.Valid}}, rounds, userID)
+	view.ServerTime = head.ServerTime.Time
 	return view, nil
+}
+
+func viewRound(r dbgen.GetBattleViewRow) dbgen.ListBattleRoundsRow {
+	return dbgen.ListBattleRoundsRow{ID: r.RoundID, RoundNumber: r.RoundNumber.Int32, Status: r.RoundStatus.String,
+		HostStage: r.HostStage.String, GuestStage: r.GuestStage.String, HostPoints: r.HostPoints.Int32, GuestPoints: r.GuestPoints.Int32,
+		HostFinished: r.HostFinished.Bool, GuestFinished: r.GuestFinished.Bool,
+		HostStageStartedAt: r.HostStageStartedAt, GuestStageStartedAt: r.GuestStageStartedAt, MyGuesses: r.MyGuesses,
+		HostTitle: r.HostTitle, HostArtist: r.HostArtist, GuestTitle: r.GuestTitle, GuestArtist: r.GuestArtist}
 }
 
 type battlePlayers struct {
@@ -258,8 +263,8 @@ type playerRound struct {
 }
 
 func playerRounds(r dbgen.ListBattleRoundsRow, isHost bool) (mine, theirs playerRound) {
-	host := playerRound{side{r.HostStage, r.HostFinished, r.GuestSongID, r.HostStageStartedAt}, Song{r.HostTitle, r.HostArtist}, r.HostPoints}
-	guest := playerRound{side{r.GuestStage, r.GuestFinished, r.HostSongID, r.GuestStageStartedAt}, Song{r.GuestTitle, r.GuestArtist}, r.GuestPoints}
+	host := playerRound{side{r.HostStage, r.HostFinished, r.HostStageStartedAt}, Song{r.HostTitle, r.HostArtist}, r.HostPoints}
+	guest := playerRound{side{r.GuestStage, r.GuestFinished, r.GuestStageStartedAt}, Song{r.GuestTitle, r.GuestArtist}, r.GuestPoints}
 	return sides(isHost, host, guest)
 }
 
@@ -307,7 +312,7 @@ func (s *Service) List(ctx context.Context, userID pgtype.UUID) ([]Summary, erro
 			summary.Opponent = &Player{Username: r.OpponentUsername.String}
 		}
 		if r.Status == "PENDING" && r.HostID == userID {
-			summary.InviteCode = &r.InviteCode
+			summary.InviteCode = new(r.InviteCode)
 		}
 		if r.EndReason.Valid {
 			summary.EndReason = new(EndReason(r.EndReason.String))

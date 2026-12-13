@@ -11,38 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const activateFirstRound = `-- name: ActivateFirstRound :execrows
-UPDATE rounds SET status = 'GUESSING', host_stage_started_at = now(), guest_stage_started_at = now()
-WHERE battle_id = $1 AND round_number = 1 AND status = 'WAITING'
-  AND host_song_id IS NOT NULL AND guest_song_id IS NOT NULL
-`
-
-func (q *Queries) ActivateFirstRound(ctx context.Context, battleID pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, activateFirstRound, battleID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const advanceBattle = `-- name: AdvanceBattle :execrows
-UPDATE battles SET current_round = current_round + 1
-WHERE id = $1 AND status = 'ONGOING' AND current_round = $2 AND current_round < round_count
-`
-
-type AdvanceBattleParams struct {
-	ID           pgtype.UUID
-	CurrentRound int32
-}
-
-func (q *Queries) AdvanceBattle(ctx context.Context, arg AdvanceBattleParams) (int64, error) {
-	result, err := q.db.Exec(ctx, advanceBattle, arg.ID, arg.CurrentRound)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const createBattle = `-- name: CreateBattle :one
 INSERT INTO battles (host_id, invite_code, round_count, guess_seconds)
 VALUES ($1::uuid, $2::text, $3::integer, $4::integer)
@@ -114,24 +82,6 @@ func (q *Queries) EndBattle(ctx context.Context, arg EndBattleParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const finishBattle = `-- name: FinishBattle :execrows
-UPDATE battles SET status = 'FINISHED', end_reason = 'COMPLETED', winner_id = $1::uuid
-WHERE id = $2::uuid AND status = 'ONGOING' AND current_round = round_count
-`
-
-type FinishBattleParams struct {
-	WinnerID pgtype.UUID
-	ID       pgtype.UUID
-}
-
-func (q *Queries) FinishBattle(ctx context.Context, arg FinishBattleParams) (int64, error) {
-	result, err := q.db.Exec(ctx, finishBattle, arg.WinnerID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getBattleByInvite = `-- name: GetBattleByInvite :one
 SELECT id FROM battles WHERE invite_code = $1
 `
@@ -143,49 +93,105 @@ func (q *Queries) GetBattleByInvite(ctx context.Context, inviteCode string) (pgt
 	return id, err
 }
 
-const getBattleView = `-- name: GetBattleView :one
-SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds, h.username AS host_username, g.username AS guest_username,
-    now()::timestamptz AS server_time
+const getBattleView = `-- name: GetBattleView :many
+SELECT b.id, b.host_id, b.guest_id, b.invite_code, b.status, b.round_count, b.current_round, b.winner_id, b.created_at, b.last_activity_at, b.end_reason, b.guess_seconds,
+    (SELECT u.username FROM users u WHERE u.id = b.host_id) AS host_username,
+    coalesce((SELECT u.username FROM users u WHERE u.id = b.guest_id), '')::text AS guest_username,
+    now()::timestamptz AS server_time,
+    r.id AS round_id, r.round_number, r.status AS round_status,
+    r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished,
+    r.host_stage_started_at, r.guest_stage_started_at,
+    (SELECT count(*) FROM guesses gu
+        WHERE gu.round_id = r.id AND gu.user_id = $1::uuid)::integer AS my_guesses,
+    coalesce((SELECT s.title FROM songs s WHERE s.id = r.host_song_id), r.deleted_host_title, '') AS host_title,
+    coalesce((SELECT s.artist FROM songs s WHERE s.id = r.host_song_id), r.deleted_host_artist, '') AS host_artist,
+    coalesce((SELECT s.title FROM songs s WHERE s.id = r.guest_song_id), r.deleted_guest_title, '') AS guest_title,
+    coalesce((SELECT s.artist FROM songs s WHERE s.id = r.guest_song_id), r.deleted_guest_artist, '') AS guest_artist
 FROM battles b
-JOIN users h ON h.id = b.host_id
-LEFT JOIN users g ON g.id = b.guest_id
-WHERE b.id = $1::uuid
-  AND (b.host_id = $2::uuid OR b.guest_id = $2::uuid)
+LEFT JOIN rounds r ON r.battle_id = b.id
+WHERE b.id = $2::uuid
+  AND (b.host_id = $1::uuid OR b.guest_id = $1::uuid)
+ORDER BY r.round_number
 `
 
 type GetBattleViewParams struct {
-	ID     pgtype.UUID
 	UserID pgtype.UUID
+	ID     pgtype.UUID
 }
 
 type GetBattleViewRow struct {
-	Battle        Battle
-	HostUsername  string
-	GuestUsername pgtype.Text
-	ServerTime    pgtype.Timestamptz
+	Battle              Battle
+	HostUsername        string
+	GuestUsername       string
+	ServerTime          pgtype.Timestamptz
+	RoundID             pgtype.UUID
+	RoundNumber         pgtype.Int4
+	RoundStatus         pgtype.Text
+	HostStage           pgtype.Text
+	GuestStage          pgtype.Text
+	HostPoints          pgtype.Int4
+	GuestPoints         pgtype.Int4
+	HostFinished        pgtype.Bool
+	GuestFinished       pgtype.Bool
+	HostStageStartedAt  pgtype.Timestamptz
+	GuestStageStartedAt pgtype.Timestamptz
+	MyGuesses           int32
+	HostTitle           string
+	HostArtist          string
+	GuestTitle          string
+	GuestArtist         string
 }
 
-func (q *Queries) GetBattleView(ctx context.Context, arg GetBattleViewParams) (GetBattleViewRow, error) {
-	row := q.db.QueryRow(ctx, getBattleView, arg.ID, arg.UserID)
-	var i GetBattleViewRow
-	err := row.Scan(
-		&i.Battle.ID,
-		&i.Battle.HostID,
-		&i.Battle.GuestID,
-		&i.Battle.InviteCode,
-		&i.Battle.Status,
-		&i.Battle.RoundCount,
-		&i.Battle.CurrentRound,
-		&i.Battle.WinnerID,
-		&i.Battle.CreatedAt,
-		&i.Battle.LastActivityAt,
-		&i.Battle.EndReason,
-		&i.Battle.GuessSeconds,
-		&i.HostUsername,
-		&i.GuestUsername,
-		&i.ServerTime,
-	)
-	return i, err
+func (q *Queries) GetBattleView(ctx context.Context, arg GetBattleViewParams) ([]GetBattleViewRow, error) {
+	rows, err := q.db.Query(ctx, getBattleView, arg.UserID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetBattleViewRow
+	for rows.Next() {
+		var i GetBattleViewRow
+		if err := rows.Scan(
+			&i.Battle.ID,
+			&i.Battle.HostID,
+			&i.Battle.GuestID,
+			&i.Battle.InviteCode,
+			&i.Battle.Status,
+			&i.Battle.RoundCount,
+			&i.Battle.CurrentRound,
+			&i.Battle.WinnerID,
+			&i.Battle.CreatedAt,
+			&i.Battle.LastActivityAt,
+			&i.Battle.EndReason,
+			&i.Battle.GuessSeconds,
+			&i.HostUsername,
+			&i.GuestUsername,
+			&i.ServerTime,
+			&i.RoundID,
+			&i.RoundNumber,
+			&i.RoundStatus,
+			&i.HostStage,
+			&i.GuestStage,
+			&i.HostPoints,
+			&i.GuestPoints,
+			&i.HostFinished,
+			&i.GuestFinished,
+			&i.HostStageStartedAt,
+			&i.GuestStageStartedAt,
+			&i.MyGuesses,
+			&i.HostTitle,
+			&i.HostArtist,
+			&i.GuestTitle,
+			&i.GuestArtist,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getLineupSongs = `-- name: GetLineupSongs :many
@@ -302,6 +308,38 @@ func (q *Queries) JoinBattle(ctx context.Context, arg JoinBattleParams) (JoinBat
 	return i, err
 }
 
+const lineupRounds = `-- name: LineupRounds :one
+SELECT count(*)::integer AS rounds,
+    (coalesce(bool_and(status = 'WAITING'), true) AND coalesce(max(round_number), 0) = count(*))::boolean AS ordered,
+    count(*) FILTER (WHERE CASE WHEN $1::boolean THEN host_song_id ELSE guest_song_id END IS NOT NULL)::integer AS own,
+    count(*) FILTER (WHERE CASE WHEN $1::boolean THEN guest_song_id ELSE host_song_id END IS NOT NULL)::integer AS opponent
+FROM rounds WHERE battle_id = $2::uuid
+`
+
+type LineupRoundsParams struct {
+	IsHost   bool
+	BattleID pgtype.UUID
+}
+
+type LineupRoundsRow struct {
+	Rounds   int32
+	Ordered  bool
+	Own      int32
+	Opponent int32
+}
+
+func (q *Queries) LineupRounds(ctx context.Context, arg LineupRoundsParams) (LineupRoundsRow, error) {
+	row := q.db.QueryRow(ctx, lineupRounds, arg.IsHost, arg.BattleID)
+	var i LineupRoundsRow
+	err := row.Scan(
+		&i.Rounds,
+		&i.Ordered,
+		&i.Own,
+		&i.Opponent,
+	)
+	return i, err
+}
+
 const listBattleRounds = `-- name: ListBattleRounds :many
 SELECT r.id, r.battle_id, r.round_number, r.host_song_id, r.guest_song_id, r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished, r.status, r.host_stage_started_at, r.guest_stage_started_at, r.deleted_host_title, r.deleted_host_artist, r.deleted_guest_title, r.deleted_guest_artist, (SELECT count(*) FROM guesses g
     WHERE g.round_id = r.id AND g.user_id = $1::uuid)::integer AS my_guesses,
@@ -392,6 +430,12 @@ func (q *Queries) ListBattleRounds(ctx context.Context, arg ListBattleRoundsPara
 }
 
 const listBattlesForUser = `-- name: ListBattlesForUser :many
+WITH visible AS (
+    SELECT id, host_id, guest_id, invite_code, status, round_count, current_round, winner_id, created_at, last_activity_at, end_reason, guess_seconds FROM battles
+    WHERE host_id = $1::uuid OR guest_id = $1::uuid
+    ORDER BY status IN ('PENDING', 'SELECTING', 'ONGOING') DESC, last_activity_at DESC, id
+    LIMIT $2::integer
+)
 SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
     b.winner_id, b.end_reason, b.last_activity_at,
     o.username AS opponent_username,
@@ -399,13 +443,12 @@ SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
         FILTER (WHERE r.status = 'FINISHED' OR b.status <> 'ONGOING'), 0)::integer AS my_score,
     coalesce(sum(CASE WHEN b.host_id = $1::uuid THEN r.guest_points ELSE r.host_points END)
         FILTER (WHERE r.status = 'FINISHED' OR b.status <> 'ONGOING'), 0)::integer AS opponent_score
-FROM battles b
+FROM visible b
 LEFT JOIN users o ON o.id = CASE WHEN b.host_id = $1::uuid THEN b.guest_id ELSE b.host_id END
 LEFT JOIN rounds r ON r.battle_id = b.id
-WHERE b.host_id = $1::uuid OR b.guest_id = $1::uuid
-GROUP BY b.id, o.username
+GROUP BY b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
+    b.winner_id, b.end_reason, b.last_activity_at, o.username
 ORDER BY b.status IN ('PENDING', 'SELECTING', 'ONGOING') DESC, b.last_activity_at DESC, b.id
-LIMIT $2::integer
 `
 
 type ListBattlesForUserParams struct {
@@ -577,63 +620,41 @@ func (q *Queries) LockNextInactiveBattle(ctx context.Context, arg LockNextInacti
 	return i, err
 }
 
-const setGuestRoundSong = `-- name: SetGuestRoundSong :execrows
-UPDATE rounds SET guest_song_id = $1::uuid
-WHERE id = $2::uuid AND status = 'WAITING' AND guest_song_id IS NULL
+const saveLineup = `-- name: SaveLineup :one
+WITH saved AS (
+    UPDATE rounds r SET
+        host_song_id = CASE WHEN $3::boolean THEN p.song_id ELSE r.host_song_id END,
+        guest_song_id = CASE WHEN $3::boolean THEN r.guest_song_id ELSE p.song_id END,
+        status = CASE WHEN $1::boolean AND r.round_number = 1 THEN 'GUESSING' ELSE r.status END,
+        host_stage_started_at = CASE WHEN $1::boolean AND r.round_number = 1 THEN now() ELSE r.host_stage_started_at END,
+        guest_stage_started_at = CASE WHEN $1::boolean AND r.round_number = 1 THEN now() ELSE r.guest_stage_started_at END
+    FROM unnest($4::uuid[]) WITH ORDINALITY AS p(song_id, round_number)
+    WHERE r.battle_id = $2::uuid AND r.round_number = p.round_number AND r.status = 'WAITING'
+      AND CASE WHEN $3::boolean THEN r.host_song_id ELSE r.guest_song_id END IS NULL
+    RETURNING r.id
+)
+UPDATE battles SET last_activity_at = now(),
+    status = CASE WHEN $1::boolean THEN 'ONGOING' ELSE status END
+WHERE id = $2::uuid
+  AND (NOT $1::boolean OR (status = 'SELECTING' AND current_round = 1))
+RETURNING (SELECT count(*) FROM saved)::integer AS saved
 `
 
-type SetGuestRoundSongParams struct {
-	SongID pgtype.UUID
-	ID     pgtype.UUID
+type SaveLineupParams struct {
+	Start    bool
+	BattleID pgtype.UUID
+	IsHost   bool
+	SongIds  []pgtype.UUID
 }
 
-func (q *Queries) SetGuestRoundSong(ctx context.Context, arg SetGuestRoundSongParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setGuestRoundSong, arg.SongID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setHostRoundSong = `-- name: SetHostRoundSong :execrows
-UPDATE rounds SET host_song_id = $1::uuid
-WHERE id = $2::uuid AND status = 'WAITING' AND host_song_id IS NULL
-`
-
-type SetHostRoundSongParams struct {
-	SongID pgtype.UUID
-	ID     pgtype.UUID
-}
-
-func (q *Queries) SetHostRoundSong(ctx context.Context, arg SetHostRoundSongParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setHostRoundSong, arg.SongID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const startBattle = `-- name: StartBattle :execrows
-UPDATE battles SET status = 'ONGOING'
-WHERE id = $1 AND status = 'SELECTING' AND current_round = 1
-`
-
-func (q *Queries) StartBattle(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, startBattle, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const touchBattle = `-- name: TouchBattle :execrows
-UPDATE battles SET last_activity_at = now() WHERE id = $1
-`
-
-func (q *Queries) TouchBattle(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, touchBattle, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) SaveLineup(ctx context.Context, arg SaveLineupParams) (int32, error) {
+	row := q.db.QueryRow(ctx, saveLineup,
+		arg.Start,
+		arg.BattleID,
+		arg.IsHost,
+		arg.SongIds,
+	)
+	var saved int32
+	err := row.Scan(&saved)
+	return saved, err
 }

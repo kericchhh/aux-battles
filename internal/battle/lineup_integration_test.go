@@ -21,10 +21,7 @@ func lineupFixture(t *testing.T, rounds int32) (*Service, context.Context, []pgt
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, users[0], id)
 	if _, err := s.Join(ctx, users[1], view.InviteCode); err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +57,7 @@ func lineupSong(t *testing.T, s *Service, ctx context.Context, root string, read
 		}
 		paths = append(paths, path)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE songs SET status='READY',full_song_path=$2,drums_path=$3,bass_path=$4,melody_path=$5,vocals_path=$6 WHERE id=$1`, id, paths[0], paths[1], paths[2], paths[3], paths[4]); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE songs SET status='READY',full_song_path=$2,drums_path=$3,bass_path=$4,melody_path=$5,vocals_path=$6 WHERE id=$1`, id, paths[0], paths[1], paths[2], paths[3], paths[4])
 	return id
 }
 
@@ -117,10 +112,7 @@ func TestConcurrentLineupsStartOnlyFirstRoundAndPreserveOrder(t *testing.T) {
 		}
 	}
 	for _, user := range u[:2] {
-		v, err := s.Get(ctx, user, id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		v := viewFor(t, s, ctx, user, id)
 		if v.Status != "ONGOING" || v.CurrentRound != 1 || !v.MyLineupLocked || !v.OpponentLineupLocked || v.Round == nil || v.Round.MyStage != "DRUM" || v.Round.MyGuesses != 0 {
 			t.Fatalf("started view=%+v", v)
 		}
@@ -239,10 +231,7 @@ func TestConcurrentSubmissionsFromSamePlayerDoNotOverwriteLineup(t *testing.T) {
 	if saved != winner {
 		t.Fatalf("saved=%v, winning submission=%v", saved, winner)
 	}
-	host, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	host := viewFor(t, s, ctx, u[0], id)
 	guest, err := s.Get(ctx, u[1], id)
 	if err != nil {
 		t.Fatal(err)
@@ -258,9 +247,7 @@ func TestFailedStartRollsBackLineupAndRoundActivation(t *testing.T) {
 	if _, err := s.SubmitLineup(ctx, u[1], id, songs); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE battles SET current_round=2 WHERE id=$1`, id); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE battles SET current_round=2 WHERE id=$1`, id)
 	if _, err := s.SubmitLineup(ctx, u[0], id, songs); err == nil {
 		t.Fatal("submission succeeded despite invalid starting round")
 	}
@@ -273,10 +260,7 @@ func TestFailedStartRollsBackLineupAndRoundActivation(t *testing.T) {
 			t.Fatalf("rollback round=%+v", r)
 		}
 	}
-	view, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, u[0], id)
 	if view.Status != "SELECTING" || view.MyLineupLocked || !view.OpponentLineupLocked {
 		t.Fatalf("rollback view=%+v", view)
 	}
@@ -286,24 +270,26 @@ func TestLineupRejectsUnmatchableTitlesWithoutLocking(t *testing.T) {
 	s, ctx, users, id, root := lineupFixture(t, 1)
 	song := lineupSong(t, s, ctx, root, true)
 	for _, title := range []string{"!!!", "\u0301"} {
-		if _, err := s.pool.Exec(ctx, `UPDATE songs SET title=$2 WHERE id=$1`, song, title); err != nil {
-			t.Fatal(err)
-		}
+		execSQL(t, s, ctx, `UPDATE songs SET title=$2 WHERE id=$1`, song, title)
 		if _, err := s.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("title=%q lineup error=%v", title, err)
 		}
-		view, err := s.Get(ctx, users[0], id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		view := viewFor(t, s, ctx, users[0], id)
 		if view.MyLineupLocked || view.Status != "SELECTING" {
 			t.Fatalf("rejected lineup persisted: %+v", view)
 		}
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE songs SET title='(Untitled)' WHERE id=$1`, song); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE songs SET title='(Untitled)' WHERE id=$1`, song)
 	if _, err := s.SubmitLineup(ctx, users[0], id, []pgtype.UUID{song}); err != nil {
 		t.Fatalf("literal bracketed title rejected: %v", err)
+	}
+}
+
+func TestLineupRejectsMissingRound(t *testing.T) {
+	s, ctx, users, id, root := lineupFixture(t, 2)
+	execSQL(t, s, ctx, `DELETE FROM rounds WHERE battle_id=$1 AND round_number=2`, id)
+	songs := []pgtype.UUID{lineupSong(t, s, ctx, root, true), lineupSong(t, s, ctx, root, true)}
+	if _, err := s.SubmitLineup(ctx, users[0], id, songs); err == nil || err.Error() != "battle has an incomplete round set" {
+		t.Fatalf("lineup=%v, want incomplete round set", err)
 	}
 }

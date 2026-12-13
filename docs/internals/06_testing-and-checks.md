@@ -14,6 +14,15 @@ loss, the job queue, migrations. Fold a new case into an existing table
 instead of adding a test, and leave out checks that another test already
 makes. Reviewers flag test bloat under the minimalist lens.
 
+## Rewrites keep their outputs
+
+A rewrite may change everything inside a function as long as the same input
+gives the same output: HTTP status and body, database rows, media files and
+log lines. Pin that output with a test that passes on the old code, and keep
+that test unedited until the rewrite passes it. Concurrency is part of the
+output, and timing-based tests rarely overlap the racing requests, so pin a
+race by holding the lock in the test, as the locking integration test does.
+
 ## The Go gate
 
 `scripts/check-go` runs formatting, tidy modules, generated SQL, build, vet,

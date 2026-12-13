@@ -50,15 +50,12 @@ func serviceFixture(t *testing.T) (*Service, context.Context, []pgtype.UUID) {
 
 func TestConcurrentJoinAndPlayerView(t *testing.T) {
 	s, ctx, u := serviceFixture(t)
-	id, err := s.Create(ctx, u[0], 7, 0)
+	id, err := s.Create(ctx, u[0], 7, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
-	initial, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if initial.Status != "PENDING" || initial.Rounds != 7 || initial.OpponentJoined || initial.MyLineupLocked || initial.Round != nil || len(initial.InviteCode) != 6 {
+	initial := viewFor(t, s, ctx, u[0], id)
+	if initial.Status != "PENDING" || initial.Rounds != 7 || initial.GuessSeconds == nil || *initial.GuessSeconds != 30 || initial.OpponentJoined || initial.MyLineupLocked || initial.Round != nil || len(initial.InviteCode) != 6 {
 		t.Fatalf("initial view = %+v", initial)
 	}
 	if _, err := s.Get(ctx, u[1], id); !errors.Is(err, ErrNotFound) {
@@ -106,10 +103,7 @@ func TestConcurrentJoinAndPlayerView(t *testing.T) {
 		t.Fatalf("created rounds=%d, want 7", count)
 	}
 	for _, user := range []pgtype.UUID{u[0], winner} {
-		view, err := s.Get(ctx, user, id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		view := viewFor(t, s, ctx, user, id)
 		if view.Status != "SELECTING" || !view.OpponentJoined || view.MyLineupLocked || view.OpponentLineupLocked || view.MyScore != 0 || view.OpponentScore != 0 || view.Outcome != nil || view.Round != nil || len(view.CompletedRounds) != 0 {
 			t.Fatalf("joined view=%+v", view)
 		}
@@ -125,20 +119,12 @@ func TestLobbyJoinRollsBackWhenRoundCreationFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO rounds (battle_id,round_number) VALUES ($1,1)`, id); err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, u[0], id)
+	execSQL(t, s, ctx, `INSERT INTO rounds (battle_id,round_number) VALUES ($1,1)`, id)
 	if _, err := s.Join(ctx, u[1], view.InviteCode); err == nil {
 		t.Fatal("join succeeded despite duplicate round")
 	}
-	view, err = s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view = viewFor(t, s, ctx, u[0], id)
 	if view.Status != "PENDING" || view.OpponentJoined {
 		t.Fatalf("join was not rolled back: %+v", view)
 	}
@@ -162,10 +148,7 @@ func TestLobbyRoundLimitAndInviteCollisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := s.Get(ctx, u[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, u[0], id)
 	calls := 0
 	_, err = s.create(ctx, u[0], 5, 0, func() (string, error) { calls++; return view.InviteCode, nil })
 	if !errors.Is(err, ErrInviteExhausted) || calls != 5 {

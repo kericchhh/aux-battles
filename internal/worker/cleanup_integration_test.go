@@ -59,8 +59,10 @@ func TestCleanupMediaReapsCrashArtifactsAndPreservesLiveFiles(t *testing.T) {
 	}
 	activeWork := filepath.Join(root, "work", activeID, "attempt-1")
 	activeOutput := filepath.Join(root, "songs", activeID, "attempt-1")
+	abandonedWork := filepath.Join(root, "work", activeID, "attempt-0")
 	writeOldMedia(t, activeWork, true)
 	writeOldMedia(t, activeOutput, true)
+	writeOldMedia(t, abandonedWork, true)
 
 	readyInput := filepath.Join(root, "incoming", "ready.mp3")
 	writeOldMedia(t, readyInput, false)
@@ -103,15 +105,23 @@ func TestCleanupMediaReapsCrashArtifactsAndPreservesLiveFiles(t *testing.T) {
 	if err := os.MkdirAll(recentOutput, 0750); err != nil {
 		t.Fatal(err)
 	}
+	uploading := filepath.Join(root, "incoming", "song-uploading.mp3")
+	if err := os.WriteFile(uploading, []byte("audio"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	foreignInput := filepath.Join(root, "incoming", "notes.mp3")
+	foreignDir := filepath.Join(root, "songs", "orphan", "attempt-notes")
+	writeOldMedia(t, foreignInput, false)
+	writeOldMedia(t, foreignDir, true)
 
 	runner := New(pool, nil, root, slog.New(slog.NewTextHandler(io.Discard, nil)), 30*time.Minute)
 	if err := runner.CleanupMedia(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{activeInput, activeWork, activeOutput, readyOutput, expiredInput, recentOutput} {
+	for _, path := range []string{activeInput, activeWork, activeOutput, readyOutput, expiredInput, recentOutput, uploading, foreignInput, foreignDir} {
 		requirePath(t, path, true)
 	}
-	for _, path := range []string{readyInput, staleOutput, expiredWork, expiredOutput, orphanInput} {
+	for _, path := range []string{readyInput, staleOutput, expiredWork, expiredOutput, orphanInput, abandonedWork} {
 		requirePath(t, path, false)
 	}
 }

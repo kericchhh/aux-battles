@@ -55,9 +55,11 @@ func (a Attempt) Cleanup() {
 	_ = os.RemoveAll(a.workDir)
 }
 
+var stemNames = []string{"drums.mp3", "bass.mp3", "other.mp3", "vocals.mp3"}
+
 func (a Attempt) Publish() (Published, error) {
 	demucsOutput := filepath.Join(a.DemucsDir, "htdemucs", "clip")
-	for _, name := range []string{"drums.mp3", "bass.mp3", "other.mp3", "vocals.mp3"} {
+	for _, name := range stemNames {
 		if err := requireAudioFile(filepath.Join(demucsOutput, name)); err != nil {
 			return Published{}, err
 		}
@@ -65,7 +67,7 @@ func (a Attempt) Publish() (Published, error) {
 	if err := os.Rename(a.ClipPath, filepath.Join(a.resultDir, "full.mp3")); err != nil {
 		return Published{}, fmt.Errorf("save full clip: %w", err)
 	}
-	for _, name := range []string{"drums.mp3", "bass.mp3", "other.mp3", "vocals.mp3"} {
+	for _, name := range stemNames {
 		if err := os.Rename(filepath.Join(demucsOutput, name), filepath.Join(a.resultDir, name)); err != nil {
 			return Published{}, fmt.Errorf("save %s stem: %w", name, err)
 		}

@@ -3,7 +3,8 @@ SELECT id, title, artist, created_at
 FROM songs
 WHERE status = 'READY'
   AND (sqlc.narg(pattern)::text IS NULL
-    OR title ILIKE sqlc.narg(pattern)::text OR artist ILIKE sqlc.narg(pattern)::text)
+    OR lower(title) LIKE (SELECT lower(sqlc.narg(pattern)::text))
+    OR lower(artist) LIKE (SELECT lower(sqlc.narg(pattern)::text)))
   AND (created_at, id) < (coalesce(sqlc.narg(before_created_at)::timestamptz, 'infinity'),
     coalesce(sqlc.narg(before_id)::uuid, '00000000-0000-0000-0000-000000000000'))
 ORDER BY created_at DESC, id DESC
@@ -65,13 +66,13 @@ LEFT JOIN song_jobs j ON j.song_id = s.id
 WHERE s.id = sqlc.arg(id)::uuid
 FOR UPDATE OF s;
 
--- name: RequeueSongJob :exec
-UPDATE song_jobs
-SET state = 'QUEUED', attempt_count = 0, available_at = now(), lease_expires_at = NULL,
-    started_at = NULL, finished_at = NULL, updated_at = now()
-WHERE song_id = $1::uuid;
-
--- name: MarkSongProcessing :exec
+-- name: RequeueSong :exec
+WITH job AS (
+    UPDATE song_jobs
+    SET state = 'QUEUED', attempt_count = 0, available_at = now(), lease_expires_at = NULL,
+        started_at = NULL, finished_at = NULL, updated_at = now()
+    WHERE song_id = $1::uuid
+)
 UPDATE songs SET status = 'PROCESSING', processing_error = NULL WHERE id = $1::uuid;
 
 -- name: UpdateSong :execrows

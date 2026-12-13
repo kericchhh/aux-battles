@@ -140,10 +140,7 @@ func (s *server) requeueSong(ctx context.Context, id pgtype.UUID) error {
 		if err != nil {
 			return err
 		}
-		if err := q.RequeueSongJob(ctx, id); err != nil {
-			return err
-		}
-		return q.MarkSongProcessing(ctx, id)
+		return q.RequeueSong(ctx, id)
 	})
 }
 
