@@ -36,6 +36,9 @@ the 10-point streak bonus).
 
 ## What usually goes wrong
 
+- Two submissions for the same guess number must record one guess. Run
+  `TestGuessWaitingOnLockSeesCommittedGuess` in `internal/battle` against
+  disposable PostgreSQL to force the second submission to wait.
 - Score bugs hide in the streak bonus and the stage index; assert on rows,
   never on the rolling numbers in the DOM.
 - The next round starts only when both players finish; a one-player check

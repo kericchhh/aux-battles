@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/kericchhh/aux-battles/internal/dbgen"
 	"github.com/kericchhh/aux-battles/internal/media"
 )
 
@@ -79,25 +78,6 @@ func TestGuessRejectsInvalidInputBeforeDatabase(t *testing.T) {
 	} {
 		if _, err := s.SubmitGuess(context.Background(), id, id, tc.guess, tc.number); !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("guess=%q number=%d error=%v", tc.guess, tc.number, err)
-		}
-	}
-}
-
-func TestStreakBonus(t *testing.T) {
-	rounds := []dbgen.ListBattleRoundsRow{
-		{RoundNumber: 1, Status: "FINISHED", HostPoints: 100, GuestPoints: 0},
-		{RoundNumber: 2, Status: "FINISHED", HostPoints: 110, GuestPoints: 20},
-		{RoundNumber: 3, Status: "GUESSING"},
-	}
-	for _, tc := range []struct {
-		round int32
-		host  bool
-		want  int32
-	}{
-		{1, true, 0}, {2, true, 10}, {3, true, 20}, {3, false, 10}, {2, false, 0},
-	} {
-		if got := streakBonus(rounds, tc.round, tc.host); got != tc.want {
-			t.Errorf("bonus=%d, want %d", got, tc.want)
 		}
 	}
 }

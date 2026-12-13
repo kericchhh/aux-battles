@@ -1,8 +1,6 @@
 package server
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"log/slog"
 	"net/http"
@@ -58,19 +56,12 @@ func TestSongListParams(t *testing.T) {
 
 func TestRequireAdminChecksRole(t *testing.T) {
 	db := newAuthTestDB()
-	var id pgtype.UUID
-	if err := id.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
-		t.Fatal(err)
-	}
-	token := "admin-token"
-	sum := sha256.Sum256([]byte(token))
-	db.sessions[hex.EncodeToString(sum[:])] = time.Now().Add(time.Hour)
+	cookie := addTestSession(db, time.Now().Add(time.Hour))
 	s := &server{queries: dbgen.New(db), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	handler := s.requireAdmin(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	cookie := &http.Cookie{Name: "aux_session", Value: token}
 
 	for role, want := range map[string]int{"USER": http.StatusForbidden, "ADMIN": http.StatusNoContent} {
-		db.user = &authTestUser{id: id, username: "alice", email: "alice@example.com", role: role}
+		addTestUser(db, role)
 		if response := authTestRequest(handler, http.MethodPost, "/songs", "", cookie); response.Code != want {
 			t.Fatalf("%s: status = %d, want %d", role, response.Code, want)
 		}
@@ -80,31 +71,11 @@ func TestRequireAdminChecksRole(t *testing.T) {
 	}
 }
 
-func TestSongRoutesRequireAuthentication(t *testing.T) {
-	for _, tc := range []struct{ method, path string }{
-		{http.MethodGet, "/songs"},
-		{http.MethodPost, "/songs"},
-		{http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001/status"},
-	} {
-		response := authTestRequest(authTestHandler(newAuthTestDB(), false), tc.method, tc.path, "", nil)
-		if response.Code != http.StatusUnauthorized {
-			t.Errorf("%s %s = %d", tc.method, tc.path, response.Code)
-		}
-	}
-}
-
 func TestSongRoutesWithUserSession(t *testing.T) {
 	db := newAuthTestDB()
-	var id pgtype.UUID
-	if err := id.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
-		t.Fatal(err)
-	}
-	db.user = &authTestUser{id: id, username: "alice", email: "alice@example.com", role: "USER"}
-	token := "user-token"
-	sum := sha256.Sum256([]byte(token))
-	db.sessions[hex.EncodeToString(sum[:])] = time.Now().Add(time.Hour)
+	addTestUser(db, "USER")
+	cookie := addTestSession(db, time.Now().Add(time.Hour))
 	handler := authTestHandler(db, false)
-	cookie := &http.Cookie{Name: "aux_session", Value: token}
 
 	for _, tc := range []struct {
 		path string

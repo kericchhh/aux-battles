@@ -25,6 +25,9 @@ Both players land here when the guest joins.
 
 ## What usually goes wrong
 
+- If both players lock at once, the second submission must start round 1.
+  Run `TestLineupWaitingOnLockSeesOpponentLineup` in `internal/battle` to
+  reproduce the overlap against disposable PostgreSQL.
 - Only `READY` songs appear; a song still processing is missing from the
   Catalog, not greyed out.
 - The 5-minute inactivity timeout applies here: the player the battle waits

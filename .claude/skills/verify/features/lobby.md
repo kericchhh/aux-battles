@@ -25,4 +25,6 @@ Forfeit once a battle runs).
 - The other player's page updates only through the events stream; a change
   that breaks `/battles/<id>/events` still passes a single-page check. Drive
   two contexts.
+- Before anyone joins, check that `GET /battles/<id>` returns a null
+  opponent, a null round and an empty completedRounds array.
 - Lobbies end after 15 minutes without activity.

@@ -1,8 +1,38 @@
 # Database
 
 Migrations live in `db/migrations` and are applied with goose, as shown in the
-[development guide](../operations/00_development.md). These notes cover migrations that need
-care on a database that already has data.
+[development guide](../operations/00_development.md). The first section is a
+rule for queries; the rest cover migrations that need care on a database that
+already has data.
+
+## Lock in its own statement, then read
+
+Take a row lock (`FOR UPDATE` on the battle) in one statement and read what
+the lock protects in the next. A statement that waits for a lock re-reads the
+locked rows afterwards, but its subqueries and joins over other rows keep the
+snapshot taken before the wait, so a waiting guess would miss the guess that
+was committed while it waited, and a waiting lineup would miss the
+opponent's lineup. `LockGuessBattle` and `LockBattleForPlayer` exist for
+this; `internal/battle/locking_integration_test.go` goes red when the reads
+fold back into the locking statement.
+
+## Read a battle in one statement
+
+`GetBattleView` reads the header and every round in one statement, so one
+snapshot covers the whole view without a transaction. Each extra statement
+costs a round trip, and `BEGIN` and `COMMIT` cost two more. A second
+statement needs a repeatable-read transaction around both. A pgx batch alone
+can still mix snapshots. A pending battle has no rounds, so its single row
+has a null `round_id`. The query joins only `battles` and `rounds`. Scalar
+subqueries fetch usernames and songs to limit the join orders PostgreSQL
+must consider when it builds a fresh plan for each call. Check both custom
+and generic plans when changing this query. Use `guest_id` to determine
+whether a guest joined because a missing guest has an empty username.
+
+`ListBattlesForUser` picks the visible battles before
+it joins rounds. Only those battles need scores. Finding the latest 20
+still depends on the size of the player's history.
+`TestReadsIgnoreWritesCommittedAfterTheirFirstQuery` goes red on a split read.
 
 ## 00003_battle_round_limit
 

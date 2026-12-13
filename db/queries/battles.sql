@@ -44,33 +44,31 @@ FROM songs WHERE id = ANY(sqlc.arg(song_ids)::uuid[])
 ORDER BY id
 FOR SHARE;
 
--- name: SetHostRoundSong :execrows
-UPDATE rounds SET host_song_id = sqlc.arg(song_id)::uuid
-WHERE id = sqlc.arg(id)::uuid AND status = 'WAITING' AND host_song_id IS NULL;
+-- name: LineupRounds :one
+SELECT count(*)::integer AS rounds,
+    (coalesce(bool_and(status = 'WAITING'), true) AND coalesce(max(round_number), 0) = count(*))::boolean AS ordered,
+    count(*) FILTER (WHERE CASE WHEN sqlc.arg(is_host)::boolean THEN host_song_id ELSE guest_song_id END IS NOT NULL)::integer AS own,
+    count(*) FILTER (WHERE CASE WHEN sqlc.arg(is_host)::boolean THEN guest_song_id ELSE host_song_id END IS NOT NULL)::integer AS opponent
+FROM rounds WHERE battle_id = sqlc.arg(battle_id)::uuid;
 
--- name: SetGuestRoundSong :execrows
-UPDATE rounds SET guest_song_id = sqlc.arg(song_id)::uuid
-WHERE id = sqlc.arg(id)::uuid AND status = 'WAITING' AND guest_song_id IS NULL;
-
--- name: ActivateFirstRound :execrows
-UPDATE rounds SET status = 'GUESSING', host_stage_started_at = now(), guest_stage_started_at = now()
-WHERE battle_id = $1 AND round_number = 1 AND status = 'WAITING'
-  AND host_song_id IS NOT NULL AND guest_song_id IS NOT NULL;
-
--- name: StartBattle :execrows
-UPDATE battles SET status = 'ONGOING'
-WHERE id = $1 AND status = 'SELECTING' AND current_round = 1;
-
--- name: AdvanceBattle :execrows
-UPDATE battles SET current_round = current_round + 1
-WHERE id = $1 AND status = 'ONGOING' AND current_round = $2 AND current_round < round_count;
-
--- name: FinishBattle :execrows
-UPDATE battles SET status = 'FINISHED', end_reason = 'COMPLETED', winner_id = sqlc.narg(winner_id)::uuid
-WHERE id = sqlc.arg(id)::uuid AND status = 'ONGOING' AND current_round = round_count;
-
--- name: TouchBattle :execrows
-UPDATE battles SET last_activity_at = now() WHERE id = $1;
+-- name: SaveLineup :one
+WITH saved AS (
+    UPDATE rounds r SET
+        host_song_id = CASE WHEN sqlc.arg(is_host)::boolean THEN p.song_id ELSE r.host_song_id END,
+        guest_song_id = CASE WHEN sqlc.arg(is_host)::boolean THEN r.guest_song_id ELSE p.song_id END,
+        status = CASE WHEN sqlc.arg(start)::boolean AND r.round_number = 1 THEN 'GUESSING' ELSE r.status END,
+        host_stage_started_at = CASE WHEN sqlc.arg(start)::boolean AND r.round_number = 1 THEN now() ELSE r.host_stage_started_at END,
+        guest_stage_started_at = CASE WHEN sqlc.arg(start)::boolean AND r.round_number = 1 THEN now() ELSE r.guest_stage_started_at END
+    FROM unnest(sqlc.arg(song_ids)::uuid[]) WITH ORDINALITY AS p(song_id, round_number)
+    WHERE r.battle_id = sqlc.arg(battle_id)::uuid AND r.round_number = p.round_number AND r.status = 'WAITING'
+      AND CASE WHEN sqlc.arg(is_host)::boolean THEN r.host_song_id ELSE r.guest_song_id END IS NULL
+    RETURNING r.id
+)
+UPDATE battles SET last_activity_at = now(),
+    status = CASE WHEN sqlc.arg(start)::boolean THEN 'ONGOING' ELSE status END
+WHERE id = sqlc.arg(battle_id)::uuid
+  AND (NOT sqlc.arg(start)::boolean OR (status = 'SELECTING' AND current_round = 1))
+RETURNING (SELECT count(*) FROM saved)::integer AS saved;
 
 -- name: LockNextInactiveBattle :one
 SELECT * FROM battles
@@ -87,16 +85,33 @@ UPDATE battles
 SET status = sqlc.arg(status)::text, end_reason = sqlc.arg(end_reason)::text, winner_id = sqlc.narg(winner_id)::uuid
 WHERE id = sqlc.arg(id)::uuid AND status IN ('PENDING', 'SELECTING', 'ONGOING');
 
--- name: GetBattleView :one
-SELECT sqlc.embed(b), h.username AS host_username, g.username AS guest_username,
-    now()::timestamptz AS server_time
+-- name: GetBattleView :many
+SELECT sqlc.embed(b),
+    (SELECT u.username FROM users u WHERE u.id = b.host_id) AS host_username,
+    coalesce((SELECT u.username FROM users u WHERE u.id = b.guest_id), '')::text AS guest_username,
+    now()::timestamptz AS server_time,
+    r.id AS round_id, r.round_number, r.status AS round_status,
+    r.host_stage, r.guest_stage, r.host_points, r.guest_points, r.host_finished, r.guest_finished,
+    r.host_stage_started_at, r.guest_stage_started_at,
+    (SELECT count(*) FROM guesses gu
+        WHERE gu.round_id = r.id AND gu.user_id = sqlc.arg(user_id)::uuid)::integer AS my_guesses,
+    coalesce((SELECT s.title FROM songs s WHERE s.id = r.host_song_id), r.deleted_host_title, '') AS host_title,
+    coalesce((SELECT s.artist FROM songs s WHERE s.id = r.host_song_id), r.deleted_host_artist, '') AS host_artist,
+    coalesce((SELECT s.title FROM songs s WHERE s.id = r.guest_song_id), r.deleted_guest_title, '') AS guest_title,
+    coalesce((SELECT s.artist FROM songs s WHERE s.id = r.guest_song_id), r.deleted_guest_artist, '') AS guest_artist
 FROM battles b
-JOIN users h ON h.id = b.host_id
-LEFT JOIN users g ON g.id = b.guest_id
+LEFT JOIN rounds r ON r.battle_id = b.id
 WHERE b.id = sqlc.arg(id)::uuid
-  AND (b.host_id = sqlc.arg(user_id)::uuid OR b.guest_id = sqlc.arg(user_id)::uuid);
+  AND (b.host_id = sqlc.arg(user_id)::uuid OR b.guest_id = sqlc.arg(user_id)::uuid)
+ORDER BY r.round_number;
 
 -- name: ListBattlesForUser :many
+WITH visible AS (
+    SELECT * FROM battles
+    WHERE host_id = sqlc.arg(user_id)::uuid OR guest_id = sqlc.arg(user_id)::uuid
+    ORDER BY status IN ('PENDING', 'SELECTING', 'ONGOING') DESC, last_activity_at DESC, id
+    LIMIT sqlc.arg(max_battles)::integer
+)
 SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
     b.winner_id, b.end_reason, b.last_activity_at,
     o.username AS opponent_username,
@@ -104,13 +119,12 @@ SELECT b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
         FILTER (WHERE r.status = 'FINISHED' OR b.status <> 'ONGOING'), 0)::integer AS my_score,
     coalesce(sum(CASE WHEN b.host_id = sqlc.arg(user_id)::uuid THEN r.guest_points ELSE r.host_points END)
         FILTER (WHERE r.status = 'FINISHED' OR b.status <> 'ONGOING'), 0)::integer AS opponent_score
-FROM battles b
+FROM visible b
 LEFT JOIN users o ON o.id = CASE WHEN b.host_id = sqlc.arg(user_id)::uuid THEN b.guest_id ELSE b.host_id END
 LEFT JOIN rounds r ON r.battle_id = b.id
-WHERE b.host_id = sqlc.arg(user_id)::uuid OR b.guest_id = sqlc.arg(user_id)::uuid
-GROUP BY b.id, o.username
-ORDER BY b.status IN ('PENDING', 'SELECTING', 'ONGOING') DESC, b.last_activity_at DESC, b.id
-LIMIT sqlc.arg(max_battles)::integer;
+GROUP BY b.id, b.status, b.round_count, b.current_round, b.invite_code, b.host_id,
+    b.winner_id, b.end_reason, b.last_activity_at, o.username
+ORDER BY b.status IN ('PENDING', 'SELECTING', 'ONGOING') DESC, b.last_activity_at DESC, b.id;
 
 -- name: LockNextExpiredStage :one
 SELECT sqlc.embed(b), r.id AS round_id

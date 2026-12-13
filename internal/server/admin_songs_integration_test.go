@@ -25,16 +25,21 @@ type adminTest struct {
 	admin, host, guest *http.Cookie
 }
 
-func newAdminTest(t *testing.T) *adminTest {
+func testPool(t *testing.T) *pgxpool.Pool {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set TEST_DATABASE_URL to run PostgreSQL admin song tests")
+		t.Skip("set TEST_DATABASE_URL to run PostgreSQL tests")
 	}
 	pool, err := pgxpool.New(t.Context(), url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	return pool
+}
+
+func newAdminTest(t *testing.T) *adminTest {
+	pool := testPool(t)
 	a := &adminTest{t: t, pool: pool, root: t.TempDir()}
 	a.handler = New(dbgen.New(pool), pool, media.New(a.root), nil, slog.New(slog.NewTextHandler(io.Discard, nil)), false)
 	_, a.admin = catalogUser(t, pool)
@@ -124,7 +129,8 @@ func TestDeleteSong(t *testing.T) {
 	var view battle.View
 	decode(t, a.do(http.MethodGet, path, "", a.host, http.StatusOK), &view)
 	if !view.MyLineupLocked || !view.OpponentLineupLocked || len(view.CompletedRounds) != 1 ||
-		view.CompletedRounds[0].MySong.Title != "Host anthem" || view.CompletedRounds[0].OpponentSong.Title != "Guest ballad" {
+		view.CompletedRounds[0].MySong != (battle.Song{Title: "Host anthem", Artist: "Test"}) ||
+		view.CompletedRounds[0].OpponentSong != (battle.Song{Title: "Guest ballad", Artist: "Test"}) {
 		t.Fatalf("finished battle after delete = %+v", view)
 	}
 

@@ -63,6 +63,7 @@ type Job struct {
 	InputPath        string
 	ClipStartSeconds float64
 	AttemptCount     int32
+	id               pgtype.UUID
 }
 
 type Outcome string
@@ -151,31 +152,25 @@ func (r *Runner) MonitorQueue(ctx context.Context) error {
 	ticker := time.NewTicker(queueSampleInterval)
 	defer ticker.Stop()
 	hadFailure := false
-	for {
-		if ctx.Err() != nil {
-			return nil
-		}
+	for ctx.Err() == nil {
 		sampleCtx, cancel := context.WithTimeout(ctx, queueSampleTimeout)
 		err := r.sampleQueue(sampleCtx)
 		cancel()
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			if !hadFailure {
-				r.logger.Error("worker queue sample failed", "error", err)
-				hadFailure = true
-			}
-		} else if hadFailure {
+		switch {
+		case err != nil && ctx.Err() != nil:
+			return nil
+		case err != nil && !hadFailure:
+			r.logger.Error("worker queue sample failed", "error", err)
+		case err == nil && hadFailure:
 			r.logger.Info("worker queue sampling recovered")
-			hadFailure = false
 		}
+		hadFailure = err != nil
 		select {
 		case <-ctx.Done():
-			return nil
 		case <-ticker.C:
 		}
 	}
+	return nil
 }
 
 func (r *Runner) sampleQueue(ctx context.Context) error {
@@ -237,10 +232,6 @@ func (r *Runner) jobLogger(job Job) *slog.Logger {
 
 func (r *Runner) processAttempt(ctx context.Context, job Job) (Outcome, error) {
 	logger := r.jobLogger(job)
-	var songID pgtype.UUID
-	if err := songID.Scan(job.SongID); err != nil {
-		return AttemptUnrecorded, fmt.Errorf("parse claimed song ID: %w", err)
-	}
 	workCtx, cancel := context.WithTimeout(ctx, r.attemptTimeout)
 	defer cancel()
 	leaseResult := make(chan error, 1)
@@ -248,7 +239,7 @@ func (r *Runner) processAttempt(ctx context.Context, job Job) (Outcome, error) {
 		ticker := time.NewTicker(r.renewInterval)
 		defer ticker.Stop()
 		err := maintainLease(workCtx, ticker.C, func(renewCtx context.Context) error {
-			return r.jobs.renew(renewCtx, songID, job.AttemptCount)
+			return r.jobs.renew(renewCtx, job)
 		})
 		leaseResult <- err
 		if err != nil {
@@ -268,15 +259,15 @@ func (r *Runner) processAttempt(ctx context.Context, job Job) (Outcome, error) {
 	}
 	if errors.Is(workErr, context.DeadlineExceeded) {
 		r.discard(logger, files.Directory)
-		return r.recordFailure(ctx, job, songID, fmt.Errorf("song processing timed out: %w", workErr))
+		return r.recordFailure(ctx, job, fmt.Errorf("song processing timed out: %w", workErr))
 	}
 	if processErr != nil {
-		return r.recordFailure(ctx, job, songID, processErr)
+		return r.recordFailure(ctx, job, processErr)
 	}
 
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer finishCancel()
-	err := r.jobs.complete(finishCtx, songID, job.AttemptCount, files)
+	err := r.jobs.complete(finishCtx, job, files)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			r.discard(logger, files.Directory)
@@ -307,10 +298,10 @@ func maintainLease(ctx context.Context, ticks <-chan time.Time, renew func(conte
 	}
 }
 
-func (r *Runner) recordFailure(parent context.Context, job Job, id pgtype.UUID, cause error) (Outcome, error) {
+func (r *Runner) recordFailure(parent context.Context, job Job, cause error) (Outcome, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 5*time.Second)
 	defer cancel()
-	result, err := r.jobs.fail(ctx, id, job.AttemptCount, cause)
+	result, err := r.jobs.fail(ctx, job, cause)
 	if err != nil {
 		return AttemptUnrecorded, err
 	}

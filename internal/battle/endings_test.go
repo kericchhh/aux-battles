@@ -8,16 +8,7 @@ import (
 )
 
 func TestTimeoutEndingPenalizesOnlyTheStallingPlayer(t *testing.T) {
-	var host, guest, song pgtype.UUID
-	for value, id := range map[string]*pgtype.UUID{
-		"00000000-0000-4000-8000-000000000001": &host,
-		"00000000-0000-4000-8000-000000000002": &guest,
-		"00000000-0000-4000-8000-000000000003": &song,
-	} {
-		if err := id.Scan(value); err != nil {
-			t.Fatal(err)
-		}
-	}
+	host, guest, song := testUUID(1), testUUID(2), testUUID(3)
 	numbered := func(n int32, hostSong, guestSong pgtype.UUID, hostDone, guestDone bool) dbgen.ListBattleRoundsRow {
 		return dbgen.ListBattleRoundsRow{RoundNumber: n, HostSongID: hostSong, GuestSongID: guestSong, HostFinished: hostDone, GuestFinished: guestDone}
 	}
@@ -58,10 +49,7 @@ func TestTimeoutEndingPenalizesOnlyTheStallingPlayer(t *testing.T) {
 }
 
 func TestPlayerViewReportsEndReason(t *testing.T) {
-	var host pgtype.UUID
-	if err := host.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
-		t.Fatal(err)
-	}
+	host := testUUID(1)
 	b := dbgen.Battle{ID: host, HostID: host, RoundCount: 1, CurrentRound: 1, Status: "ONGOING"}
 	if view := playerView(b, battlePlayers{}, nil, host); view.EndReason != nil || view.Outcome != nil {
 		t.Fatalf("running battle view=%+v", view)

@@ -9,11 +9,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func backdateBattle(t *testing.T, s *Service, ctx context.Context, id pgtype.UUID, age time.Duration) {
+func execSQL(t *testing.T, s *Service, ctx context.Context, sql string, args ...any) {
 	t.Helper()
-	if _, err := s.pool.Exec(ctx, `UPDATE battles SET last_activity_at = now() - make_interval(secs => $2) WHERE id = $1`, id, age.Seconds()); err != nil {
+	if _, err := s.pool.Exec(ctx, sql, args...); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func backdateBattle(t *testing.T, s *Service, ctx context.Context, id pgtype.UUID, age time.Duration) {
+	t.Helper()
+	execSQL(t, s, ctx, `UPDATE battles SET last_activity_at = now() - make_interval(secs => $2) WHERE id = $1`, id, age.Seconds())
 }
 
 type battleEnding struct {
@@ -40,12 +45,18 @@ func recentlyActive(t *testing.T, s *Service, ctx context.Context, id pgtype.UUI
 	return recent
 }
 
-func roundIDFor(t *testing.T, s *Service, ctx context.Context, user, id pgtype.UUID) pgtype.UUID {
+func viewFor(t *testing.T, s *Service, ctx context.Context, user, id pgtype.UUID) View {
 	t.Helper()
 	view, err := s.Get(ctx, user, id)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return view
+}
+
+func roundIDFor(t *testing.T, s *Service, ctx context.Context, user, id pgtype.UUID) pgtype.UUID {
+	t.Helper()
+	view := viewFor(t, s, ctx, user, id)
 	var roundID pgtype.UUID
 	if view.Round == nil {
 		t.Fatalf("no active round: %+v", view)
@@ -100,10 +111,7 @@ func TestForfeitInEachBattleState(t *testing.T) {
 	if _, err := s.Forfeit(ctx, users[0], ongoing); err != nil {
 		t.Fatal(err)
 	}
-	guestView, err := s.Get(ctx, users[1], ongoing)
-	if err != nil {
-		t.Fatal(err)
-	}
+	guestView := viewFor(t, s, ctx, users[1], ongoing)
 	if guestView.Outcome == nil || *guestView.Outcome != "WIN" || guestView.Round != nil {
 		t.Fatalf("winning guest view=%+v", guestView)
 	}
@@ -179,10 +187,7 @@ func TestMovesRecordActivityAndCompletionReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	view := viewFor(t, s, ctx, users[0], id)
 	backdateBattle(t, s, ctx, id, 10*time.Minute)
 	if _, err := s.Join(ctx, users[1], view.InviteCode); err != nil {
 		t.Fatal(err)

@@ -20,7 +20,6 @@ import (
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,30}$`)
-var errUnauthenticated = errors.New("unauthenticated")
 
 type registerRequest struct {
 	Username string `json:"username"`
@@ -185,17 +184,21 @@ func (s *server) logoutUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *server) currentUser(r *http.Request) (dbgen.GetValidSessionRow, error) {
+func (s *server) currentUser(w http.ResponseWriter, r *http.Request, message, logMessage string) (dbgen.GetValidSessionRow, bool) {
+	w.Header().Set("Cache-Control", "no-store")
 	cookie, err := r.Cookie(s.sessionCookieName())
 	if err != nil || cookie.Value == "" {
-		return dbgen.GetValidSessionRow{}, errUnauthenticated
+		writeJSONError(w, http.StatusUnauthorized, "not authenticated")
+		return dbgen.GetValidSessionRow{}, false
 	}
 	sum := sha256.Sum256([]byte(cookie.Value))
 	user, err := s.queries.GetValidSession(r.Context(), hex.EncodeToString(sum[:]))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return dbgen.GetValidSessionRow{}, errUnauthenticated
+		writeJSONError(w, http.StatusUnauthorized, "not authenticated")
+	} else if err != nil {
+		s.writeServerError(w, r, message, logMessage, "error", err)
 	}
-	return user, err
+	return user, err == nil
 }
 
 type userRole string
@@ -213,15 +216,8 @@ type currentUserResponse struct {
 }
 
 func (s *server) getCurrentUser(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-
-	user, err := s.currentUser(r)
-	if errors.Is(err, errUnauthenticated) {
-		writeJSONError(w, http.StatusUnauthorized, "not authenticated")
-		return
-	}
-	if err != nil {
-		s.writeServerError(w, r, "could not get user", "get current user", "error", err)
+	user, ok := s.currentUser(w, r, "could not get user", "get current user")
+	if !ok {
 		return
 	}
 	s.writeJSON(w, r, http.StatusOK, currentUserResponse{

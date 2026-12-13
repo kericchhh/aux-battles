@@ -31,7 +31,7 @@ SET state = 'RUNNING',
 FROM candidate
 WHERE job.song_id = candidate.song_id
 RETURNING job.song_id::text AS song_id, job.input_path,
-    job.clip_start_seconds, job.attempt_count
+    job.clip_start_seconds, job.attempt_count, job.song_id AS id
 `
 
 type ClaimSongJobRow struct {
@@ -39,6 +39,7 @@ type ClaimSongJobRow struct {
 	InputPath        string
 	ClipStartSeconds float64
 	AttemptCount     int32
+	ID               pgtype.UUID
 }
 
 func (q *Queries) ClaimSongJob(ctx context.Context, maxAttempts int32) (ClaimSongJobRow, error) {
@@ -49,6 +50,7 @@ func (q *Queries) ClaimSongJob(ctx context.Context, maxAttempts int32) (ClaimSon
 		&i.InputPath,
 		&i.ClipStartSeconds,
 		&i.AttemptCount,
+		&i.ID,
 	)
 	return i, err
 }

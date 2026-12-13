@@ -41,16 +41,8 @@ func (j jobTransitions) mediaSnapshot(ctx context.Context) (media.References, []
 	if err != nil {
 		return media.References{}, nil, fmt.Errorf("list song paths for media cleanup: %w", err)
 	}
-
-	refs, terminalInputs := jobReferences(jobs, time.Now())
-	for _, song := range songs {
-		refs.Outputs = appendValidPaths(refs.Outputs, song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath)
-	}
-	return refs, terminalInputs, nil
-}
-
-func jobReferences(jobs []dbgen.ListSongJobMediaRow, now time.Time) (media.References, []string) {
-	refs := media.References{ActiveAttempts: make(map[string]int32)}
+	now := time.Now()
+	refs := media.References{ActiveAttempts: make(map[string]int32), Outputs: outputPaths(songs)}
 	var terminalInputs []string
 	for _, job := range jobs {
 		if job.InputNeeded {
@@ -62,13 +54,16 @@ func jobReferences(jobs []dbgen.ListSongJobMediaRow, now time.Time) (media.Refer
 			refs.ActiveAttempts[job.SongID] = job.AttemptCount
 		}
 	}
-	return refs, terminalInputs
+	return refs, terminalInputs, nil
 }
 
-func appendValidPaths(paths []string, candidates ...pgtype.Text) []string {
-	for _, path := range candidates {
-		if path.Valid {
-			paths = append(paths, path.String)
+func outputPaths(songs []dbgen.ListSongOutputPathsRow) []string {
+	var paths []string
+	for _, song := range songs {
+		for _, path := range []pgtype.Text{song.FullSongPath, song.DrumsPath, song.BassPath, song.MelodyPath, song.VocalsPath} {
+			if path.Valid {
+				paths = append(paths, path.String)
+			}
 		}
 	}
 	return paths
@@ -76,33 +71,30 @@ func appendValidPaths(paths []string, candidates ...pgtype.Text) []string {
 
 func (j jobTransitions) claim(ctx context.Context) (Job, error) {
 	claimed, err := j.queries.ClaimSongJob(ctx, maxAttempts)
-	if err != nil {
-		return Job{}, err
-	}
 	return Job{
 		SongID: claimed.SongID, InputPath: claimed.InputPath,
-		ClipStartSeconds: claimed.ClipStartSeconds, AttemptCount: claimed.AttemptCount,
-	}, nil
+		ClipStartSeconds: claimed.ClipStartSeconds, AttemptCount: claimed.AttemptCount, id: claimed.ID,
+	}, err
 }
 
-func (j jobTransitions) complete(ctx context.Context, id pgtype.UUID, attempt int32, files AudioFiles) error {
+func (j jobTransitions) complete(ctx context.Context, job Job, files AudioFiles) error {
 	_, err := j.queries.CompleteSongJob(ctx, dbgen.CompleteSongJobParams{
-		SongID: id, AttemptCount: attempt,
+		SongID: job.id, AttemptCount: job.AttemptCount,
 		FullSongPath: files.FullSongPath, DrumsPath: files.DrumsPath,
 		BassPath: files.BassPath, MelodyPath: files.MelodyPath, VocalsPath: files.VocalsPath,
 	})
 	return err
 }
 
-func (j jobTransitions) renew(ctx context.Context, id pgtype.UUID, attempt int32) error {
-	_, err := j.queries.RenewSongJob(ctx, dbgen.RenewSongJobParams{SongID: id, AttemptCount: attempt})
+func (j jobTransitions) renew(ctx context.Context, job Job) error {
+	_, err := j.queries.RenewSongJob(ctx, dbgen.RenewSongJobParams{SongID: job.id, AttemptCount: job.AttemptCount})
 	return err
 }
 
-func (j jobTransitions) fail(ctx context.Context, id pgtype.UUID, attempt int32, cause error) (Outcome, error) {
-	if attempt < maxAttempts {
+func (j jobTransitions) fail(ctx context.Context, job Job, cause error) (Outcome, error) {
+	if job.AttemptCount < maxAttempts {
 		_, err := j.queries.RetrySongJob(ctx, dbgen.RetrySongJobParams{
-			SongID: id, AttemptCount: attempt, DelaySeconds: 15 * attempt,
+			SongID: job.id, AttemptCount: job.AttemptCount, DelaySeconds: 15 * job.AttemptCount,
 		})
 		if err != nil {
 			return AttemptUnrecorded, fmt.Errorf("retry song job after %w: %w", cause, err)
@@ -110,7 +102,7 @@ func (j jobTransitions) fail(ctx context.Context, id pgtype.UUID, attempt int32,
 		return RetryScheduled, nil
 	}
 	_, err := j.queries.FailSongJob(ctx, dbgen.FailSongJobParams{
-		SongID: id, AttemptCount: attempt,
+		SongID: job.id, AttemptCount: job.AttemptCount,
 		ProcessingError: fmt.Sprintf("Song processing failed after %d attempts.", maxAttempts),
 	})
 	if err != nil {

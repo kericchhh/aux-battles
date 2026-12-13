@@ -26,8 +26,9 @@ Sign-in, the app bar's "Play" link, and "Play again" on the results.
 
 ## What usually goes wrong
 
-- Stats and lists come from finished battles only; a running battle changes
-  neither.
+- Stats count finished battles. Check that `GET /battles` returns at most
+  20 of the signed-in player’s battles, with active battles first even when
+  a finished battle has more recent activity.
 - "Up to N points" follows the round count; check it after changing Rounds.
 - Stats are rolling numbers; read them from the accessibility snapshot or
   `GET /users/me/stats`.

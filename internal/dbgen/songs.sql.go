@@ -236,7 +236,8 @@ SELECT id, title, artist, created_at
 FROM songs
 WHERE status = 'READY'
   AND ($1::text IS NULL
-    OR title ILIKE $1::text OR artist ILIKE $1::text)
+    OR lower(title) LIKE (SELECT lower($1::text))
+    OR lower(artist) LIKE (SELECT lower($1::text)))
   AND (created_at, id) < (coalesce($2::timestamptz, 'infinity'),
     coalesce($3::uuid, '00000000-0000-0000-0000-000000000000'))
 ORDER BY created_at DESC, id DESC
@@ -325,24 +326,18 @@ func (q *Queries) LockSongStatus(ctx context.Context, dollar_1 pgtype.UUID) (str
 	return status, err
 }
 
-const markSongProcessing = `-- name: MarkSongProcessing :exec
+const requeueSong = `-- name: RequeueSong :exec
+WITH job AS (
+    UPDATE song_jobs
+    SET state = 'QUEUED', attempt_count = 0, available_at = now(), lease_expires_at = NULL,
+        started_at = NULL, finished_at = NULL, updated_at = now()
+    WHERE song_id = $1::uuid
+)
 UPDATE songs SET status = 'PROCESSING', processing_error = NULL WHERE id = $1::uuid
 `
 
-func (q *Queries) MarkSongProcessing(ctx context.Context, dollar_1 pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, markSongProcessing, dollar_1)
-	return err
-}
-
-const requeueSongJob = `-- name: RequeueSongJob :exec
-UPDATE song_jobs
-SET state = 'QUEUED', attempt_count = 0, available_at = now(), lease_expires_at = NULL,
-    started_at = NULL, finished_at = NULL, updated_at = now()
-WHERE song_id = $1::uuid
-`
-
-func (q *Queries) RequeueSongJob(ctx context.Context, dollar_1 pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, requeueSongJob, dollar_1)
+func (q *Queries) RequeueSong(ctx context.Context, dollar_1 pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, requeueSong, dollar_1)
 	return err
 }
 

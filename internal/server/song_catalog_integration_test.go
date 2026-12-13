@@ -87,7 +87,7 @@ func TestCatalogSearchAndPaging(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	tag := fmt.Sprintf("paging%d", time.Now().UnixNano())
-	titles := []string{tag + " one", tag + " two", tag + " three", tag + " 100% wild_card"}
+	titles := []string{tag + " one", tag + " łódź", tag + " DuB\\Tape", tag + " 100% wild_card"}
 	for i, title := range titles {
 		var id string
 		err := pool.QueryRow(ctx, `INSERT INTO songs (title, artist, genre, duration_seconds, status,
@@ -137,7 +137,7 @@ func TestCatalogSearchAndPaging(t *testing.T) {
 		t.Fatalf("paged titles = %v, want %v", got, titles)
 	}
 
-	for query, want := range map[string]int{"100%": 1, "wild_card": 1, "_": 1, "PAGER": 4, "nothing-matches-" + tag: 0} {
+	for query, want := range map[string]int{"100%": 1, "wild_card": 1, "_": 1, "dUb\\TaPE": 1, "ŁÓDŹ": 1, "PAGER": 4, "nothing-matches-" + tag: 0} {
 		response := authTestRequest(handler, http.MethodGet, "/songs?limit=100&q="+neturl.QueryEscape(query), "", cookie)
 		var page struct {
 			Songs []struct {

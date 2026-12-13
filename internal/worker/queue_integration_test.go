@@ -1,8 +1,11 @@
 package worker
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"sync"
 	"testing"
@@ -194,23 +197,23 @@ func TestExpiredThirdAttemptFailsWithoutReclaim(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	expired, err := queries.FailExpiredSongJobs(context.Background(), dbgen.FailExpiredSongJobsParams{
-		MaxAttempts: maxAttempts, ProcessingError: expiredProcessingError(),
-	})
-	if err != nil {
-		t.Fatal(err)
+	var logs bytes.Buffer
+	runner := New(pool, nil, t.TempDir(), slog.New(slog.NewJSONHandler(&logs, nil)), DefaultAttemptTimeout)
+	if outcome, err := runner.ProcessOne(context.Background()); outcome != Idle || err != nil {
+		t.Fatalf("exhausted job iteration = %s, %v; want idle", outcome, err)
 	}
-	if len(expired) != 1 || expired[0].SongID != id {
-		t.Fatalf("expired jobs = %+v, want song %s", expired, id)
+	var entry map[string]any
+	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil || entry["msg"] != "song job exhausted after lease expiry" || entry["song_id"] != id {
+		t.Fatalf("exhaustion log = %s, %v", logs.String(), err)
 	}
-	var songStatus, jobState string
-	if err := pool.QueryRow(context.Background(), `SELECT s.status, j.state FROM songs s
+	var songStatus, jobState, publicError string
+	if err := pool.QueryRow(context.Background(), `SELECT s.status, j.state, s.processing_error FROM songs s
 		JOIN song_jobs j ON s.id = j.song_id WHERE s.id = $1::uuid`, id).
-		Scan(&songStatus, &jobState); err != nil {
+		Scan(&songStatus, &jobState, &publicError); err != nil {
 		t.Fatal(err)
 	}
-	if songStatus != "FAILED" || jobState != "FAILED" {
-		t.Fatalf("expired final attempt = %s/%s, want FAILED/FAILED", songStatus, jobState)
+	if songStatus != "FAILED" || jobState != "FAILED" || publicError != "Song processing stopped after 3 attempts." {
+		t.Fatalf("expired final attempt = %s/%s %q, want FAILED/FAILED", songStatus, jobState, publicError)
 	}
 }
 

@@ -29,17 +29,12 @@ func TestServiceRejectsInvalidInputBeforeDatabaseAccess(t *testing.T) {
 	}
 }
 
+func testUUID(n byte) pgtype.UUID {
+	return pgtype.UUID{Bytes: [16]byte{15: n}, Valid: true}
+}
+
 func TestPlayerViewUsesPlayerPerspective(t *testing.T) {
-	var host, guest, song pgtype.UUID
-	if err := host.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
-		t.Fatal(err)
-	}
-	if err := guest.Scan("00000000-0000-4000-8000-000000000002"); err != nil {
-		t.Fatal(err)
-	}
-	if err := song.Scan("00000000-0000-4000-8000-000000000003"); err != nil {
-		t.Fatal(err)
-	}
+	host, guest, song := testUUID(1), testUUID(2), testUUID(3)
 	b := dbgen.Battle{ID: host, HostID: host, GuestID: guest, RoundCount: 1, CurrentRound: 1, Status: "ONGOING"}
 	players := battlePlayers{host: "hana", guest: pgtype.Text{String: "gus", Valid: true}}
 	rows := []dbgen.ListBattleRoundsRow{{ID: song, RoundNumber: 1, HostSongID: song, GuestSongID: song, HostPoints: 100, GuestPoints: 50, HostStage: "DRUM", GuestStage: "MELODY", HostFinished: true, GuestFinished: false, Status: "GUESSING", MyGuesses: 3,
@@ -84,10 +79,7 @@ func TestPlayerViewUsesPlayerPerspective(t *testing.T) {
 }
 
 func TestPlayerViewBeforeOpponentJoins(t *testing.T) {
-	var host pgtype.UUID
-	if err := host.Scan("00000000-0000-4000-8000-000000000001"); err != nil {
-		t.Fatal(err)
-	}
+	host := testUUID(1)
 	b := dbgen.Battle{ID: host, HostID: host, RoundCount: 3, Status: "PENDING"}
 	view := playerView(b, battlePlayers{host: "hana"}, nil, host)
 	if view.Me.Username != "hana" || view.Opponent != nil || view.CompletedRounds == nil {

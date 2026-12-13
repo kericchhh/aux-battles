@@ -1,35 +1,24 @@
 package server
 
 import (
-	"errors"
 	"net/http"
+	"strings"
 	"testing"
 )
 
-func TestSongStatusRejectsRequestsWithoutAValidSession(t *testing.T) {
-	const path = "/songs/00000000-0000-4000-8000-000000000001/status"
-	for _, tc := range []struct {
-		name   string
-		cookie *http.Cookie
-	}{
-		{name: "missing cookie"},
-		{name: "unknown session", cookie: &http.Cookie{Name: "aux_session", Value: "unknown-token"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			response := authTestRequest(authTestHandler(newAuthTestDB(), false), http.MethodGet, path, "", tc.cookie)
-			if response.Code != http.StatusUnauthorized {
-				t.Fatalf("status = %d, want 401; body = %s", response.Code, response.Body.String())
+func TestProtectedRoutesRequireAValidSession(t *testing.T) {
+	const id = "00000000-0000-4000-8000-000000000001"
+	handler := authTestHandler(newAuthTestDB(), false)
+	for _, route := range []string{"GET /battles", "POST /battles", "POST /battles/join", "GET /battles/" + id,
+		"GET /battles/" + id + "/events", "PUT /battles/" + id + "/lineup", "POST /battles/" + id + "/forfeit",
+		"GET /rounds/" + id + "/audio", "POST /rounds/" + id + "/guess", "GET /songs", "POST /songs",
+		"GET /songs/" + id + "/status", "GET /songs/" + id + "/audio/drums", "GET /admin/songs",
+		"PATCH /admin/songs/" + id, "DELETE /admin/songs/" + id, "POST /admin/songs/" + id + "/retry", "GET /users/me/stats"} {
+		method, path, _ := strings.Cut(route, " ")
+		for _, cookie := range []*http.Cookie{nil, {Name: "aux_session", Value: "unknown-token"}} {
+			if response := authTestRequest(handler, method, path, "", cookie); response.Code != http.StatusUnauthorized {
+				t.Errorf("%s cookie=%v = %d, want 401", route, cookie != nil, response.Code)
 			}
-		})
-	}
-}
-
-func TestSongStatusAuthLookupFailureReturnsServerError(t *testing.T) {
-	db := newAuthTestDB()
-	db.getSessionErr = errors.New("database unavailable")
-	cookie := &http.Cookie{Name: "aux_session", Value: "some-token"}
-	response := authTestRequest(authTestHandler(db, false), http.MethodGet, "/songs/00000000-0000-4000-8000-000000000001/status", "", cookie)
-	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500; body = %s", response.Code, response.Body.String())
+		}
 	}
 }

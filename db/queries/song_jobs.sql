@@ -22,7 +22,7 @@ SET state = 'RUNNING',
 FROM candidate
 WHERE job.song_id = candidate.song_id
 RETURNING job.song_id::text AS song_id, job.input_path,
-    job.clip_start_seconds, job.attempt_count;
+    job.clip_start_seconds, job.attempt_count, job.song_id AS id;
 
 -- name: CompleteSongJob :one
 WITH completed AS (

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -21,9 +22,7 @@ func activeBattle(t *testing.T, n int32) (*Service, []pgtype.UUID, pgtype.UUID, 
 			if i == 1 {
 				title = "Guest selection"
 			}
-			if _, err := s.pool.Exec(ctx, `UPDATE songs SET title=$2 WHERE id=$1`, songs[j], title); err != nil {
-				t.Fatal(err)
-			}
+			execSQL(t, s, ctx, `UPDATE songs SET title=$2 WHERE id=$1`, songs[j], title)
 		}
 		if _, err := s.SubmitLineup(ctx, user, id, songs); err != nil {
 			t.Fatal(err)
@@ -38,10 +37,7 @@ func TestFullBattleStreakCapResetAndWinner(t *testing.T) {
 	hostExpected := []int32{100, 110, 120, 120}
 	guestExpected := []int32{20, 0, 20, 30}
 	for round := range 4 {
-		view, err := s.Get(ctx, users[0], id)
-		if err != nil {
-			t.Fatal(err)
-		}
+		view := viewFor(t, s, ctx, users[0], id)
 		if view.CurrentRound != int32(round+1) || view.Round == nil {
 			t.Fatalf("view=%+v", view)
 		}
@@ -76,10 +72,7 @@ func TestFullBattleStreakCapResetAndWinner(t *testing.T) {
 			}
 		}
 	}
-	host, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	host := viewFor(t, s, ctx, users[0], id)
 	guest, err := s.Get(ctx, users[1], id)
 	if err != nil {
 		t.Fatal(err)
@@ -99,14 +92,7 @@ func TestFullBattleStreakCapResetAndWinner(t *testing.T) {
 func TestConcurrentGuessesConsumeOneGuessAndFinishDraw(t *testing.T) {
 	s, users, id, _ := activeBattle(t, 1)
 	ctx := t.Context()
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var roundID pgtype.UUID
-	if err := roundID.Scan(view.Round.ID); err != nil {
-		t.Fatal(err)
-	}
+	roundID := roundIDFor(t, s, ctx, users[0], id)
 	if _, err := s.SubmitGuess(ctx, users[2], roundID, "Guest selection", 1); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("outsider=%v", err)
 	}
@@ -158,10 +144,7 @@ func TestConcurrentGuessesConsumeOneGuessAndFinishDraw(t *testing.T) {
 			t.Fatalf("answer=%+v", a.result)
 		}
 	}
-	final, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	final := viewFor(t, s, ctx, users[0], id)
 	if finished != 1 || final.Outcome == nil || *final.Outcome != "DRAW" || final.MyScore != 75 || final.OpponentScore != 75 {
 		t.Fatalf("finished=%d final=%+v", finished, final)
 	}
@@ -170,14 +153,8 @@ func TestConcurrentGuessesConsumeOneGuessAndFinishDraw(t *testing.T) {
 func TestRoundAudioUsesOpponentStageAndRejectsUnavailableRounds(t *testing.T) {
 	s, users, id, root := activeBattle(t, 2)
 	ctx := t.Context()
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var current, future pgtype.UUID
-	if err := current.Scan(view.Round.ID); err != nil {
-		t.Fatal(err)
-	}
+	current := roundIDFor(t, s, ctx, users[0], id)
+	var future pgtype.UUID
 	if err := s.pool.QueryRow(ctx, `SELECT id FROM rounds WHERE battle_id=$1 AND round_number=2`, id).Scan(&future); err != nil {
 		t.Fatal(err)
 	}
@@ -220,20 +197,11 @@ func TestRoundAudioUsesOpponentStageAndRejectsUnavailableRounds(t *testing.T) {
 func TestGuessRollbackWhenNextRoundCannotActivate(t *testing.T) {
 	s, users, id, _ := activeBattle(t, 2)
 	ctx := t.Context()
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var roundID pgtype.UUID
-	if err := roundID.Scan(view.Round.ID); err != nil {
-		t.Fatal(err)
-	}
+	roundID := roundIDFor(t, s, ctx, users[0], id)
 	if _, err := s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE rounds SET status='GUESSING' WHERE battle_id=$1 AND round_number=2`, id); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE rounds SET status='GUESSING' WHERE battle_id=$1 AND round_number=2`, id)
 	if _, err := s.SubmitGuess(ctx, users[1], roundID, "Host selection", 1); err == nil {
 		t.Fatal("guess advanced an inconsistent battle")
 	}
@@ -245,9 +213,7 @@ func TestGuessRollbackWhenNextRoundCannotActivate(t *testing.T) {
 	if finished || guesses != 0 {
 		t.Fatalf("failed transaction persisted: finished=%t guesses=%d", finished, guesses)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE rounds SET status='WAITING' WHERE battle_id=$1 AND round_number=2`, id); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE rounds SET status='WAITING' WHERE battle_id=$1 AND round_number=2`, id)
 	if _, err := s.SubmitGuess(ctx, users[1], roundID, "Host selection", 1); err != nil {
 		t.Fatalf("retry after rollback=%v", err)
 	}
@@ -256,22 +222,13 @@ func TestGuessRollbackWhenNextRoundCannotActivate(t *testing.T) {
 func TestRoundAudioRejectsMissingAndUnsafeFiles(t *testing.T) {
 	s, users, id, root := activeBattle(t, 1)
 	ctx := t.Context()
-	view, err := s.Get(ctx, users[0], id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var roundID pgtype.UUID
-	if err := roundID.Scan(view.Round.ID); err != nil {
-		t.Fatal(err)
-	}
+	roundID := roundIDFor(t, s, ctx, users[0], id)
 	outside := filepath.Join(t.TempDir(), "outside.mp3")
 	if err := os.WriteFile(outside, []byte("private"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{filepath.Join(root, "songs", "missing.mp3"), outside} {
-		if _, err := s.pool.Exec(ctx, `UPDATE songs SET drums_path=$2 WHERE id=(SELECT guest_song_id FROM rounds WHERE id=$1)`, roundID, path); err != nil {
-			t.Fatal(err)
-		}
+		execSQL(t, s, ctx, `UPDATE songs SET drums_path=$2 WHERE id=(SELECT guest_song_id FROM rounds WHERE id=$1)`, roundID, path)
 		file, _, err := s.OpenRoundAudio(ctx, users[0], roundID)
 		if file != nil {
 			_ = file.Close()
@@ -281,13 +238,74 @@ func TestRoundAudioRejectsMissingAndUnsafeFiles(t *testing.T) {
 			t.Fatalf("audio error=%v", err)
 		}
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE songs SET status='PROCESSING' WHERE id=(SELECT guest_song_id FROM rounds WHERE id=$1)`, roundID); err != nil {
-		t.Fatal(err)
-	}
+	execSQL(t, s, ctx, `UPDATE songs SET status='PROCESSING' WHERE id=(SELECT guest_song_id FROM rounds WHERE id=$1)`, roundID)
 	if _, _, err := s.OpenRoundAudio(ctx, users[0], roundID); !errors.Is(err, ErrRoundAudioUnavailable) {
 		t.Fatalf("not-ready audio error=%v", err)
 	}
 	if _, err := s.SubmitGuess(ctx, users[0], roundID, "anything", 1); !errors.Is(err, ErrRoundAudioUnavailable) {
 		t.Fatalf("not-ready guess error=%v", err)
+	}
+}
+
+func guessRows(t *testing.T, s *Service, roundID, user pgtype.UUID) int32 {
+	t.Helper()
+	var n int32
+	if err := s.pool.QueryRow(t.Context(), `SELECT count(*)::integer FROM guesses WHERE round_id=$1 AND user_id=$2`, roundID, user).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestGuessRejectsCorruptRounds(t *testing.T) {
+	for _, c := range []struct{ name, corrupt, want string }{
+		{"missing round", `DELETE FROM rounds WHERE battle_id=$1 AND round_number=2`, "battle has an incomplete round set"},
+		{"deleted target", `UPDATE rounds SET guest_song_id=NULL, deleted_guest_title='Gone' WHERE battle_id=$1 AND round_number=1`, "round has inconsistent player progress"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, users, id, _ := activeBattle(t, 2)
+			ctx := t.Context()
+			roundID := roundIDFor(t, s, ctx, users[0], id)
+			execSQL(t, s, ctx, c.corrupt, id)
+			if _, err := s.SubmitGuess(ctx, users[0], roundID, "Guest selection", 1); err == nil || err.Error() != c.want {
+				t.Fatalf("guess=%v, want %q", err, c.want)
+			}
+			if n := guessRows(t, s, roundID, users[0]); n != 0 {
+				t.Fatalf("rejected guess persisted %d rows", n)
+			}
+		})
+	}
+}
+
+func TestFinalRoundRejectsIncompleteScores(t *testing.T) {
+	for _, timeout := range []bool{false, true} {
+		t.Run(map[bool]string{false: "guess", true: "timeout"}[timeout], func(t *testing.T) {
+			s, users, id, _ := activeBattle(t, 2)
+			ctx := t.Context()
+			first := roundIDFor(t, s, ctx, users[0], id)
+			for i, title := range []string{"Guest selection", "Host selection"} {
+				if _, err := s.SubmitGuess(ctx, users[i], first, title, 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+			final := roundIDFor(t, s, ctx, users[0], id)
+			if _, err := s.SubmitGuess(ctx, users[0], final, "Guest selection", 1); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			if timeout {
+				execSQL(t, s, ctx, `WITH d AS (DELETE FROM rounds WHERE battle_id=$1 AND round_number=1), b AS (UPDATE battles SET guess_seconds=15 WHERE id=$1)
+					UPDATE rounds SET guest_stage_started_at=now()-interval '70 seconds' WHERE battle_id=$1 AND round_number=2`, id)
+				_, err = s.ExpireStages(ctx)
+			} else {
+				execSQL(t, s, ctx, `UPDATE rounds SET status='GUESSING' WHERE battle_id=$1 AND round_number=1`, id)
+				_, err = s.SubmitGuess(ctx, users[1], final, "Host selection", 1)
+			}
+			if err == nil || !strings.HasSuffix(err.Error(), "battle has incomplete final scores") {
+				t.Fatalf("finish=%v, want incomplete final scores", err)
+			}
+			if n := guessRows(t, s, final, users[1]); n != 0 || readEnding(t, s, ctx, id).status != "ONGOING" {
+				t.Fatalf("failed finish persisted: guesses=%d ending=%+v", n, readEnding(t, s, ctx, id))
+			}
+		})
 	}
 }

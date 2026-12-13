@@ -207,3 +207,133 @@ func TestIdleWorkerDoesNotCountAnAttempt(t *testing.T) {
 		t.Fatalf("idle result=%s,%v", outcome, err)
 	}
 }
+
+func jobSnapshot(t *testing.T, pool dbgen.DBTX, id string) string {
+	t.Helper()
+	var row string
+	if err := pool.QueryRow(context.Background(), `SELECT row_to_json(j)::text || row_to_json(s)::text
+		FROM song_jobs j JOIN songs s ON s.id=j.song_id WHERE j.song_id=$1::uuid`, id).Scan(&row); err != nil {
+		t.Fatal(err)
+	}
+	return row
+}
+
+func TestLateOrInterruptedAttemptLeavesJobAsFound(t *testing.T) {
+	const reclaim = `UPDATE song_jobs SET attempt_count=attempt_count+1 WHERE song_id=$1::uuid`
+	const exhaust = `WITH j AS (UPDATE song_jobs SET state='FAILED', lease_expires_at=NULL WHERE song_id=$1::uuid RETURNING song_id)
+		UPDATE songs SET status='FAILED', processing_error='Song processing stopped after 3 attempts.' FROM j WHERE id=j.song_id`
+	cases := []struct {
+		name, takeover string
+		finalAttempt   bool
+		stop, fail     bool
+		wantErr        error
+	}{
+		{name: "renewal after reclaim", takeover: reclaim, stop: true, wantErr: pgx.ErrNoRows},
+		{name: "renewal after lease expiry", takeover: `UPDATE song_jobs SET lease_expires_at=now()-interval '1 second' WHERE song_id=$1::uuid`, stop: true, wantErr: pgx.ErrNoRows},
+		{name: "failure after reclaim", takeover: reclaim, fail: true, wantErr: pgx.ErrNoRows},
+		{name: "failure after exhaustion", takeover: exhaust, finalAttempt: true, fail: true, wantErr: pgx.ErrNoRows},
+		{name: "completion after exhaustion", takeover: exhaust, finalAttempt: true, wantErr: pgx.ErrNoRows},
+		{name: "shutdown", wantErr: context.Canceled},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := testPool(t)
+			root := t.TempDir()
+			input := workerTestInput(t, root)
+			id := insertQueuedJob(t, pool, input)
+			if tc.finalAttempt {
+				if _, err := pool.Exec(context.Background(), `UPDATE song_jobs SET attempt_count=2 WHERE song_id=$1::uuid`, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx, shutdown := context.WithCancel(context.Background())
+			defer shutdown()
+			var files AudioFiles
+			var found string
+			processor := processorFunc(func(workCtx context.Context, job Job) (AudioFiles, error) {
+				if !tc.fail {
+					files = workerTestOutput(t, root, job)
+				}
+				if tc.takeover != "" {
+					if _, err := pool.Exec(context.Background(), tc.takeover, id); err != nil {
+						return AudioFiles{}, err
+					}
+				}
+				found = jobSnapshot(t, pool, id)
+				switch {
+				case tc.takeover == "":
+					shutdown()
+				case tc.stop:
+					<-workCtx.Done()
+				case tc.fail:
+					return AudioFiles{}, errors.New("demucs failed")
+				}
+				return files, nil
+			})
+			runner := New(pool, processor, root, slog.New(slog.NewTextHandler(io.Discard, nil)), 5*time.Second)
+			runner.renewInterval = 10 * time.Millisecond
+			outcome, err := runner.ProcessOne(ctx)
+			if outcome != AttemptUnrecorded || !errors.Is(err, tc.wantErr) {
+				t.Fatalf("attempt=%s,%v", outcome, err)
+			}
+			if got := jobSnapshot(t, pool, id); got != found {
+				t.Fatalf("job changed:\n got %s\nwant %s", got, found)
+			}
+			requirePath(t, input, true)
+			if files.Directory != "" {
+				requirePath(t, files.Directory, false)
+			}
+		})
+	}
+}
+
+type shutdownDuringDB struct {
+	dbgen.DBTX
+	query    string
+	shutdown context.CancelFunc
+}
+
+func (db shutdownDuringDB) QueryRow(ctx context.Context, query string, args ...any) pgx.Row {
+	if strings.HasPrefix(query, db.query) {
+		db.shutdown()
+	}
+	return db.DBTX.QueryRow(ctx, query, args...)
+}
+
+func TestShutdownDuringFinalWriteStillRecordsOutcome(t *testing.T) {
+	for _, tc := range []struct {
+		query     string
+		fail      bool
+		want      Outcome
+		wantState string
+	}{
+		{query: "-- name: CompleteSongJob", want: Completed, wantState: "SUCCEEDED"},
+		{query: "-- name: RetrySongJob", fail: true, want: RetryScheduled, wantState: "QUEUED"},
+	} {
+		t.Run(tc.wantState, func(t *testing.T) {
+			pool := testPool(t)
+			root := t.TempDir()
+			id := insertQueuedJob(t, pool, workerTestInput(t, root))
+			processor := processorFunc(func(_ context.Context, job Job) (AudioFiles, error) {
+				if tc.fail {
+					return AudioFiles{}, errors.New("demucs failed")
+				}
+				return workerTestOutput(t, root, job), nil
+			})
+			ctx, shutdown := context.WithCancel(context.Background())
+			defer shutdown()
+			runner := New(pool, processor, root, slog.New(slog.NewTextHandler(io.Discard, nil)), DefaultAttemptTimeout)
+			runner.jobs.queries = dbgen.New(shutdownDuringDB{DBTX: pool, query: tc.query, shutdown: shutdown})
+			if outcome, err := runner.ProcessOne(ctx); outcome != tc.want || err != nil {
+				t.Fatalf("attempt=%s,%v", outcome, err)
+			}
+			var state string
+			if err := pool.QueryRow(context.Background(), `SELECT state FROM song_jobs WHERE song_id=$1::uuid`, id).Scan(&state); err != nil {
+				t.Fatal(err)
+			}
+			if state != tc.wantState {
+				t.Fatalf("state=%s", state)
+			}
+		})
+	}
+}

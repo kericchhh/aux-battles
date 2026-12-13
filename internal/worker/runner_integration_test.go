@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kericchhh/aux-battles/internal/media"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
@@ -31,6 +32,18 @@ func attemptDurationCount(t *testing.T) uint64 {
 		t.Fatal(err)
 	}
 	return metric.GetHistogram().GetSampleCount()
+}
+
+func requireFullLease(pool *pgxpool.Pool, id string) error {
+	var seconds float64
+	if err := pool.QueryRow(context.Background(), `SELECT EXTRACT(EPOCH FROM lease_expires_at - now())::double precision
+		FROM song_jobs WHERE song_id = $1::uuid`, id).Scan(&seconds); err != nil {
+		return err
+	}
+	if seconds < 590 || seconds > 600 {
+		return fmt.Errorf("lease has %v seconds left, want 10 minutes", seconds)
+	}
+	return nil
 }
 
 func TestJobCleanupErrorsIncludeJobFields(t *testing.T) {
@@ -76,6 +89,20 @@ func TestRunnerCompletesSongAndRemovesInput(t *testing.T) {
 		if job.SongID != id || job.AttemptCount != 1 || job.ClipStartSeconds != 1 {
 			return AudioFiles{}, fmt.Errorf("wrong job: %+v", job)
 		}
+		if err := requireFullLease(pool, id); err != nil {
+			return AudioFiles{}, fmt.Errorf("claimed %w", err)
+		}
+		if _, err := pool.Exec(context.Background(), `UPDATE song_jobs SET lease_expires_at = now() + interval '1 minute'
+			WHERE song_id = $1::uuid`, id); err != nil {
+			return AudioFiles{}, err
+		}
+		deadline := time.Now().Add(2 * time.Second)
+		for requireFullLease(pool, id) != nil && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if err := requireFullLease(pool, id); err != nil {
+			return AudioFiles{}, fmt.Errorf("renewed %w", err)
+		}
 		dir := filepath.Join(root, "songs", id, "attempt-1")
 		if err := os.MkdirAll(dir, 0750); err != nil {
 			return AudioFiles{}, err
@@ -91,6 +118,7 @@ func TestRunnerCompletesSongAndRemovesInput(t *testing.T) {
 	})
 	var logOutput bytes.Buffer
 	runner := New(pool, processor, root, slog.New(slog.NewJSONHandler(&logOutput, nil)), 30*time.Minute)
+	runner.renewInterval = 10 * time.Millisecond
 	outcome, err := runner.ProcessOne(context.Background())
 	if err != nil || outcome != Completed {
 		t.Fatalf("process one = %s, %v; want completed, nil", outcome, err)
@@ -203,7 +231,7 @@ func TestRunnerRetriesThenMarksSongFailed(t *testing.T) {
 		Scan(&status, &state, &publicError); err != nil {
 		t.Fatal(err)
 	}
-	if status != "FAILED" || state != "FAILED" || publicError == "" || publicError == "private demucs details" {
+	if status != "FAILED" || state != "FAILED" || publicError != "Song processing failed after 3 attempts." {
 		t.Fatalf("final state = %s/%s %q, want FAILED/FAILED and safe error", status, state, publicError)
 	}
 	if _, err := os.Stat(input); err != nil {
@@ -213,12 +241,15 @@ func TestRunnerRetriesThenMarksSongFailed(t *testing.T) {
 
 func TestRunnerTimesOutStalledProcessorAndRequeues(t *testing.T) {
 	pool := testPool(t)
+	root := t.TempDir()
 	id := insertQueuedJob(t, pool, "/tmp/timeout-test.mp3")
-	processor := processorFunc(func(ctx context.Context, _ Job) (AudioFiles, error) {
+	var files AudioFiles
+	processor := processorFunc(func(ctx context.Context, job Job) (AudioFiles, error) {
+		files = workerTestOutput(t, root, job)
 		<-ctx.Done()
-		return AudioFiles{}, nil
+		return files, nil
 	})
-	runner := New(pool, processor, t.TempDir(), slog.New(slog.NewTextHandler(io.Discard, nil)), 30*time.Millisecond)
+	runner := New(pool, processor, root, slog.New(slog.NewTextHandler(io.Discard, nil)), 30*time.Millisecond)
 	outcome, err := runner.ProcessOne(context.Background())
 	if outcome != RetryScheduled || err != nil {
 		t.Fatalf("timed out attempt = %s, %v; want retry scheduled, nil", outcome, err)
@@ -233,6 +264,7 @@ func TestRunnerTimesOutStalledProcessorAndRequeues(t *testing.T) {
 	if songStatus != "PROCESSING" || jobState != "QUEUED" || attempts != 1 {
 		t.Fatalf("timed out job = %s/%s attempt %d, want PROCESSING/QUEUED attempt 1", songStatus, jobState, attempts)
 	}
+	requirePath(t, files.Directory, false)
 }
 
 func TestQueueSampleReportsJobsAndDatabaseFailure(t *testing.T) {
