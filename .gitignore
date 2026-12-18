@@ -18,3 +18,4 @@ sealed-secrets-key*.yaml
 /graphify-out/
 /.claude/settings.local.json
 .mcp.json
+.agents/

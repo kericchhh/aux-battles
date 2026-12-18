@@ -12,7 +12,7 @@ catch a regression the types, the linters and the existing tests miss, on a
 path users hit or in a high-consequence area: auth, scoring, data
 loss, the job queue, migrations. Fold a new case into an existing table
 instead of adding a test, and leave out checks that another test already
-makes. Reviewers flag test bloat under the minimalist lens.
+makes.
 
 ## The Go gate
 
