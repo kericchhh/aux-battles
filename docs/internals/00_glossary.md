@@ -39,6 +39,6 @@ in the first column. The last column lists the words that term replaces.
 
 ## Workflow
 
-Seams, work files, the four roles and the review lenses are defined in
-[07_agent-workflow.md](07_agent-workflow.md); the gate in
+[07_agent-workflow.md](07_agent-workflow.md) defines seams, work files, roles
+and review steps. For the gate, see
 [06_testing-and-checks.md](06_testing-and-checks.md).

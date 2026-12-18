@@ -1,9 +1,17 @@
 # Agent workflow
 
-A feature runs with four roles. The **lead** talks to the user and
-orchestrates. The **tester** and the **implementer** build it red to green,
-one seam at a time. The **reviewer** grades the result cold. On a small task
-with one seam the lead may build it alone; the reviewer is always separate.
+Any provider can fill any role.
+
+| Role | Model and effort |
+| --- | --- |
+| Lead | The agent the user starts the thread with, or the one that picks the thread up from Linear. Astra or Opus at medium effort |
+| Tester | A model at high effort, to find edge cases and design regression tests |
+| Implementer | Opus, Astra or a comparable coding model at medium effort |
+| Reviewer | A fresh agent independent of the authors |
+
+The lead talks to the user and coordinates the tester and implementer one
+seam at a time. For a small task with one seam, the lead may write both
+tests and implementation. Review stays independent.
 
 ## The work file
 
@@ -68,25 +76,24 @@ that can be proven on its own. Work any seam whose blockers are accepted.
 
 ## Reviewer
 
-The reviewer is a grader. A fresh Claude reviewer is required; a reviewer on
-another model is optional. It gets the brief and the seams from the work file
-and the diff without the work file (`git diff <base> -- . ':!docs/work'`), so
-the authors' reasoning stays out of the verdict.
+Give one independent reviewer the brief and seams from the work file and
+the diff without the work file (`git diff <base> -- . ':!docs/work'`).
+Keep the handoff log private so the reviewer judges the change on its merits.
 
-1. Restates the intent in one sentence.
-2. Runs the gate and quotes its result. A failing gate is a blocker.
-3. Answers every lens, reporting each suspected flaw with a location, an
-   impact and whether it was proven, including flaws no test exposed:
+The reviewer follows these steps.
 
-   | Lens | Asks |
-   | --- | --- |
-   | Skeptic | Which inputs, states or orderings break it? Which errors are swallowed? What is claimed but unproven? Auth, database and media lifecycle. |
-   | Architect | Does it reuse what the graph shows? Is anything duplicated? Are package boundaries and one-job functions kept? Does every term keep its [glossary](00_glossary.md) meaning? |
-   | Minimalist | What can be deleted without losing the intent? Which abstraction has one caller? Which test repeats another? |
+1. Restate the intent in one sentence.
+2. Run the gate and quote its result. A failing gate is a blocker.
+3. Check edge cases, operation ordering, swallowed errors and unsupported
+   claims. Trace changes to auth, database state and media lifecycles.
+4. Use the graph to check reuse and package boundaries. Check that functions
+   have one job and terms match the [glossary](00_glossary.md). Flag
+   unnecessary abstractions, duplicate code and redundant tests.
+5. For a `web/` diff, apply the [frontend review checks](05_frontend.md).
+6. Report each suspected flaw with its location, impact and whether it was
+   proven, including flaws the tests missed.
 
-4. A diff touching `web/` also gets the reviewer checks in the
-   [frontend](05_frontend.md) doc.
-5. A missing or empty review is reported as missing.
+The lead reports a missing or empty review as missing.
 
 The lead then accepts or rejects each finding with a reason, and shows both to
 the user.
@@ -100,11 +107,13 @@ the user.
 - A check that cannot run here (no key, no platform) is reported as
   unverifiable, naming what is missing.
 
-## When the branch merges
+## When the issue closes
 
-The lead deletes the work file once everything still true in it lives in an
-area doc, `docs/agent-notes.md` or Linear. The merged pull request is the
-record of the rest.
+The work file stays in the repo until its Linear issue moves to Done, so the
+issue's link keeps pointing at the live record. Then the lead moves anything
+still true into an area doc, `docs/agent-notes.md` or Linear, deletes the
+file, and repoints the issue's link at the file in the merge commit, so the
+link outlives the deleted branch.
 
 ## Linear
 
@@ -120,7 +129,7 @@ the user reads progress; the work file is where agents read detail.
   issue tracker those skills ask for; Linear has no triage labels here.
 - Name branches and commits after the key: `feat/ker-12-short-name`,
   `fix(api): ... (KER-12)`.
-- A feature issue links its work file. Its seams are sub-issues, with native
+- A feature issue links its work file while it is open. Its seams are sub-issues, with native
   blocking relations between them.
 - A feature issue moves from Backlog to In Progress when work starts, and to
   Done after the user validates it. A seam sub-issue moves to Done when the
@@ -135,10 +144,6 @@ the user reads progress; the work file is where agents read detail.
   scratchpad were lost after the frontend rework, and relaying every message
   through the lead hid each agent's notes from the others. Knowledge that
   changes how work is done goes in this repo, not in one tool's private notes.
-- **The reviewer is kept from the authors' reasoning**, because a grader that
-  reads the author's case tends to agree with it. A Claude reviewer is
-  required: on the KER-24 review, three Gemini reviewers found nothing of
-  substance that one Claude reviewer missed.
 - **graphify is the one code graph.** It builds `graphify-out/` locally from
   code only, offline, so no source leaves the machine, and git hooks keep it
   current. It is preferred over the codebase-memory MCP server so agents get
